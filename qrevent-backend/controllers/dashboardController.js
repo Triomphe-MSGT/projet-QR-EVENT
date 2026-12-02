@@ -1,8 +1,11 @@
 const Event = require("../models/event");
 const Inscription = require("../models/inscription");
-const mongoose = require("mongoose");
 const User = require("../models/user");
 const { Parser } = require("json2csv");
+const PDFDocument = require("pdfkit");
+const { drawBrandHeader, addPageFooters } = require("../utils/pdfLayout");
+
+const FONT_BOLD = "Helvetica-Bold";
 
 const getOrganizerStats = async (req, res, next) => {
   try {
@@ -107,11 +110,7 @@ const generateAdminReport = async (req, res, next) => {
 
     // --- GÉNÉRATION PDF ---
     if (format === "pdf") {
-      const PDFDocument = require("pdfkit");
-      const path = require("path");
-      const fs = require("fs");
-
-      const doc = new PDFDocument({ margin: 30, layout: "landscape", size: "A4" });
+      const doc = new PDFDocument({ margin: 30, layout: "landscape", size: "A4", bufferPages: true });
 
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
@@ -120,40 +119,24 @@ const generateAdminReport = async (req, res, next) => {
       );
 
       doc.pipe(res);
-
-      // --- HEADER DESIGN ---
-      doc.rect(0, 0, 842, 80).fill("#1e293b"); // Fond sombre pour le header
-      
-      const logoPath = path.join(__dirname, "../assets/logo.png");
-      if (fs.existsSync(logoPath)) {
-        doc.image(logoPath, 40, 15, { width: 50 });
-      }
-
-      doc
-        .fillColor("#ffffff")
-        .font("Helvetica-Bold")
-        .fontSize(22)
-        .text("QR-EVENT", 100, 25)
-        .fontSize(10)
-        .font("Helvetica")
-        .text("PLATEFORME ÉVÉNEMENTIELLE PROFESSIONNELLE", 100, 50);
+      drawBrandHeader(doc);
 
       doc
         .fillColor("#ffffff")
         .fontSize(16)
-        .font("Helvetica-Bold")
+        .font(FONT_BOLD)
         .text("RAPPORT GLOBAL ADMINISTRATEUR", 0, 30, { align: "right", indent: 40 });
 
       doc.moveDown(4);
       doc.fillColor("#1e293b");
 
       // Stats Section
-      doc.font("Helvetica-Bold").fontSize(16).text("Statistiques Globales", 40);
+      doc.font(FONT_BOLD).fontSize(16).text("Statistiques Globales", 40);
       doc.rect(40, doc.y + 5, 760, 2).fill("#3b82f6");
       doc.moveDown(1.5);
 
       const statsY = doc.y;
-      doc.font("Helvetica-Bold").fontSize(11);
+      doc.font(FONT_BOLD).fontSize(11);
       doc.text("UTILISATEURS", 40, statsY);
       doc.text("ÉVÉNEMENTS & INSCRIPTIONS", 440, statsY);
       
@@ -173,7 +156,7 @@ const generateAdminReport = async (req, res, next) => {
       // Users List
       doc.addPage();
       doc.rect(0, 0, 842, 50).fill("#3b82f6");
-      doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(14).text("LISTE DÉTAILLÉE DES UTILISATEURS", 40, 18);
+      doc.fillColor("#ffffff").font(FONT_BOLD).fontSize(14).text("LISTE DÉTAILLÉE DES UTILISATEURS", 40, 18);
       
       doc.moveDown(3);
       doc.fillColor("#1e293b");
@@ -190,7 +173,7 @@ const generateAdminReport = async (req, res, next) => {
         part: 740
       };
       
-      doc.font("Helvetica-Bold").fontSize(9);
+      doc.font(FONT_BOLD).fontSize(9);
       doc.text("NOM", colX.nom);
       doc.text("PRÉNOM", colX.prenom, doc.y - 9);
       doc.text("EMAIL", colX.email, doc.y - 9);
@@ -208,7 +191,7 @@ const generateAdminReport = async (req, res, next) => {
       allUsers.forEach((u, index) => {
         if (doc.y > 530) {
           doc.addPage();
-          doc.font("Helvetica-Bold").fontSize(9);
+          doc.font(FONT_BOLD).fontSize(9);
           doc.text("NOM", colX.nom, 40);
           doc.text("PRÉNOM", colX.prenom, 40);
           doc.text("EMAIL", colX.email, 40);
@@ -239,17 +222,7 @@ const generateAdminReport = async (req, res, next) => {
         doc.moveDown(1.8);
       });
 
-      // Footer with page numbers
-      const range = doc.bufferedPageRange();
-      for (let i = range.start; i < range.start + range.count; i++) {
-        doc.switchToPage(i);
-        doc.fillColor("#94a3b8").fontSize(8).text(
-          `Page ${i + 1} sur ${range.count} - Généré le ${new Date().toLocaleString("fr-FR")}`,
-          0,
-          570,
-          { align: "center" }
-        );
-      }
+      addPageFooters(doc);
 
       doc.end();
       return;

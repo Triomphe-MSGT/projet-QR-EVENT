@@ -51,7 +51,7 @@ export const SOCKET_URL = config[currentEnv].socketUrl;
 export const CURRENT_ENV = currentEnv;
 
 // Log pour debug (à retirer en production)
-console.log(`🌍 Environment: ${currentEnv}`);
-console.log(`🔗 API URL: ${API_BASE_URL}`);
-console.log(`🔌 Socket URL: ${SOCKET_URL}`);
-console.log(`📱 Is Capacitor: ${isCapacitor()}`);
+console.log(`Environment: ${currentEnv}`);
+console.log(`API URL: ${API_BASE_URL}`);
+console.log(`Socket URL: ${SOCKET_URL}`);
+console.log(`Is Capacitor: ${isCapacitor()}`);

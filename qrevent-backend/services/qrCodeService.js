@@ -9,8 +9,7 @@ const generateUniqueToken = () => {
 // Génère une image QR code à partir d'un payload JSON
 const generateQRCodeImage = async (payload) => {
   try {
-    const dataUrl = await qrcode.toDataURL(payload);
-    return dataUrl;
+    return await qrcode.toDataURL(payload);
   } catch (err) {
     console.error("Erreur lors de la génération du QR code:", err);
     throw new Error("Impossible de générer le QR code.");

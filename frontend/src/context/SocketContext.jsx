@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef } from "react";
+import React, { createContext, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
 import { io } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,13 +10,6 @@ const SOCKET_URL = API_BASE_URL.replace("/api", "");
 const SocketContext = createContext(null);
 
 SocketContext.displayName = "SocketContext";
-
-/**
- * Hook to consume the socket context.
- */
-export const useSocket = () => {
-  return useContext(SocketContext);
-};
 
 /**
  * Provider that manages the socket connection.

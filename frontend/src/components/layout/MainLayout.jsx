@@ -1,18 +1,25 @@
-import React from 'react';
-import Navbar from './Navbar';
-import Footer from './Footer';
-import FloatingBackButton from '../ui/FloatingBackButton';
+import Navbar from "./Navbar";
+import Footer from "./Footer";
+import BottomTabBar from "./BottomTabBar";
 
-const MainLayout = ({ children, noPadding = false }) => {
- return (
- <div className="flex flex-col min-h-screen ">
- <Navbar />
-  <main className={`flex-grow ${noPadding ? "" : "pt-28 p-4 md:p-8 lg:p-12"} pb-32 md:pb-24`}> {children}
-  </main>
-      <Footer />
- <FloatingBackButton />
- </div>
- );
+/**
+ * Gabarit commun.
+ *  - noPadding : la page gère elle-même ses marges (pleine largeur)
+ *  - immersive : sur mobile, pas de barre du haut (la page affiche sa propre en-tête)
+ *  - hideTabs  : pas de barre d'onglets (ex. page avec barre d'action fixe)
+ */
+const MainLayout = ({ children, noPadding = false, immersive = false, hideTabs = false }) => {
+  const top = noPadding ? (immersive ? "md:pt-16" : "pt-14 md:pt-16") : "pt-20 md:pt-24";
+  return (
+  <div className="flex min-h-screen flex-col">
+    <Navbar hideOnMobile={immersive} />
+    <main className={`flex-grow ${top} ${hideTabs ? "pb-28 md:pb-24" : "pb-28 md:pb-0"} ${noPadding ? "" : "page"}`}>
+      {children}
+    </main>
+    <Footer />
+    {!hideTabs && <BottomTabBar />}
+  </div>
+  );
 };
 
 export default MainLayout;

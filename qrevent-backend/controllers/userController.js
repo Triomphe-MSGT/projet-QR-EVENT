@@ -1,4 +1,7 @@
 const User = require("../models/user");
+const HIDDEN_FIELDS = "-passwordHash";
+const MSG_USER_NOT_FOUND = "Utilisateur non trouvé";
+const MSG_USER_NOT_FOUND_DOT = "Utilisateur non trouvé.";
 const bcrypt = require("bcrypt");
 const Event = require("../models/event");
 const Inscription = require("../models/inscription");
@@ -8,7 +11,7 @@ const Inscription = require("../models/inscription");
 // -----------------------------------------------------
 const getAllUsers = async (req, res, next) => {
   try {
-    const users = await User.find().select("-passwordHash").lean();
+    const users = await User.find().select(HIDDEN_FIELDS).lean();
     res.json(users);
   } catch (error) {
     next(error);
@@ -21,11 +24,11 @@ const getAllUsers = async (req, res, next) => {
 const getUserById = async (req, res, next) => {
   try {
     const user = await User.findById(req.params.id)
-      .select("-passwordHash")
+      .select(HIDDEN_FIELDS)
       .lean();
 
     if (!user) {
-      return res.status(404).json({ error: "Utilisateur non trouvé" });
+      return res.status(404).json({ error: MSG_USER_NOT_FOUND });
     }
 
     res.json(user);
@@ -73,7 +76,7 @@ const updateUser = async (req, res, next) => {
   try {
     const targetUser = await User.findById(req.params.id);
     if (!targetUser)
-      return res.status(404).json({ error: "Utilisateur non trouvé" });
+      return res.status(404).json({ error: MSG_USER_NOT_FOUND });
 
     // ➤ Participant : peut seulement modifier son propre profil
     if (req.user.role === "Participant" && req.user.id !== targetUser.id) {
@@ -94,7 +97,7 @@ const updateUser = async (req, res, next) => {
       targetUser.id,
       updateData,
       { new: true, runValidators: true }
-    ).select("-passwordHash");
+    ).select(HIDDEN_FIELDS);
 
     res.json(updatedUser);
   } catch (error) {
@@ -116,7 +119,7 @@ const deleteUser = async (req, res, next) => {
     const deletedUser = await User.findByIdAndDelete(req.params.id);
 
     if (!deletedUser) {
-      return res.status(404).json({ error: "Utilisateur non trouvé" });
+      return res.status(404).json({ error: MSG_USER_NOT_FOUND });
     }
 
     res.status(204).end();
@@ -131,10 +134,10 @@ const deleteUser = async (req, res, next) => {
 const getMe = async (req, res, next) => {
   try {
     const user = await User.findById(req.user.id)
-      .select("-passwordHash")
+      .select(HIDDEN_FIELDS)
       .lean();
 
-    if (!user) return res.status(404).json({ error: "Utilisateur non trouvé" });
+    if (!user) return res.status(404).json({ error: MSG_USER_NOT_FOUND });
 
     res.json(user);
   } catch (error) {
@@ -161,7 +164,7 @@ const updateMe = async (req, res, next) => {
       userId,
       req.body,
       { new: true, runValidators: true }
-    ).select("-passwordHash");
+    ).select(HIDDEN_FIELDS);
 
     res.json(updatedUser);
   } catch (error) {
@@ -179,7 +182,7 @@ const uploadUserAvatar = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ error: "Utilisateur non trouvé" });
+    if (!user) return res.status(404).json({ error: MSG_USER_NOT_FOUND });
 
     // Mise à jour avatar
     user.image = req.file.path;
@@ -249,7 +252,7 @@ const upgradeToOrganizer = async (req, res, next) => {
   try {
     const user = await User.findById(req.user.id);
 
-    if (!user) return res.status(404).json({ error: "Utilisateur non trouvé." });
+    if (!user) return res.status(404).json({ error: MSG_USER_NOT_FOUND_DOT });
 
     if (user.role !== "Participant") {
       return res.status(400).json({
@@ -299,7 +302,7 @@ const changeMyPassword = async (req, res, next) => {
     }
 
     const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ error: "Utilisateur non trouvé." });
+    if (!user) return res.status(404).json({ error: MSG_USER_NOT_FOUND_DOT });
 
     const isMatch = await bcrypt.compare(oldPassword, user.passwordHash);
     if (!isMatch) {
@@ -331,7 +334,7 @@ const deleteMe = async (req, res, next) => {
 
     const deletedUser = await User.findByIdAndDelete(userId);
     if (!deletedUser) {
-      return res.status(404).json({ error: "Utilisateur non trouvé." });
+      return res.status(404).json({ error: MSG_USER_NOT_FOUND_DOT });
     }
 
     res.status(204).end();

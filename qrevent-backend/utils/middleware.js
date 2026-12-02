@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/user");
 const config = require("../utils/config.js");
 const logger = require("./logger.js");
+const { HttpError } = require("./httpError");
 if (!logger.warn) logger.warn = (...args) => logger.info("WARN:", ...args);
 
 // Middleware pour extraire l'utilisateur depuis le token JWT
@@ -69,7 +70,10 @@ const unknownEndpoint = (req, res) => {
 };
 
 // Middleware global de gestion des erreurs
+// eslint-disable-next-line no-unused-vars -- Express identifie un gestionnaire d'erreurs par ses 4 paramètres
 const errorHandler = (err, req, res, next) => {
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+
   logger.error("Erreur attrapée :", err);
 
   if (err.name === "CastError") return res.status(400).json({ error: "ID mal formaté" });

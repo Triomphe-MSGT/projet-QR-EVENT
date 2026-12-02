@@ -44,7 +44,7 @@ export const getCategoryById = async (id) => {
 
 /**
  * Create a new category.
- * @param {object} categoryData - { name, emoji, description }
+ * @param {object} categoryData - { name, icon, description }
  */
 export const createCategory = async (categoryData) => {
   try {

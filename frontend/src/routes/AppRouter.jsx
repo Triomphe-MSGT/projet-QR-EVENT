@@ -1,5 +1,6 @@
 // src/routes/AppRouter.jsx
-import React from "react";
+import { lazy, Suspense } from "react";
+import { Loading } from "../components/ui/States";
 import {
   BrowserRouter as Router,
   Routes,
@@ -8,43 +9,42 @@ import {
 } from "react-router-dom";
 
 // Pages publiques
-import OpenPage from "../pages/participant/OpenPage";
 
 // Pages participant
 import HomePage from "../pages/participant/HomePage";
 import EventListPage from "../pages/participant/EventListPage";
 import EventDetailsPage from "../pages/participant/EventDetailsPage";
-import UserQrCodesPage from "../pages/participant/UserQrCodesPage";
-import AdvancedFilterPage from "../pages/participant/AdvancedFilterPage";
-import PastEventsPage from "../pages/participant/PastEventsPage";
+const UserQrCodesPage = lazy(() => import("../pages/participant/UserQrCodesPage"));
+const AdvancedFilterPage = lazy(() => import("../pages/participant/AdvancedFilterPage"));
+const PastEventsPage = lazy(() => import("../pages/participant/PastEventsPage"));
 
 // Pages Organisateur
-import EventForm from "../pages/organizer/CreateEventPage";
-import OrganizerProfile from "../pages/organizer/ProfilOrganisateur";
-import DashboardPage from "../pages/organizer/DashboardPage";
+const EventForm = lazy(() => import("../pages/organizer/CreateEventPage"));
+const OrganizerProfile = lazy(() => import("../pages/organizer/ProfilOrganisateur"));
+const DashboardPage = lazy(() => import("../pages/organizer/DashboardPage"));
 
 // Autres imports
 // import AdminDashboard from "../pages/admin/AdminDashboard";
 import RoleRouter from "./RoleRouter";
 import PrivateRoute from "./PrivateRoute";
-import Unauthorized from "../pages/public/Unauthorized";
-import ProfilePage from "../pages/user/ProfilePage";
-import AuthFormRegisterConnection from "../features/auth/components/AuthForm";
-import AdminDashboard from "../features/admin/components/AdminDashboard";
-import ScanQrPage from "../pages/organizer/ScanQrPage";
-import SettingsPage from "../pages/user/AccountSettingsPage";
-import HelpPage from "../pages/public/HelpPage";
-import AccountSettingsPage from "../pages/user/AccountSettingsPage";
-import ForgotPasswordPage from "../pages/auth/ForgotPasswordPage";
-import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
+const Unauthorized = lazy(() => import("../pages/public/Unauthorized"));
+const ProfilePage = lazy(() => import("../pages/user/ProfilePage"));
+const AuthFormRegisterConnection = lazy(() => import("../features/auth/components/AuthForm"));
+const AdminDashboard = lazy(() => import("../features/admin/components/AdminDashboard"));
+const ScanQrPage = lazy(() => import("../pages/organizer/ScanQrPage"));
+const HelpPage = lazy(() => import("../pages/public/HelpPage"));
+const AccountSettingsPage = lazy(() => import("../pages/user/AccountSettingsPage"));
+const ForgotPasswordPage = lazy(() => import("../pages/auth/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("../pages/auth/ResetPasswordPage"));
 
 const AppRouter = () => {
   return (
     <Router>
+      <Suspense fallback={<Loading className="min-h-screen" />}>
       <Routes>
         {/* Routes publiques */}
         <Route path="/home" element={<HomePage />} />
-        <Route path="/" element={<OpenPage />} />
+        <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<AuthFormRegisterConnection />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
@@ -124,6 +124,7 @@ const AppRouter = () => {
           }
         />
       </Routes>
+      </Suspense>
     </Router>
   );
 };

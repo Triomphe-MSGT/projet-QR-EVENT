@@ -1,163 +1,61 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { CheckCircle2, Loader2 } from "lucide-react";
+import Modal from "../../../components/ui/modal";
 import { useUpgradeToOrganizer } from "../../../hooks/useUserProfile";
-import { Loader2, CheckCircle } from "lucide-react";
-import Button from "../../../components/ui/Button";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import OptionSelect from "@/components/forms/OptionSelect";
 
-const UpgradeToOrganizerModal = ({ onClose }) => {
-  const [sexe, setSexe] = useState("");
-  const [profession, setProfession] = useState("");
-  const [phone, setPhone] = useState("");
-
-  const upgradeMutation = useUpgradeToOrganizer();
-
-  const handleSubmit = (e) => {
+/** Passage du compte participant au rôle organisateur. */
+const UpgradeToOrganizerModal = ({ onClose, user }) => {
+  const [form, setForm] = useState({ sexe: user?.sexe || "", profession: user?.profession || "", phone: user?.phone || "" });
+  const upgrade = useUpgradeToOrganizer();
+  const change = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const submit = (e) => {
     e.preventDefault();
-
-    if (!sexe || !profession || !phone) {
-      alert("Veuillez remplir tous les champs.");
-      return;
-    }
-
-    upgradeMutation.mutate(
-      { sexe, profession, phone },
-      {
-        onSuccess: () => {
-          setTimeout(() => onClose(), 2000);
-        },
-        onError: (error) => {
-          console.error("Erreur de mise à niveau:", error);
-        },
-      }
-    );
+    if (!form.sexe || !form.profession || !form.phone) return alert("Veuillez remplir tous les champs.");
+    upgrade.mutate(form, { onSuccess: () => setTimeout(onClose, 1800) });
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-fade-in"
-      onClick={onClose}
+    <Modal
+      open
+      onClose={onClose}
+      title="Devenir organisateur"
+      footer={
+        !upgrade.isSuccess && (
+          <Button type="submit" form="upgrade-form" disabled={upgrade.isPending} size="lg" className="w-full">
+            {upgrade.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Activer mon compte organisateur"}
+          </Button>
+        )
+      }
     >
-      <div
-        className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 sm:p-8 w-full max-w-md mx-auto animate-slide-in-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 className="text-2xl font-bold text-slate-500 dark:text-white mb-4">
-          Devenir Organisateur
-        </h2>
-        <p className="text-gray-600 dark:text-gray-400 mb-6">
-          Pour créer vos propres événements, veuillez compléter votre profil. Ces
-          informations nous aident à mieux vous connaître.
-        </p>
-
-        {upgradeMutation.isSuccess ? (
-          <div className="text-center p-6 bg-green-100 dark:bg-green-900/50 rounded-lg">
-            <CheckCircle className="w-16 h-16 text-green-600 mx-auto mb-3" />
-            <h3 className="text-xl font-semibold text-green-700 dark:text-green-300">
-              Félicitations !
-            </h3>
-            <p className="text-green-600 dark:text-green-400 mt-2">
-              Votre compte a été mis à niveau. Vous pouvez maintenant créer des
-              événements.
-            </p>
+      {upgrade.isSuccess ? (
+        <div className="flex flex-col items-center py-8 text-center">
+          <CheckCircle2 className="h-14 w-14 text-emerald-500" />
+          <p className="mt-3 text-lg font-semibold">C'est fait !</p>
+          <p className="text-sm text-ink-500">Vous pouvez maintenant créer des événements et scanner les billets.</p>
+        </div>
+      ) : (
+        <form id="upgrade-form" onSubmit={submit} className="space-y-4">
+          <p className="text-sm text-ink-500">Complétez ces informations pour publier vos propres événements.</p>
+          <div>
+            <Label htmlFor="up-job">Métier</Label>
+            <Input id="up-job" name="profession" value={form.profession} onChange={change} />
           </div>
-        ) : (
-          /* Upgrade Form */
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="profession"
-                className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-              >
-                Profession ou Domaine d'activité
-              </label>
-              <input
-                id="profession"
-                type="text"
-                value={profession}
-                onChange={(e) => setProfession(e.target.value)}
-                placeholder="Ex: Étudiant, Développeur, Marketeur"
-                required
-                className="w-full mt-1 p-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="phone"
-                className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-              >
-                Numéro de téléphone
-              </label>
-              <input
-                id="phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Ex: 699XXXXXX"
-                required
-                className="w-full mt-1 p-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="sexe"
-                className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-              >
-                Sexe
-              </label>
-              <select
-                id="sexe"
-                value={sexe}
-                onChange={(e) => setSexe(e.target.value)}
-                required
-                className="w-full mt-1 p-3 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white appearance-none"
-              >
-                <option value="" disabled>
-                  -- Sélectionner --
-                </option>
-                <option value="Homme">Homme</option>
-                <option value="Femme">Femme</option>
-                <option value="Autre">Autre</option>
-              </select>
-            </div>
-
-            {/* Error Message */}
-            {upgradeMutation.isError && (
-              <p className="text-red-500 text-sm text-center">
-                Erreur:{" "}
-                {upgradeMutation.error.response?.data?.error ||
-                  upgradeMutation.error.message}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-3 pt-4">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onClose}
-                disabled={upgradeMutation.isPending}
-              >
-                Annuler
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={upgradeMutation.isPending}
-              >
-                {upgradeMutation.isPending ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                    Mise à niveau...
-                  </>
-                ) : (
-                  "Confirmer et Mettre à niveau"
-                )}
-              </Button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+          <div>
+            <Label htmlFor="up-phone">Téléphone</Label>
+            <Input id="up-phone" name="phone" type="tel" value={form.phone} onChange={change} />
+          </div>
+          <div>
+            <Label htmlFor="up-sexe">Sexe</Label>
+            <OptionSelect id="up-sexe" value={form.sexe} onChange={(sexe) => setForm((f) => ({ ...f, sexe }))} />
+          </div>
+          {upgrade.isError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{upgrade.error?.response?.data?.error || upgrade.error?.message}</p>}
+        </form>
+      )}
+    </Modal>
   );
 };
 

@@ -27,6 +27,15 @@ const inscriptionSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Traçabilité du contrôle d'accès (auparavant absents du schéma :
+    // Mongoose les ignorait silencieusement lors de la validation du billet)
+    validatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+    validatedAt: {
+      type: Date,
+    },
   },
   { timestamps: true }
 );

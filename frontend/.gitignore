@@ -44,3 +44,6 @@ google-services.json
 ios/App/Pods
 ios/App/build
 ios/App/App.xcworkspace
+playwright-report/
+test-results/
+coverage/

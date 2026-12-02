@@ -6,7 +6,7 @@ export const getDashboardStats = async () => {
     const response = await api.get("/dashboard/organizer-stats");
     return response.data;
   } catch (error) {
-    console.error("❌ Échec récupération stats dashboard:", error);
+    console.error("Échec récupération stats dashboard:", error);
 
     return { totalEvents: 0, totalRegistrations: 0, qrValidated: 0 };
   }
@@ -18,7 +18,7 @@ export const getMyOrganizedEvents = async () => {
 
     return response.data || [];
   } catch (error) {
-    console.error("❌ Échec récupération événements organisés:", error);
+    console.error("Échec récupération événements organisés:", error);
     return [];
   }
 };
@@ -47,7 +47,7 @@ export const downloadEventReport = async (
     // Utilise file-saver pour déclencher le téléchargement
     saveAs(blob, `Rapport_${eventName.replace(/ /g, "_")}.${extension}`);
   } catch (error) {
-    console.error("❌ Échec téléchargement du rapport:", error);
+    console.error("Échec téléchargement du rapport:", error);
     // Gérer l'erreur (par exemple, afficher une notification)
     alert("Impossible de télécharger le rapport.");
   }
@@ -75,7 +75,7 @@ export const downloadAdminReport = async (format = "csv") => {
 
     return { success: true };
   } catch (error) {
-    console.error("❌ Échec téléchargement du rapport admin:", error);
+    console.error("Échec téléchargement du rapport admin:", error);
     alert("Impossible de télécharger le rapport.");
     return { success: false };
   }

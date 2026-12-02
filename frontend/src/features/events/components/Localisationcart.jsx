@@ -1,7 +1,7 @@
 import React from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
-import { MapPin } from "lucide-react";
+import "leaflet/dist/leaflet.css";
 
 // Custom marker icon (fixes default missing icon bug)
 const markerIcon = new L.Icon({
@@ -30,35 +30,15 @@ const LocalisationCart = ({ location }) => {
     .join(", "); // Result: "Foto, Dschang, Cameroun"
 
   return (
-    <div className="space-y-4">
-      {/* Display the unified full address */}
-      <div className="text-slate-500 dark:text-gray-300">
-        <p className="text-lg font-medium flex items-center">
-          <MapPin className="w-5 h-5 mr-2 text-gray-500 shrink-0" />
-          {fullAddress || "Address not specified"}
-        </p>
-      </div>
-
-      {/* Interactive Map */}
-      <MapContainer
-        center={[coords.lat, coords.lng]}
-        zoom={15} // Zoom in a bit closer
-        style={{
-          height: "300px",
-          width: "100%",
-          borderRadius: "12px",
-          zIndex: 0,
-        }}
-      >
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='© <a href="https://www.openstreetmap.org/">OpenStreetMap</a> contributors'
-        />
-        <Marker position={[coords.lat, coords.lng]} icon={markerIcon}>
-          <Popup>{fullAddress || "Event Location"}</Popup>
-        </Marker>
-      </MapContainer>
-    </div>
+    <MapContainer center={[coords.lat, coords.lng]} zoom={14} scrollWheelZoom={false} style={{ height: "100%", width: "100%", zIndex: 0 }}>
+      <TileLayer
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='© <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
+      />
+      <Marker position={[coords.lat, coords.lng]} icon={markerIcon}>
+        <Popup>{fullAddress || "Lieu de l'événement"}</Popup>
+      </Marker>
+    </MapContainer>
   );
 };
 

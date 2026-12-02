@@ -1,12 +1,16 @@
 const mongoose = require("mongoose");
 const Category = require("../models/category");
+const EVENT_FIELDS = "title date";
+const MSG_INVALID_ID = "ID invalide";
+const MSG_NOT_FOUND = "Catégorie non trouvée";
+
 
 // Vérification ID valide
 const validateId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 const getAllCategories = async (req, res, next) => {
   try {
-    const categories = await Category.find().populate("events", "title date");
+    const categories = await Category.find().populate("events", EVENT_FIELDS);
     res.json(categories);
   } catch (error) {
     next(error);
@@ -16,16 +20,16 @@ const getAllCategories = async (req, res, next) => {
 const getCategoryById = async (req, res, next) => {
   try {
     if (!validateId(req.params.id)) {
-      return res.status(400).json({ error: "ID invalide" });
+      return res.status(400).json({ error: MSG_INVALID_ID });
     }
 
     const category = await Category.findById(req.params.id).populate(
       "events",
-      "title date"
+      EVENT_FIELDS
     );
 
     if (!category) {
-      return res.status(404).json({ error: "Catégorie non trouvée" });
+      return res.status(404).json({ error: MSG_NOT_FOUND });
     }
 
     res.json(category);
@@ -72,11 +76,11 @@ const getCategoryByName = async (req, res, next) => {
   try {
     const category = await Category.findOne({ name: req.params.name }).populate(
       "events",
-      "title date"
+      EVENT_FIELDS
     );
 
     if (!category) {
-      return res.status(404).json({ error: "Catégorie non trouvée" });
+      return res.status(404).json({ error: MSG_NOT_FOUND });
     }
 
     res.json(category);
@@ -88,7 +92,7 @@ const getCategoryByName = async (req, res, next) => {
 const updateCategory = async (req, res, next) => {
   try {
     if (!validateId(req.params.id)) {
-      return res.status(400).json({ error: "ID invalide" });
+      return res.status(400).json({ error: MSG_INVALID_ID });
     }
 
     const { name, emoji, description } = req.body;
@@ -106,7 +110,7 @@ const updateCategory = async (req, res, next) => {
     );
 
     if (!updated) {
-      return res.status(404).json({ error: "Catégorie non trouvée" });
+      return res.status(404).json({ error: MSG_NOT_FOUND });
     }
 
     res.json(updated);
@@ -118,13 +122,13 @@ const updateCategory = async (req, res, next) => {
 const deleteCategory = async (req, res, next) => {
   try {
     if (!validateId(req.params.id)) {
-      return res.status(400).json({ error: "ID invalide" });
+      return res.status(400).json({ error: MSG_INVALID_ID });
     }
 
     const deleted = await Category.findByIdAndDelete(req.params.id);
 
     if (!deleted) {
-      return res.status(404).json({ error: "Catégorie non trouvée" });
+      return res.status(404).json({ error: MSG_NOT_FOUND });
     }
 
     res.status(204).end();

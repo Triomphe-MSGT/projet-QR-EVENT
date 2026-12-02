@@ -1,12 +1,17 @@
 import { useState } from "react";
-import { Eye, EyeOff, Mail, Lock, User, ArrowRight, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Loader2, QrCode, ScanLine, Ticket } from "lucide-react";
+import Logo from "../../../components/ui/Logo";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDispatch } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
-import Togglable from "../../../components/ui/Togglable";
 import authService from "../../../services/authService";
+import { isStrongPassword } from "../password";
 import { login } from "../../../slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
 import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const AuthFormRegisterConnection = () => {
   const dispatch = useDispatch();
@@ -15,7 +20,7 @@ const AuthFormRegisterConnection = () => {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState("Inscription");
+  const [activeTab, setActiveTab] = useState("Connexion");
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -25,9 +30,7 @@ const AuthFormRegisterConnection = () => {
   const [registerPassword, setRegisterPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   
-  const [showLoginPassword, setShowLoginPassword] = useState(false);
-  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -59,8 +62,7 @@ const AuthFormRegisterConnection = () => {
       return;
     }
 
-    const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/;
-    if (!passwordRegex.test(registerPassword)) {
+    if (!isStrongPassword(registerPassword)) {
       setError("Le mot de passe doit contenir au moins 8 caractères, une majuscule, un chiffre et un caractère spécial.");
       return;
     }
@@ -114,201 +116,112 @@ const AuthFormRegisterConnection = () => {
     }
   };
 
+  const isLogin = activeTab === "Connexion";
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    setError("");
+  };
+  const passwordToggle = (
+    <button type="button" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} onClick={() => setShowPassword((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-ink-400">
+      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+    </button>
+  );
+  const pwType = showPassword ? "text" : "password";
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] p-4 py-12">
-      <div className="w-full max-w-lg animate-fade-in-up">
-        {/* Logo/Brand Area */}
-        <div className="flex flex-col items-center mb-8">
-          <Link to="/" className="flex flex-col items-center gap-2">
-            <img src="/logo.png" alt="QR Event" className="w-16 h-16 object-contain drop-shadow-xl" />
-            <h1 className="text-4xl font-black tracking-tighter text-[#1e3a8a]">
-              QR Event
-            </h1>
-          </Link>
-          <p className="text-slate-400 text-xs font-black uppercase tracking-[0.3em] mt-2">SÉCURITÉ & ACCESSIBILITÉ</p>
+    <div className="aurora grid min-h-screen lg:grid-cols-2">
+      {/* Panneau de marque (ordinateur) */}
+      <aside className="relative m-3 hidden flex-col justify-between overflow-hidden rounded-[2rem] bg-ink-950 p-12 text-white lg:flex">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-sunset opacity-50 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-berry opacity-30 blur-3xl" />
+        <Link to="/home" className="relative"><Logo size={36} light /></Link>
+        <div className="relative max-w-md">
+          <h2 className="text-5xl font-extrabold leading-[1.05] text-white">Vos événements, un QR code, <span className="text-gradient">et c'est parti.</span></h2>
+          <ul className="mt-8 space-y-3 text-white/80">
+            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><Ticket className="h-4 w-4" /></span> Réservez en quelques secondes</li>
+            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><QrCode className="h-4 w-4" /></span> Votre billet toujours dans la poche</li>
+            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><ScanLine className="h-4 w-4" /></span> Contrôle des entrées pour les organisateurs</li>
+          </ul>
         </div>
+        <p className="relative text-sm text-white/50">© {new Date().getFullYear()} QR-Event</p>
+      </aside>
 
-        <Togglable
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          firstTabLabel="Inscription"
-          secondTabLabel="Connexion"
-          firstTabContent={
-            <div className="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50">
-              <div className="mb-8">
-                <h2 className="text-3xl font-black text-[#1e3a8a] tracking-tight">Rejoignez-nous</h2>
-                <p className="text-slate-400 text-sm font-medium">Créez votre compte QR Event en quelques secondes.</p>
+      {/* Formulaire */}
+      <main className="flex items-center justify-center px-5 py-10 sm:px-10">
+        <div className="w-full max-w-sm">
+          <Link to="/home" className="mb-10 inline-block lg:hidden"><Logo size={36} /></Link>
+          <h1 className="text-[32px] font-extrabold leading-tight">{isLogin ? "Bon retour parmi nous" : "Créer un compte"}</h1>
+          <p className="mt-1 text-sm text-ink-500">{isLogin ? "Connectez-vous pour retrouver vos billets." : "Gratuit, en moins d'une minute."}</p>
+
+          <Tabs value={activeTab} onValueChange={switchTab} className="mt-6">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="Connexion">Connexion</TabsTrigger>
+              <TabsTrigger value="Inscription">Inscription</TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+          {isLogin ? (
+            <form onSubmit={handleLogin} className="mt-6 space-y-4">
+              <div>
+                <Label htmlFor="login-email">Email</Label>
+                <Input id="login-email" type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} autoComplete="email" required />
               </div>
-
-              {error && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-2xl flex items-center gap-3 animate-shake">
-                  <p className="text-red-600 text-xs font-black">{error}</p>
+              <div>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="login-password">Mot de passe</Label>
+                  <Link to="/forgot-password" className="mb-1.5 text-xs font-semibold text-coral hover:underline">Mot de passe oublié ?</Link>
                 </div>
-              )}
-
-              <form onSubmit={handleRegister} className="space-y-5">
-                <div className="space-y-4">
-                  <div className="relative group">
-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-[#fb923c] transition-colors" />
-                    <input
-                      type="text"
-                      value={registerUsername}
-                      onChange={(e) => setRegisterUsername(e.target.value)}
-                      placeholder="Nom complet"
-                      required
-                      className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-[#1e3a8a] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#fb923c]/20 focus:border-[#fb923c] transition-all font-bold"
-                    />
-                  </div>
-
-                  <div className="relative group">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-[#fb923c] transition-colors" />
-                    <input
-                      type="email"
-                      value={registerEmail}
-                      onChange={(e) => setRegisterEmail(e.target.value)}
-                      placeholder="Adresse e-mail"
-                      required
-                      className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-[#1e3a8a] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#fb923c]/20 focus:border-[#fb923c] transition-all font-bold"
-                    />
-                  </div>
-
-                  <div className="relative group">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-[#fb923c] transition-colors" />
-                    <input
-                      type={showRegisterPassword ? "text" : "password"}
-                      value={registerPassword}
-                      onChange={(e) => setRegisterPassword(e.target.value)}
-                      placeholder="Mot de passe"
-                      required
-                      className="w-full pl-12 pr-12 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-[#1e3a8a] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#fb923c]/20 focus:border-[#fb923c] transition-all font-bold"
-                    />
-                    <button type="button" onClick={() => setShowRegisterPassword(!showRegisterPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">
-                      {showRegisterPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                    </button>
-                  </div>
-                  <p className="text-[10px] text-slate-400 font-bold px-2">
-                    Requis : 8+ caract., 1 majuscule, 1 chiffre, 1 spéc.
-                  </p>
-
-                  <div className="relative group">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-[#fb923c] transition-colors" />
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Confirmer le mot de passe"
-                      required
-                      className="w-full pl-12 pr-12 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-[#1e3a8a] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#fb923c]/20 focus:border-[#fb923c] transition-all font-bold"
-                    />
-                    <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">
-                      {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-5 bg-[#fb923c] hover:bg-[#f97316] text-white font-black rounded-2xl shadow-xl shadow-orange-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 uppercase tracking-widest text-sm"
-                >
-                  {loading ? "Chargement..." : "S'inscrire"}
-                </button>
-              </form>
-
-              <div className="relative my-10">
-                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-100"></div></div>
-                <div className="relative flex justify-center text-xs uppercase tracking-[0.2em] font-black text-slate-400">
-                  <span className="bg-white px-4">Ou</span>
+                <div className="relative">
+                  <Input id="login-password" type={pwType} className="pr-11" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} autoComplete="current-password" required />
+                  {passwordToggle}
                 </div>
               </div>
-
-              <div className="flex justify-center">
-                <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Échec Google")} shape="pill" />
+              <Button type="submit" disabled={loading} size="lg" className="w-full">
+                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Se connecter"}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleRegister} className="mt-6 space-y-4">
+              <div>
+                <Label htmlFor="reg-name">Nom complet</Label>
+                <Input id="reg-name" value={registerUsername} onChange={(e) => setRegisterUsername(e.target.value)} autoComplete="name" required />
               </div>
-            </div>
-          }
-          secondTabContent={
-            <div className="bg-white p-10 rounded-[3rem] shadow-2xl border border-slate-50">
-              <div className="mb-8">
-                <h2 className="text-3xl font-black text-[#1e3a8a] tracking-tight">Content de vous revoir</h2>
-                <p className="text-slate-400 text-sm font-medium">Connectez-vous pour accéder à vos tickets.</p>
+              <div>
+                <Label htmlFor="reg-email">Email</Label>
+                <Input id="reg-email" type="email" value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} autoComplete="email" required />
               </div>
-
-              {error && (
-                <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-2xl flex items-center gap-3">
-                  <p className="text-red-600 text-xs font-black">{error}</p>
+              <div>
+                <Label htmlFor="reg-password">Mot de passe</Label>
+                <div className="relative">
+                  <Input id="reg-password" type={pwType} className="pr-11" value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} autoComplete="new-password" required />
+                  {passwordToggle}
                 </div>
-              )}
-
-              <form onSubmit={handleLogin} className="space-y-5">
-                <div className="space-y-4">
-                  <div className="relative group">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-[#fb923c] transition-colors" />
-                    <input
-                      type="email"
-                      value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
-                      placeholder="Adresse e-mail"
-                      required
-                      className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-[#1e3a8a] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#fb923c]/20 focus:border-[#fb923c] transition-all font-bold"
-                    />
-                  </div>
-
-                  <div className="relative group">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-[#fb923c] transition-colors" />
-                    <input
-                      type={showLoginPassword ? "text" : "password"}
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Mot de passe"
-                      required
-                      className="w-full pl-12 pr-12 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-[#1e3a8a] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#fb923c]/20 focus:border-[#fb923c] transition-all font-bold"
-                    />
-                    <button type="button" onClick={() => setShowLoginPassword(!showLoginPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">
-                      {showLoginPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex justify-end">
-                  <Link to="/forgot-password" size="sm" className="text-xs font-black text-[#fb923c] hover:underline uppercase tracking-widest">
-                    Mot de passe oublié ?
-                  </Link>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-5 bg-[#fb923c] hover:bg-[#f97316] text-white font-black rounded-2xl shadow-xl shadow-orange-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 flex items-center justify-center gap-2 uppercase tracking-widest text-sm"
-                >
-                  {loading ? "Connexion..." : "Se connecter"}
-                </button>
-              </form>
-
-              <div className="relative my-10">
-                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-100"></div></div>
-                <div className="relative flex justify-center text-xs uppercase tracking-[0.2em] font-black text-slate-400">
-                  <span className="bg-white px-4">Ou</span>
-                </div>
+                <p className="mt-1 text-xs text-ink-500">8 caractères minimum, une majuscule, un chiffre et un caractère spécial.</p>
               </div>
-
-              <div className="flex justify-center">
-                <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Échec Google")} shape="pill" />
+              <div>
+                <Label htmlFor="reg-confirm">Confirmer le mot de passe</Label>
+                <Input id="reg-confirm" type={pwType} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required />
               </div>
-            </div>
-          }
-        />
-      </div>
+              <Button type="submit" disabled={loading} size="lg" className="w-full">
+                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Créer mon compte"}
+              </Button>
+            </form>
+          )}
 
-      <style>{`
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in-up {
-          animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-        }
-      `}</style>
+          <div className="my-6 flex items-center gap-3 text-xs text-ink-400">
+            <span className="h-px flex-1 bg-ink-200" /> ou <span className="h-px flex-1 bg-ink-200" />
+          </div>
+          <div className="flex justify-center">
+            <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Connexion Google impossible")} shape="pill" width="320" text={isLogin ? "signin_with" : "signup_with"} />
+          </div>
+
+          <p className="mt-8 text-center text-sm text-ink-500">
+            <Link to="/home" className="font-medium text-ink-700 hover:underline">Continuer sans compte</Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 };

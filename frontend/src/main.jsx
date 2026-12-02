@@ -1,7 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import "leaflet/dist/leaflet.css";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/bricolage-grotesque";
 import "./index.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider } from "react-redux";

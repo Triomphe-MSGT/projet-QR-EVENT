@@ -1,9 +1,12 @@
 require("dotenv").config();
 
 // --- Variables critiques ---
+// En test, TEST_MONGODB_URI est prioritaire ; à défaut on retombe sur MONGODB_URI
+// (celle que définit jest.setup.js). Auparavant, l'absence de TEST_MONGODB_URI
+// provoquait un process.exit(1) qui empêchait toute la suite de tests de démarrer.
 const MONGODB_URI =
   process.env.NODE_ENV === "test"
-    ? process.env.TEST_MONGODB_URI
+    ? process.env.TEST_MONGODB_URI || process.env.MONGODB_URI
     : process.env.MONGODB_URI;
 
 // Utilise la clé 'JWT_SECRET' du.env

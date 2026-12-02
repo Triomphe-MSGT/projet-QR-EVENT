@@ -6,8 +6,13 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "lint": "eslint app.js index.js controllers routes services utils models socket templates",
     "test": "jest --verbose",
-    "proxy": "node geocode.js"
+    "test:api": "jest tests/ requests/qrCodeService.test.js requests/emailService.test.js --testPathIgnorePatterns=tests/user_api.test.js --testPathIgnorePatterns=tests/event_api.test.js",
+    "test:coverage": "npm run test:api -- --coverage --coverageThreshold={}",
+    "qualite:audit": "bash qualite/02-audit-statique.sh && node qualite/resume-metriques.js qualite/rapports/actuel",
+    "qualite:tests": "bash qualite/03-tests.sh",
+    "qualite:comparer": "bash qualite/04-comparer.sh"
   },
   "dependencies": {
     "@getbrevo/brevo": "^3.0.1",
@@ -32,7 +37,12 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-sonarjs": "^1.0.4",
+    "globals": "^15.15.0",
     "jest": "^29.7.0",
+    "jscpd": "^4.3.0",
     "nodemon": "^3.1.10",
     "supertest": "^6.3.4"
   },

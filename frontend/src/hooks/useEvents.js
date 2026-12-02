@@ -153,7 +153,7 @@ export const useValidateQrCode = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: validateQrCode,
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["organizerStats"] });
       queryClient.invalidateQueries({ queryKey: ["adminStats"] });
     },

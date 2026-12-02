@@ -1,600 +1,279 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getCategories, checkSimilarity, createCategory } from "../../services/categoryService";
-import { 
-  Zap, Calendar, MapPin, Clock, 
-  Info, Image as ImageIcon, QrCode, 
-  ChevronRight, Plus, Music, Utensils, 
-  Film, Camera, Code, Dumbbell, 
-  PartyPopper, Palette, Gamepad2, 
-  Languages, GraduationCap, Heart, 
-  Plane, ShoppingBag, Coffee, AlertCircle,
-  CheckCircle2, X, Loader2, ArrowLeft, Lock, Search
-} from "lucide-react";
-import {
-  useCreateEvent,
-  useUpdateEvent,
-  useEventDetails,
-} from "../../hooks/useEvents";
-import { useCities } from "../../hooks/useCities";
-import MainLayout from "../../components/layout/MainLayout";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, CircleAlert, Globe2, ImagePlus, Loader2, Lock, MonitorPlay, MapPin, Plus, QrCode } from "lucide-react";
+import MainLayout from "@/components/layout/MainLayout";
+import { Loading } from "@/components/ui/States";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { useCategories } from "@/hooks/useCategories";
+import { useCities } from "@/hooks/useCities";
+import { useEventForm } from "@/features/organizer/useEventForm";
+import NewCategorySheet from "@/features/organizer/NewCategorySheet";
+import EventSavedDialog from "@/features/organizer/EventSavedDialog";
+import CategoryIcon from "@/features/categories/CategoryIcon";
+import { resolveMediaUrl } from "@/utils/mediaUrl";
 
-const cameroonianCities = [
-  "Yaoundé", "Douala", "Garoua", "Bamenda", "Maroua", "Bafoussam", 
-  "Ngaoundéré", "Bertoua", "Ebolowa", "Buea", "Kumba", "Nkongsamba", 
-  "Limbe", "Edéa", "Kribi", "Dschang", "Foumban", "Mbouda", "Sangmélima", 
-  "Bafang", "Bafia", "Kousséri", "Guider", "Meiganga", "Yagoua", "Tiko", 
-  "Mbalmayo", "Kumbo", "Wum", "Akonolinga", "Eséka", "Mamfé", "Obala",
-].sort();
+const CAMEROON_CITIES = [
+  "Akonolinga", "Bafang", "Bafia", "Bafoussam", "Bamenda", "Bertoua", "Buea", "Douala", "Dschang", "Ebolowa", "Edéa",
+  "Eséka", "Foumban", "Garoua", "Guider", "Kousséri", "Kribi", "Kumba", "Kumbo", "Limbe", "Mamfé", "Maroua", "Mbalmayo",
+  "Mbouda", "Meiganga", "Ngaoundéré", "Nkongsamba", "Obala", "Sangmélima", "Tiko", "Wum", "Yagoua", "Yaoundé",
+];
 
+const VISIBILITY_OPTIONS = [
+  { value: "public", icon: Globe2, title: "Public", text: "Visible par tous sur l'accueil et dans Explorer." },
+  { value: "private", icon: Lock, title: "Privé", text: "Invisible dans les listes. Seules les personnes qui ont le lien peuvent s'inscrire." },
+];
+const FORMAT_OPTIONS = [
+  { value: "Présentiel", icon: MapPin, title: "Sur place" },
+  { value: "En ligne", icon: MonitorPlay, title: "En ligne" },
+];
+
+/** Champ de formulaire : libellé, contrôle, message d'erreur ou d'aide (reliés par aria-describedby). */
+const Field = ({ name, label, error, hint, action, children }) => (
+  <div className="space-y-2">
+    <div className="flex items-center justify-between">
+      <Label htmlFor={`field-${name}`}>{label}</Label>
+      {action}
+    </div>
+    {children}
+    {error ? (
+      <p id={`${name}-msg`} className="flex items-center gap-1 text-xs text-destructive"><CircleAlert className="h-3.5 w-3.5" /> {error}</p>
+    ) : (
+      hint && <p id={`${name}-msg`} className="text-xs text-muted-foreground">{hint}</p>
+    )}
+  </div>
+);
+const aria = (name, error) => ({ id: `field-${name}`, name, "aria-invalid": !!error, "aria-describedby": `${name}-msg` });
+
+/** Carte de choix (radio) avec icône, titre et texte. */
+const ChoiceCard = ({ value, icon: Icon, title, text, checked }) => (
+  <Label
+    htmlFor={`choice-${value}`}
+    className={cn(
+      "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition",
+      checked ? "border-coral bg-accent ring-1 ring-coral" : "border-input hover:border-ink-300"
+    )}
+  >
+    <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", checked ? "bg-sunset text-white" : "bg-secondary text-ink-700")}>
+      <Icon className="h-5 w-5" />
+    </span>
+    <span className="flex-1">
+      <span className="block text-[15px] font-semibold text-foreground">{title}</span>
+      {text && <span className="mt-0.5 block text-sm font-normal leading-snug text-muted-foreground">{text}</span>}
+    </span>
+    <RadioGroupItem id={`choice-${value}`} value={value} className="mt-1" />
+  </Label>
+);
+
+/** Aperçu de l'image choisie (fichier local) ou de l'image existante (modification). */
+const useImagePreview = (file, existing) => {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!file) {
+      setUrl(resolveMediaUrl(existing));
+      return undefined;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file, existing]);
+  return url;
+};
+
+/** Création et modification d'un événement public ou privé. */
 const CreateEventPage = () => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const searchParams = new URLSearchParams(location.search);
-  const eventIdToEdit = searchParams.get("edit");
-  const initialVisibility = searchParams.get("visibility") || "public";
-  const isEditMode = !!eventIdToEdit;
-
-  const { data: existingEventData, isLoading: isLoadingEventDetails } = useEventDetails(eventIdToEdit);
-
-  const [formData, setFormData] = useState({
-    name: "",
-    format: "Présentiel",
-    visibility: initialVisibility,
-    startDate: "",
-    endDate: "",
-    time: "",
-    city: "",
-    neighborhood: "",
-    country: "Cameroun",
-    description: "",
-    price: "0",
-    category: "",
-    qrOption: false,
-    image: null,
-  });
-
-  // Category creation state
-  const [showCatModal, setShowCatModal] = useState(false);
-  const [newCatName, setNewCatName] = useState("");
-  const [newCatIcon, setNewCatIcon] = useState("Zap");
-  const [similarCats, setSimilarCats] = useState([]);
-  const [catLoading, setCatLoading] = useState(false);
-
-  const LUCIDE_ICONS = [
-    { name: "Music", icon: Music },
-    { name: "Utensils", icon: Utensils },
-    { name: "Film", icon: Film },
-    { name: "Camera", icon: Camera },
-    { name: "Code", icon: Code },
-    { name: "Dumbbell", icon: Dumbbell },
-    { name: "PartyPopper", icon: PartyPopper },
-    { name: "Palette", icon: Palette },
-    { name: "Gamepad2", icon: Gamepad2 },
-    { name: "Languages", icon: Languages },
-    { name: "GraduationCap", icon: GraduationCap },
-    { name: "Heart", icon: Heart },
-    { name: "Plane", icon: Plane },
-    { name: "ShoppingBag", icon: ShoppingBag },
-    { name: "Coffee", icon: Coffee },
-    { name: "Zap", icon: Zap },
-  ];
-
-  const queryClient = useQueryClient();
-
-  const handleCreateCategory = async (force = false) => {
-    if (!newCatName.trim()) return;
-    setCatLoading(true);
-    try {
-      if (!force) {
-        const similar = await checkSimilarity(newCatName);
-        if (similar && similar.length > 0) {
-          setSimilarCats(similar);
-          setCatLoading(false);
-          return;
-        }
-      }
-      
-      const newCat = await createCategory({ 
-        name: newCatName, 
-        icon: newCatIcon 
-      });
-      
-      await queryClient.invalidateQueries({ queryKey: ["categories"] });
-      setFormData(prev => ({ ...prev, category: newCat.id }));
-      setShowCatModal(false);
-      setNewCatName("");
-      setSimilarCats([]);
-    } catch (err) {
-      alert(err.response?.data?.error || "Erreur création catégorie");
-    } finally {
-      setCatLoading(false);
-    }
-  };
-
-  const [citySearch, setCitySearch] = useState("");
-  const [showCityDropdown, setShowCityDropdown] = useState(false);
-  const cityDropdownRef = useRef(null);
-
-  const { data: categories, isLoading: isLoadingCategories } = useQuery({ 
-    queryKey: ["categories"], 
-    queryFn: getCategories 
-  });
-
+  const params = new URLSearchParams(useLocation().search);
+  const editId = params.get("edit");
+  const { form, errors, set, submit, saved, existingImage, isEdit, isLoading, isSubmitting } = useEventForm({ editId, visibility: params.get("visibility") });
+  const { data: categories } = useCategories();
   const { data: dbCities } = useCities();
-  const createEventMutation = useCreateEvent();
-  const updateEventMutation = useUpdateEvent();
-
-  useEffect(() => {
-    if (isEditMode && existingEventData) {
-      setFormData({
-        name: existingEventData.name || "",
-        format: existingEventData.format || "Présentiel",
-        visibility: existingEventData.visibility || "public",
-        startDate: existingEventData.startDate ? new Date(existingEventData.startDate).toISOString().split("T")[0] : "",
-        endDate: existingEventData.endDate ? new Date(existingEventData.endDate).toISOString().split("T")[0] : "",
-        time: existingEventData.time || "",
-        city: existingEventData.city || "",
-        neighborhood: existingEventData.neighborhood || "",
-        country: existingEventData.country || "Cameroun",
-        description: existingEventData.description || "",
-        price: existingEventData.price?.toString() || "0",
-        category: existingEventData.category?.id || existingEventData.category || "",
-        qrOption: existingEventData.qrOption || false,
-        image: null,
-      });
-      setCitySearch(existingEventData.city || "");
-    }
-  }, [isEditMode, existingEventData]);
-
-  const handleChange = (e) => {
-    const { name, value, type, checked, files } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : type === "file" ? files[0] : value,
-    }));
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    console.log("Submitting form...", formData);
-
-    if (!formData.name || !formData.startDate || !formData.city || !formData.category || !formData.description) {
-      alert("Veuillez remplir les informations essentielles.");
-      return;
-    }
-
-    const dataToSend = new FormData();
-    Object.keys(formData).forEach((key) => {
-      // Nettoyage des valeurs nulles ou vides pour éviter d'envoyer la chaîne "null"
-      if (formData[key] === null || formData[key] === undefined) {
-        return;
-      }
-
-      if (key === "category") {
-        const catId = typeof formData.category === "object" ? (formData.category._id || formData.category.id) : formData.category;
-        dataToSend.append("category", catId);
-      } else if (key === "image" && formData.image) {
-        dataToSend.append("image", formData.image);
-      } else {
-        dataToSend.append(key, formData[key]);
-      }
-    });
-
-    console.log("FormData prepared, calling mutation...");
-
-    const mutationCallback = {
-      onSuccess: () => {
-        console.log("Success! Navigating to dashboard...");
-        navigate("/dashboard");
-      },
-      onError: (error) => {
-        console.error("Mutation error:", error);
-        alert(`Erreur: ${error.response?.data?.error || error.response?.data?.message || error.message}`);
-      },
-    };
-
-    if (isEditMode) {
-      updateEventMutation.mutate({ id: eventIdToEdit, formData: dataToSend }, mutationCallback);
-    } else {
-      createEventMutation.mutate(dataToSend, mutationCallback);
-    }
-  };
-
-  const allCities = useMemo(() => {
-    const merged = [...cameroonianCities];
-    if (dbCities) {
-      dbCities.forEach(city => {
-        if (!merged.map(c => c.toLowerCase()).includes(city.toLowerCase())) {
-          merged.push(city);
-        }
-      });
-    }
-    return merged;
-  }, [dbCities]);
-
-  const filteredCities = allCities.filter(c => 
-    c.toLowerCase().includes(citySearch.toLowerCase())
-  );
-
-  const handleCitySelect = (city) => {
-    setFormData(p => ({ ...p, city }));
-    setCitySearch(city);
-    setShowCityDropdown(false);
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (cityDropdownRef.current && !cityDropdownRef.current.contains(event.target)) {
-        setShowCityDropdown(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const isLoading = isLoadingCategories || (isEditMode && isLoadingEventDetails);
-  const isSubmitting = createEventMutation.isPending || updateEventMutation.isPending;
-
-  if (formData.visibility === "private") {
-    return (
-      <MainLayout>
-        <div className="flex flex-col items-center justify-center min-h-[70vh] text-center p-8 bg-white">
-          <div className="w-24 h-24 bg-slate-50 rounded-[2.5rem] flex items-center justify-center mb-8 shadow-sm">
-             <Lock className="w-12 h-12 text-slate-300 animate-pulse" />
-          </div>
-          <h2 className="text-2xl font-black text-slate-800 mb-4 tracking-tight">
-            FONCTIONNALITÉ EN COURS DE DÉVELOPPEMENT
-          </h2>
-          <p className="text-slate-400 font-medium max-w-md leading-relaxed">
-            La création d'événements privés est une fonctionnalité premium qui sera bientôt disponible pour tous les organisateurs.
-          </p>
-          <button 
-            onClick={() => navigate(-1)}
-            className="mt-10 px-10 py-4 bg-orange-600 text-white rounded-2xl font-black text-[12px] uppercase tracking-widest shadow-xl shadow-orange-600/20 hover:bg-orange-700 transition-all active:scale-95"
-          >
-            Retour au Dashboard
-          </button>
-        </div>
-      </MainLayout>
-    );
-  }
-
-  if (isLoading) {
-    return (
-      <MainLayout>
-        <div className="flex flex-col justify-center items-center h-[60vh]">
-          <Loader2 className="w-12 h-12 animate-spin text-orange-600 mb-6" />
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 animate-pulse">Chargement intelligent...</p>
-        </div>
-      </MainLayout>
-    );
-  }
+  const [catOpen, setCatOpen] = useState(false);
+  const preview = useImagePreview(form.image, existingImage);
+  const online = form.format === "En ligne";
+  const cities = useMemo(() => [...new Set([...CAMEROON_CITIES, ...(dbCities || [])])].sort((a, b) => a.localeCompare(b, "fr")), [dbCities]);
+  const onText = (e) => set(e.target.name, e.target.value);
 
   return (
-    <MainLayout>
-      <div className="bg-slate-50/50 min-h-screen py-8 px-4">
-        <div className="max-w-3xl mx-auto space-y-6">
-          
-          <div className="flex items-center justify-between bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100">
-            <div className="flex items-center gap-4">
-              <button onClick={() => navigate(-1)} className="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl transition-colors text-slate-400 border border-slate-100">
-                <ArrowLeft size={20} />
-              </button>
-              <div>
-                <h2 className="text-xl font-black text-slate-800 tracking-tight">
-                  {isEditMode ? "Modifier" : "Créer"} <span className="text-orange-600">votre événement</span>
-                </h2>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Public & Instantané</p>
-              </div>
-            </div>
-          </div>
+    <MainLayout hideTabs>
+      <div className="mx-auto max-w-2xl">
+        <Button variant="ghost" className="-ml-3 mb-2" onClick={() => navigate(-1)}>
+          <ArrowLeft /> Retour
+        </Button>
+        <h1 className="page-title">{isEdit ? "Modifier l'événement" : "Nouvel événement"}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Les champs marqués d'un * sont obligatoires.</p>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            
-            <div className="bg-white p-8 md:p-10 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600">
-                  <Zap size={20} />
-                </div>
-                <h3 className="text-lg font-black text-slate-700 tracking-tight">Informations Générales</h3>
-              </div>
+        {isLoading ? (
+          <Loading />
+        ) : (
+          <form id="event-form" onSubmit={submit} noValidate className="mt-6 space-y-4">
+            {errors.form && (
+              <p role="alert" className="flex items-center gap-2 rounded-2xl bg-red-50 p-4 text-sm text-red-700"><CircleAlert className="h-4 w-4" /> {errors.form}</p>
+            )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Nom de l'événement *</label>
-                  <input type="text" name="name" value={formData.name} onChange={handleChange} placeholder="Ex: Festival de Musique" className="w-full px-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600 transition-all" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Visibilité *</label>
-                  <div className="flex gap-2">
-                    {["public", "private"].map((v) => (
-                      <button 
-                        key={v}
-                        type="button" 
-                        onClick={() => setFormData(p => ({ ...p, visibility: v }))}
-                        className={`flex-1 py-4 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${formData.visibility === v ? "bg-slate-900 text-white border-slate-900 shadow-md" : "bg-slate-50 text-slate-400 border-slate-100"}`}
-                      >
-                         {v === 'public' ? 'Public' : 'Privé'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+            {/* Visibilité */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Qui peut voir l'événement ?</CardTitle>
+                <CardDescription>Vous pourrez changer ce choix plus tard.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <RadioGroup value={form.visibility} onValueChange={(v) => set("visibility", v)} aria-label="Visibilité" className="sm:grid-cols-2">
+                  {VISIBILITY_OPTIONS.map((o) => (
+                    <ChoiceCard key={o.value} {...o} checked={form.visibility === o.value} />
+                  ))}
+                </RadioGroup>
+              </CardContent>
+            </Card>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Catégorie *</label>
-                    <button 
-                      type="button" 
-                      onClick={() => setShowCatModal(true)}
-                      className="text-[10px] font-black text-orange-600 uppercase tracking-widest hover:underline flex items-center gap-1"
-                    >
-                      <Plus size={12} /> Nouvelle
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <select name="category" value={formData.category} onChange={handleChange} className="w-full px-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600 appearance-none cursor-pointer">
-                      <option value="">Sélectionner une catégorie</option>
-                      {categories?.map((cat) => (
-                        <option key={cat.id} value={cat.id}>{cat.emoji || "✨"} {cat.name}</option>
-                      ))}
-                    </select>
-                    <ChevronRight className="absolute right-6 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none rotate-90" size={16} />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Prix par Ticket (FCFA) *</label>
-                  <input type="number" name="price" value={formData.price} onChange={handleChange} className="w-full px-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600 transition-all" />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Description détaillée *</label>
-                <textarea name="description" value={formData.description} onChange={handleChange} rows="4" className="w-full px-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-[1.5rem] outline-none font-bold text-slate-600 resize-none" placeholder="Décrivez l'expérience unique que vous proposez..." />
-              </div>
-            </div>
-
-            {/* Section 2: Logistique */}
-            <div className="bg-white p-8 md:p-10 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">
-                  <MapPin size={20} />
-                </div>
-                <h3 className="text-lg font-black text-slate-700 tracking-tight">Date & Lieu</h3>
-              </div>
-
-              <div className="flex gap-4 p-2 bg-slate-50 rounded-2xl border border-slate-100">
-                {["Présentiel", "En ligne"].map((f) => (
-                  <button key={f} type="button" onClick={() => setFormData(p => ({ ...p, format: f }))} className={`flex-1 py-3 px-6 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${formData.format === f ? "bg-white text-orange-600 shadow-sm border border-slate-100" : "text-slate-400 hover:text-slate-500"}`}>{f}</button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6" ref={cityDropdownRef}>
-                <div className="space-y-2 relative">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Ville *</label>
-                  <div className="relative">
-                    <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-300" size={16} />
-                    <input 
-                      type="text" 
-                      value={citySearch} 
-                      onChange={(e) => {
-                        setCitySearch(e.target.value);
-                        setFormData(p => ({ ...p, city: e.target.value }));
-                        setShowCityDropdown(true);
-                      }}
-                      onFocus={() => setShowCityDropdown(true)}
-                      disabled={formData.format === "En ligne"}
-                      placeholder="Tapez le nom de votre ville..." 
-                      className="w-full pl-12 pr-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600 disabled:opacity-40" 
-                    />
-                  </div>
-                  {showCityDropdown && formData.format !== "En ligne" && (
-                    <div className="absolute z-50 left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 max-h-60 overflow-y-auto p-2 scrollbar-thin">
-                      {filteredCities.map((c) => (
-                        <button key={c} type="button" onClick={() => handleCitySelect(c)} className="w-full text-left px-5 py-3 hover:bg-slate-50 rounded-xl font-bold text-slate-600 transition-colors">{c}</button>
-                      ))}
-                      {citySearch && !cameroonianCities.map(c => c.toLowerCase()).includes(citySearch.toLowerCase()) && (
-                        <button 
-                          type="button" 
-                          onClick={() => handleCitySelect(citySearch)} 
-                          className="w-full text-left px-5 py-3 hover:bg-orange-50 rounded-xl font-bold text-orange-600 transition-all flex items-center gap-3 border-t border-slate-50 mt-1"
-                        >
-                          <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-                            <Plus size={14} />
-                          </div>
-                          <span>Utiliser "{citySearch}"</span>
-                        </button>
-                      )}
-                      {filteredCities.length === 0 && !citySearch && (
-                        <div className="px-5 py-8 text-center text-slate-400 text-xs italic">
-                          Commencez à taper pour chercher ou ajouter une ville
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Quartier / Précision</label>
-                  <input type="text" name="neighborhood" value={formData.neighborhood} onChange={handleChange} disabled={formData.format === "En ligne"} placeholder="Ex: Bastos" className="w-full px-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600 disabled:opacity-40" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Date *</label>
-                  <div className="relative">
-                    <Calendar className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-300" size={16} />
-                    <input type="date" name="startDate" value={formData.startDate} onChange={handleChange} className="w-full pl-12 pr-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600" />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Heure</label>
-                  <div className="relative">
-                    <Clock className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-300" size={16} />
-                    <input type="time" name="time" value={formData.time} onChange={handleChange} className="w-full pl-12 pr-6 py-4 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Section 3: Ticketing & Image */}
-            <div className="bg-white p-8 md:p-10 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center text-green-600">
-                  <QrCode size={20} />
-                </div>
-                <h3 className="text-lg font-black text-slate-700 tracking-tight">Billetterie & Visuel</h3>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="flex flex-col justify-center">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Options d'accès</p>
-                  <p className="text-xs font-bold text-slate-500 italic">Configurez le contrôle d'accès numérique pour vos participants.</p>
-                </div>
-                <div className="flex flex-col justify-end">
-                  <button type="button" onClick={() => setFormData(p => ({ ...p, qrOption: !p.qrOption }))} className={`w-full py-4 px-6 rounded-2xl flex items-center justify-between border-2 transition-all ${formData.qrOption ? "border-orange-500 bg-orange-50 text-orange-600" : "border-slate-50 text-slate-400 bg-slate-50"}`}>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Activer Scan QR</span>
-                    <CheckCircle2 size={24} className={formData.qrOption ? "text-orange-600" : "text-slate-200"} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">L'image de couverture</label>
-                <input type="file" id="cov" name="image" className="hidden" onChange={handleChange} accept="image/*" />
-                <label htmlFor="cov" className="flex flex-col items-center justify-center w-full h-40 bg-slate-50 border-2 border-dashed border-slate-100 rounded-[2rem] cursor-pointer hover:bg-slate-100 transition-all overflow-hidden group">
-                  {formData.image ? 
-                    <div className="flex items-center gap-3 p-4 bg-white rounded-2xl shadow-sm border border-slate-100">
-                      <ImageIcon className="text-orange-600" size={24} />
-                      <span className="text-[10px] font-black uppercase tracking-tighter text-slate-500 max-w-[200px] truncate">{formData.image.name}</span>
-                      <div className="w-6 h-6 bg-green-500 text-white rounded-full flex items-center justify-center"><CheckCircle2 size={14} /></div>
-                    </div> : 
-                    <div className="flex flex-col items-center gap-2">
-                      <div className="w-12 h-12 flex items-center justify-center text-slate-300 group-hover:text-orange-500 transition-all">
-                        <ImageIcon size={24} />
-                      </div>
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Ajouter une image</span>
-                    </div>
-                  }
-                </label>
-              </div>
-            </div>
-
-            {/* Action Bar */}
-            <div className="flex gap-4 pt-4">
-              <button 
-                type="submit" 
-                disabled={isSubmitting} 
-                className="flex-1 py-5 bg-black text-white rounded-3xl font-black text-[12px] uppercase tracking-widest shadow-2xl hover:scale-[1.02] active:scale-100 transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+            {/* Affiche */}
+            <div>
+              <label
+                htmlFor="field-image"
+                className={cn(
+                  "group relative flex aspect-[16/9] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-3xl border-2 border-dashed bg-card text-muted-foreground transition hover:border-coral",
+                  errors.image ? "border-destructive" : "border-input"
+                )}
               >
-                {isSubmitting ? <Loader2 size={20} className="animate-spin text-orange-500" /> : <Zap size={20} className="text-orange-500" />}
-                {isSubmitting ? "Lancement en cours..." : isEditMode ? "Sauvegarder les modifications" : "Lancer mon événement"}
-              </button>
+                {preview ? (
+                  <>
+                    <img src={preview} alt="Aperçu de l'affiche" className="absolute inset-0 h-full w-full object-cover" />
+                    <span className="absolute bottom-3 right-3 rounded-full bg-ink-950/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">Changer l'image</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-coral"><ImagePlus className="h-6 w-6" /></span>
+                    <span className="mt-3 text-sm font-semibold text-foreground">Ajouter une affiche</span>
+                    <span className="text-xs">Paysage (16/9), 5 Mo maximum</span>
+                  </>
+                )}
+                <input id="field-image" type="file" accept="image/*" onChange={(e) => set("image", e.target.files?.[0] || null)} className="sr-only" />
+              </label>
+              {errors.image && <p className="mt-2 flex items-center gap-1 text-xs text-destructive"><CircleAlert className="h-3.5 w-3.5" /> {errors.image}</p>}
             </div>
+
+            {/* Informations */}
+            <Card>
+              <CardHeader><CardTitle>Informations</CardTitle></CardHeader>
+              <CardContent className="space-y-5">
+                <Field name="name" label="Nom de l'événement *" error={errors.name}>
+                  <Input {...aria("name", errors.name)} value={form.name} onChange={onText} placeholder="Ex. Festival de musique urbaine" maxLength={100} />
+                </Field>
+                <Field
+                  name="category"
+                  label="Catégorie *"
+                  error={errors.category}
+                  action={
+                    <Button type="button" variant="link" size="sm" className="h-auto px-0 text-coral" onClick={() => setCatOpen(true)}>
+                      <Plus /> Nouvelle
+                    </Button>
+                  }
+                >
+                  <Select value={form.category} onValueChange={(v) => set("category", v)}>
+                    <SelectTrigger {...aria("category", errors.category)}>
+                      <SelectValue placeholder="Choisir une catégorie" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(categories || []).map((c) => (
+                        <SelectItem key={c.id || c._id} value={c.id || c._id}>
+                          <CategoryIcon category={c} className="h-4 w-4 text-coral" /> {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field name="description" label="Description *" error={errors.description} hint={`${form.description.trim().length} caractères (20 minimum)`}>
+                  <Textarea {...aria("description", errors.description)} rows={5} value={form.description} onChange={onText} placeholder="Programme, intervenants, ce que les participants vont vivre…" />
+                </Field>
+              </CardContent>
+            </Card>
+
+            {/* Date et lieu */}
+            <Card>
+              <CardHeader><CardTitle>Date et lieu</CardTitle></CardHeader>
+              <CardContent className="space-y-5">
+                <RadioGroup value={form.format} onValueChange={(v) => set("format", v)} aria-label="Format" className="grid-cols-2">
+                  {FORMAT_OPTIONS.map((o) => (
+                    <ChoiceCard key={o.value} {...o} checked={form.format === o.value} />
+                  ))}
+                </RadioGroup>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field name="startDate" label="Date *" error={errors.startDate}>
+                    <Input {...aria("startDate", errors.startDate)} type="date" value={form.startDate} onChange={onText} />
+                  </Field>
+                  <Field name="time" label="Heure">
+                    <Input {...aria("time")} type="time" value={form.time} onChange={onText} />
+                  </Field>
+                </div>
+                <Field name="endDate" label="Date de fin (événement sur plusieurs jours)" error={errors.endDate}>
+                  <Input {...aria("endDate", errors.endDate)} type="date" min={form.startDate || undefined} value={form.endDate} onChange={onText} />
+                </Field>
+                {online ? (
+                  <p className="rounded-2xl bg-secondary p-4 text-sm text-muted-foreground">
+                    Le lien de connexion (Meet, Zoom…) est à envoyer aux inscrits depuis la liste des participants.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field name="city" label="Ville *" error={errors.city}>
+                      <Input {...aria("city", errors.city)} list="cities" value={form.city} onChange={onText} placeholder="Douala" autoComplete="off" />
+                      <datalist id="cities">{cities.map((c) => <option key={c} value={c} />)}</datalist>
+                    </Field>
+                    <Field name="neighborhood" label="Quartier / lieu">
+                      <Input {...aria("neighborhood")} value={form.neighborhood} onChange={onText} placeholder="Akwa" />
+                    </Field>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Billetterie */}
+            <Card>
+              <CardHeader><CardTitle>Billetterie</CardTitle></CardHeader>
+              <CardContent className="space-y-5">
+                <Field name="price" label="Prix (F CFA)" error={errors.price} hint="0 pour un événement gratuit.">
+                  <Input {...aria("price", errors.price)} type="number" min="0" step="500" inputMode="numeric" value={form.price} onChange={onText} />
+                </Field>
+                <div className="flex items-center justify-between gap-4 rounded-2xl border border-input p-4">
+                  <Label htmlFor="field-qrOption" className="flex cursor-pointer items-start gap-3">
+                    <QrCode className="mt-0.5 h-5 w-5 text-coral" />
+                    <span>
+                      <span className="block text-sm font-semibold text-foreground">Billets QR code</span>
+                      <span className="mt-0.5 block text-xs font-normal text-muted-foreground">Chaque inscrit reçoit un QR code à scanner à l'entrée.</span>
+                    </span>
+                  </Label>
+                  <Switch id="field-qrOption" checked={form.qrOption} onCheckedChange={(v) => set("qrOption", v)} />
+                </div>
+              </CardContent>
+            </Card>
           </form>
+        )}
+      </div>
+
+      {/* Barre d'envoi */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 backdrop-blur-xl safe-bottom">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <span className="hidden items-center gap-1.5 text-sm text-muted-foreground sm:flex">
+            {form.visibility === "private" ? <Lock className="h-4 w-4" /> : <Globe2 className="h-4 w-4" />}
+            {form.visibility === "private" ? "Privé : accessible par lien" : "Public : visible par tous"}
+          </span>
+          <div className="ml-auto flex gap-2">
+            <Button type="button" variant="ghost" onClick={() => navigate(-1)}>Annuler</Button>
+            <Button type="submit" form="event-form" disabled={isSubmitting || isLoading} className="min-w-[160px]">
+              {isSubmitting ? <Loader2 className="animate-spin" /> : isEdit ? "Enregistrer" : form.visibility === "private" ? "Créer l'événement privé" : "Publier l'événement"}
+            </Button>
+          </div>
         </div>
       </div>
 
-      {showCatModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowCatModal(false)}></div>
-          <div className="bg-white rounded-[2.5rem] w-full max-w-lg p-8 md:p-10 shadow-2xl relative z-10 animate-in zoom-in-95 duration-300 overflow-y-auto max-h-[90vh]">
-            <div className="flex justify-between items-center mb-8">
-               <div className="flex items-center gap-3">
-                  <div className="p-3 bg-orange-100 text-orange-600 rounded-2xl">
-                     <Plus size={20} />
-                  </div>
-                  <h3 className="text-xl font-black text-slate-700 tracking-tight">Nouvelle Catégorie</h3>
-               </div>
-               <button onClick={() => setShowCatModal(false)} className="p-2 text-slate-300 hover:text-slate-500"><X size={24} /></button>
-            </div>
-
-            {similarCats.length > 0 ? (
-              <div className="space-y-6">
-                 <div className="p-4 bg-amber-50 border border-amber-100 rounded-2xl flex gap-3">
-                    <AlertCircle className="text-amber-600 shrink-0" size={20} />
-                    <div>
-                       <p className="text-xs font-black text-amber-900 uppercase tracking-widest mb-1">Attention</p>
-                       <p className="text-[11px] font-bold text-amber-700">Des catégories similaires existent déjà. Voulez-vous en utiliser une ?</p>
-                    </div>
-                 </div>
-                 
-                 <div className="space-y-3">
-                    {similarCats.map(cat => (
-                      <button 
-                        key={cat.id}
-                        type="button"
-                        onClick={() => {
-                          setFormData(prev => ({ ...prev, category: cat.id }));
-                          setShowCatModal(false);
-                          setSimilarCats([]);
-                        }}
-                        className="w-full p-4 border border-slate-100 rounded-2xl flex items-center justify-between hover:border-orange-500 hover:bg-orange-50 transition-all font-bold text-slate-600 text-sm"
-                      >
-                        <span>{cat.emoji || "✨"} {cat.name}</span>
-                        <CheckCircle2 size={16} className="text-orange-500" />
-                      </button>
-                    ))}
-                 </div>
-
-                 <button 
-                    type="button"
-                    onClick={() => handleCreateCategory(true)}
-                    className="w-full py-4 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] border-2 border-dashed border-slate-100 rounded-2xl hover:border-orange-200 hover:text-orange-500 transition-all"
-                 >
-                    Non, créer "{newCatName}" quand même
-                 </button>
-              </div>
-            ) : (
-              <div className="space-y-8">
-                <div className="space-y-4">
-                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-2">Nom de la catégorie</label>
-                  <input 
-                    type="text" 
-                    value={newCatName}
-                    onChange={(e) => setNewCatName(e.target.value)}
-                    placeholder="Ex: Conférence, Sport..."
-                    className="w-full px-6 py-5 bg-slate-50 border border-slate-100 focus:border-orange-500 rounded-2xl outline-none font-bold text-slate-600 transition-all"
-                  />
-                </div>
-
-                <div className="space-y-4">
-                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-2">Choisir une Icône</label>
-                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
-                     {LUCIDE_ICONS.map((item) => (
-                        <button
-                          key={item.name}
-                          type="button"
-                          onClick={() => setNewCatIcon(item.name)}
-                          className={`aspect-square flex items-center justify-center rounded-xl border transition-all ${
-                            newCatIcon === item.name 
-                            ? 'bg-orange-600 text-white border-orange-600 shadow-lg shadow-orange-600/20' 
-                            : 'bg-slate-50 text-slate-400 border-slate-100 hover:bg-white hover:border-orange-200'
-                          }`}
-                        >
-                          <item.icon size={20} />
-                        </button>
-                      ))}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleCreateCategory(false)}
-                  disabled={catLoading || !newCatName}
-                  className="w-full py-5 bg-slate-900 text-white font-black rounded-2xl shadow-xl hover:bg-orange-600 transition-all disabled:opacity-50 uppercase tracking-widest text-xs"
-                >
-                  {catLoading ? <Loader2 className="animate-spin mx-auto" /> : "Valider la catégorie"}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <NewCategorySheet open={catOpen} onClose={() => setCatOpen(false)} onCreated={(id) => set("category", id)} onPick={(id) => set("category", id)} />
+      <EventSavedDialog event={saved} isEdit={isEdit} onClose={() => navigate("/dashboard")} />
     </MainLayout>
   );
 };

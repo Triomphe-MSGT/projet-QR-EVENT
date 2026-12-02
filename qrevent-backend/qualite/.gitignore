@@ -1,0 +1,3 @@
+# Rapports régénérés par les scripts ; seul le tableau comparatif est versionné
+rapports/*
+!rapports/comparaison.md

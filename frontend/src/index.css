@@ -2,84 +2,112 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------
+   QR-Event — système de design
+   Marque : dégradé « sunset » (orange → corail → framboise).
+   Titres : Bricolage Grotesque (font-display). Texte : Inter.
+   ------------------------------------------------------------------ */
+
 @layer base {
+  /* Thème shadcn/ui aux couleurs de QR-Event (valeurs HSL) */
+  :root {
+    --background: 240 20% 98%;
+    --foreground: 224 41% 7%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 41% 7%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 41% 7%;
+    --primary: 5 100% 62%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 224 41% 7%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 24 100% 96%;
+    --accent-foreground: 224 41% 7%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 5 100% 62%;
+    --radius: 1rem;
+  }
   html {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
   }
-  
   body {
-    @apply bg-slate-50 text-slate-500;
+    @apply bg-[#FAFAFB] font-sans text-ink-900;
+  }
+  h1, h2, h3 {
+    @apply font-display tracking-tight text-ink-950;
+  }
+  h4 {
+    @apply tracking-tight text-ink-950;
+  }
+  :focus-visible {
+    @apply outline-none;
+  }
+  /* Anneau de focus sur les éléments interactifs, pas sur les conteneurs Radix (menu, fenêtre, liste) */
+  :focus-visible:not([role="menu"]):not([role="dialog"]):not([role="listbox"]):not([role="tabpanel"]) {
+    @apply ring-2 ring-coral ring-offset-2;
   }
 }
 
-@layer utilities {
-  .glass {
-    @apply bg-white/70 backdrop-blur-md border-white/20;
+@layer components {
+  .page { @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8; }
+  .page-title { @apply font-display text-[28px] font-extrabold leading-tight sm:text-4xl; }
+  .section-title { @apply font-display text-xl font-bold sm:text-2xl; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[.14em] text-coral; }
+  .muted { @apply text-ink-500; }
+  .text-gradient { @apply bg-sunset bg-clip-text text-transparent; }
+
+  /* Boutons (pilules) */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold
+           transition duration-150 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50;
   }
-}
+  .btn-lg { @apply px-6 py-3.5 text-[15px]; }
+  .btn-sm { @apply px-3.5 py-1.5 text-xs; }
+  .btn-primary { @apply bg-sunset text-white shadow-glow hover:brightness-105; }
+  .btn-dark { @apply bg-ink-950 text-white hover:bg-ink-800; }
+  .btn-secondary { @apply bg-ink-100 text-ink-900 hover:bg-ink-200; }
+  .btn-outline { @apply border border-ink-200 bg-white text-ink-900 hover:border-ink-300 hover:bg-ink-50; }
+  .btn-ghost { @apply text-ink-700 hover:bg-ink-100; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .btn-glass { @apply border border-white/25 bg-white/15 text-white backdrop-blur-md hover:bg-white/25; }
+  .btn-icon { @apply inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 transition-colors hover:bg-ink-100; }
+  .glass-icon {
+    @apply flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-ink-950/35 text-white backdrop-blur-md transition active:scale-95;
+  }
 
-/* Custom styles for the brand colors */
-:root {
-  --brand-orange: #fb923c;
-  --brand-orange-hover: #f97316;
-  --brand-blue: #3b82f6;
-  --brand-green: #22c55e;
-}
+  /* Surfaces */
+  .card { @apply rounded-3xl border border-ink-100/80 bg-white shadow-card; }
+  .divider { @apply border-t border-ink-100; }
+  .aurora {
+    background:
+      radial-gradient(60% 60% at 15% 0%, rgba(255, 138, 31, .22) 0%, transparent 70%),
+      radial-gradient(50% 50% at 85% 10%, rgba(230, 36, 110, .16) 0%, transparent 70%),
+      radial-gradient(40% 40% at 50% 60%, rgba(255, 77, 61, .08) 0%, transparent 70%);
+  }
 
-::-webkit-scrollbar {
-  width: 8px;
-}
+  /* Formulaires */
+  .label { @apply mb-1.5 block text-sm font-medium text-ink-700; }
+  .input {
+    @apply block w-full rounded-2xl border border-ink-200 bg-white px-4 py-3 text-[15px] text-ink-900
+           placeholder:text-ink-400 transition focus:border-coral focus:outline-none focus:ring-4 focus:ring-coral/15;
+  }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+  /* Pastilles */
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ink-200 bg-white
+           px-4 py-2 text-sm font-medium text-ink-700 transition hover:border-ink-300;
+  }
+  .chip-active { @apply border-ink-950 bg-ink-950 text-white hover:border-ink-950; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .badge-glass { @apply border border-white/20 bg-ink-950/35 text-white backdrop-blur-md; }
 
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-@keyframes slow-beat {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.03); }
-}
-
-.animate-slow-beat {
-  animation: slow-beat 6s ease-in-out infinite;
-}
-
-@keyframes swing {
-  0%, 100% { transform: rotate(-8deg); }
-  50% { transform: rotate(8deg); }
-}
-
-.animate-swing {
-  animation: swing 4s ease-in-out infinite;
-}
-
-@keyframes marquee {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-.animate-marquee {
-  animation: marquee 60s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
-
-@keyframes levitate {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-12px); }
-}
-
-.animate-levitate {
-  animation: levitate 5s ease-in-out infinite;
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 }

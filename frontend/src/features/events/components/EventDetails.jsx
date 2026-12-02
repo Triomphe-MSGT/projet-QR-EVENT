@@ -1,628 +1,292 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import api from "../../../slices/axiosInstance";
-import Button from "../../../components/ui/Button";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, BadgeCheck, CalendarDays, Clock, Heart, Lock, MapPin, MapPinOff, Share2, Ticket, Users, Video } from "lucide-react";
+import CategoryIcon from "../../categories/CategoryIcon";
+import EventCover from "../../../components/ui/EventCover";
+import EventTile from "../../../components/ui/EventTile";
+import Modal from "../../../components/ui/modal";
+import { SectionHeader } from "../../../components/ui/States";
+import HorizontalRail, { RailItem } from "../../home/components/HorizontalRail";
 import ParticipationFormModal from "./ParticipationFormModal";
 import QrCodeDisplay from "./QrCodeDisplay";
-import LocalisationCart from "./Localisationcart";
-import { useRegisterToEvent, useEvents } from "../../../hooks/useEvents";
+import { useEvents, useRegisterToEvent, useToggleLikeEvent } from "../../../hooks/useEvents";
 import { useUserProfile } from "../../../hooks/useUserProfile";
-import {
-  Loader2,
-  AlertTriangle,
-  Calendar,
-  MapPin,
-  Share2,
-  Users,
-  Info,
-  ShieldCheck,
-  CheckCircle,
-  ArrowLeft,
-} from "lucide-react";
-import { getSafeImageUrl } from "../../../utils/imageUtils";
+import { useEventLocation } from "../../../hooks/useEventLocation";
+import { getEventTitle } from "../utils/eventFilters";
+import { formatEventLongDate, formatPrice, getEventId, isEventPast } from "../utils/eventFormat";
+import { Button } from "@/components/ui/button";
 
-import { API_BASE_URL } from "../../../slices/axiosInstance";
-const STATIC_BASE_URL = API_BASE_URL.replace("/api", "");
+// La carte (Leaflet) est chargée seulement quand elle s'affiche
+const LocalisationCart = lazy(() => import("./Localisationcart"));
 
+const idOf = (x) => x?._id || x?.id || x;
+const CERTIFIED_THRESHOLD = 10;
+
+const InfoRow = ({ icon: Icon, title, text }) => (
+  <div className="flex items-start gap-4">
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-coral shadow-card">
+      <Icon className="h-5 w-5" />
+    </div>
+    <div className="min-w-0 pt-0.5">
+      <p className="font-medium text-ink-900">{title}</p>
+      {text && <p className="text-sm text-ink-500">{text}</p>}
+    </div>
+  </div>
+);
+
+/** État du bouton principal selon l'utilisateur et la date. */
+const useTicketState = (event, user, justRegistered) => {
+  const registered = !!user && event.participants?.some((p) => idOf(p) === user.id || idOf(p) === user._id);
+  const past = isEventPast(event);
+  if (registered || justRegistered) return { kind: "registered", label: "Voir mon billet" };
+  if (past) return { kind: "past", label: "Événement terminé" };
+  return { kind: "open", label: event.price ? "Réserver" : "S'inscrire" };
+};
+
+/**
+ * Détail d'un événement.
+ * Mobile : image plein écran, informations, barre de réservation fixée en bas.
+ * Web : deux colonnes, carte de réservation collante à droite.
+ */
 const EventDetails = ({ event }) => {
   const navigate = useNavigate();
-  const [coords, setCoords] = useState(null);
-  const [loadingMap, setLoadingMap] = useState(true);
-  const [errorMap, setErrorMap] = useState("");
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [qrCodeData, setQrCodeData] = useState(null);
-
   const { data: user } = useUserProfile();
-  const registerMutation = useRegisterToEvent();
-
-  const isAlreadyRegistered =
-    user && event.participants?.some((p) => p === user.id || p._id === user.id);
-
   const { data: allEvents } = useEvents();
+  const register = useRegisterToEvent();
+  const toggleLike = useToggleLikeEvent();
+  const location = useEventLocation(event);
 
-  // Filter similar events based on category
-  const similarEvents = useMemo(() => {
-    if (!allEvents || !event.category) return [];
-    const currentCategoryId =
-      event.category._id || event.category.id || event.category;
-    const currentEventId = event._id || event.id;
+  const [formOpen, setFormOpen] = useState(false);
+  const [ticketQr, setTicketQr] = useState(null);
+  const ticket = useTicketState(event, user, !!ticketQr);
 
-    return allEvents
-      .filter((e) => {
-        const eCategoryId = e.category?._id || e.category?.id || e.category;
-        const eId = e._id || e.id;
-        return eCategoryId === currentCategoryId && eId !== currentEventId;
-      })
-      .slice(0, 6);
-  }, [allEvents, event]);
+  const title = getEventTitle(event);
+  const organizerId = idOf(event.organizer);
+  const organizerName = event.organizer?.name || event.organizer?.nom || "Organisateur";
+  const liked = !!user && event.likes?.some((l) => idOf(l) === (user.id || user._id));
+  const canSeeParticipants = !!user && (user.role === "Administrateur" || (user.id || user._id) === organizerId);
+  const isOnline = /ligne/i.test(event.format || event.type || "");
 
-  const canSeeParticipants =
-    user &&
-    (user.role === "Administrateur" ||
-      user.id ===
-        (event.organizer?._id || event.organizer?.id || event.organizer));
-
-  const organizerEventCount = useMemo(() => {
-    if (!allEvents || !event.organizer) return 0;
-    const organizerId =
-      event.organizer._id || event.organizer.id || event.organizer;
-    return allEvents.filter(
-      (e) => (e.organizer?._id || e.organizer?.id || e.organizer) === organizerId
-    ).length;
-  }, [allEvents, event.organizer]);
-
-  const isCertified = organizerEventCount >= 10;
-
-  // Fetch coordinates for the map
-  useEffect(() => {
-    const fetchCoords = async () => {
-      setLoadingMap(true);
-      setErrorMap("");
-
-      const addressParts = [event.neighborhood, event.city, event.country];
-      const fullAddress = addressParts.filter(Boolean).join(", ");
-
-      if (!fullAddress) {
-        setErrorMap("Adresse non spécifiée.");
-        setLoadingMap(false);
-        return;
-      }
-
-      try {
-        const proxyRes = await api.get("/geocode", {
-          params: { q: fullAddress },
-        });
-
-        if (proxyRes.data && proxyRes.data[0]?.geometry) {
-          const [lng, lat] = proxyRes.data[0].geometry.coordinates;
-          setCoords({ lat, lng });
-        } else {
-          throw new Error("Coordonnées introuvables.");
-        }
-      } catch (err) {
-        console.error("❌ Geocoding failed:", err.message);
-        setErrorMap("Impossible de localiser l'adresse.");
-      } finally {
-        setLoadingMap(false);
-      }
+  const { similar, organizerCount } = useMemo(() => {
+    const list = allEvents || [];
+    const categoryId = idOf(event.category);
+    return {
+      similar: list.filter((e) => idOf(e.category) === categoryId && getEventId(e) !== getEventId(event)).slice(0, 3),
+      organizerCount: list.filter((e) => idOf(e.organizer) === organizerId).length,
     };
+  }, [allEvents, event, organizerId]);
 
-    if (event.city || event.neighborhood || event.country) {
-      fetchCoords();
-    } else {
-      setLoadingMap(false);
-      setErrorMap("Localisation non spécifiée.");
+  const onMainAction = () => {
+    if (ticket.kind === "registered") {
+      navigate("/my-qrcodes");
+      return;
     }
-  }, [event.city, event.neighborhood, event.country]);
+    if (ticket.kind !== "open") return;
+    if (!localStorage.getItem("token")) {
+      navigate("/login");
+      return;
+    }
+    setFormOpen(true);
+  };
 
-  const handleParticipateSubmit = (formData) => {
-    registerMutation.mutate(
-      { eventId: event._id || event.id, formData },
+  const onSubmit = (formData) =>
+    register.mutate(
+      { eventId: getEventId(event), formData },
       {
         onSuccess: (data) => {
-          if (data.qrCode) {
-            setQrCodeData(data.qrCode);
-          }
-          setIsModalOpen(false);
+          setFormOpen(false);
+          setTicketQr(data?.qrCode || "ok");
         },
-        onError: (err) => {
-          alert(
-            `Erreur d'inscription: ${
-              err.response?.data?.error || err.message
-            }`
-          );
-        },
+        onError: (err) => alert(`Inscription impossible : ${err.response?.data?.error || err.message}`),
       }
     );
-  };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return { day: "?", month: "?", year: "?", full: "?" };
-    const date = new Date(dateString);
-    return {
-      day: date.toLocaleDateString("fr-FR", { day: "numeric" }),
-      month: date.toLocaleDateString("fr-FR", { month: "long" }),
-      year: date.getFullYear(),
-      full: date.toLocaleDateString("fr-FR", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }),
-    };
-  };
-
-  const imageUrl = getSafeImageUrl(event.imageUrl);
-
-  const handleShare = async () => {
-    const shareData = {
-      title: event.name,
-      text: event.description,
-      url: window.location.href,
-    };
-
+  const share = async () => {
+    const url = window.location.href;
     try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-      } else {
-        await navigator.clipboard.writeText(shareData.url);
-        alert("Lien de l'événement copié !");
+      if (navigator.share) await navigator.share({ title, text: event.description, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        alert("Lien copié !");
       }
-    } catch (err) {
-      console.error("Erreur de partage:", err);
+    } catch {
+      /* partage annulé */
     }
   };
+  const like = () => (user ? toggleLike.mutate(getEventId(event)) : navigate("/login"));
 
-  const dateInfo = formatDate(event.startDate);
+  const mainButton = (extra = "") => (
+    <Button
+      type="button"
+      size="lg"
+      variant={ticket.kind === "registered" ? "secondary" : "default"}
+      onClick={onMainAction}
+      disabled={ticket.kind === "past" || register.isPending}
+      className={extra}
+    >
+      {ticket.kind === "registered" && <Ticket />}
+      {ticket.label}
+    </Button>
+  );
 
   return (
     <>
-      <ParticipationFormModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSubmit={handleParticipateSubmit}
-        eventName={event.name}
-        isSubmitting={registerMutation.isPending}
-        user={user}
-      />
+      <div className="md:page md:pt-8">
+        {/* Retour (web) */}
+        <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-4 hidden md:inline-flex">
+          <ArrowLeft className="h-4 w-4" /> Retour
+        </Button>
 
-      <div className="min-h-screen bg-slate-50 pb-32 md:pb-20 font-sans pt-28">
-        {/* Hero Section */}
-        <div className="relative h-[50vh] md:h-[60vh] lg:h-[70vh] w-full overflow-hidden bg-slate-900">
-          {/* Static Navigation Buttons */}
-          <div className="absolute top-6 left-0 right-0 z-[50] md:px-10 px-4 pointer-events-none">
-            <div className="max-w-7xl mx-auto flex justify-between items-center w-full">
-              <button
-                onClick={() => navigate(-1)}
-                className="p-3 bg-white/20 backdrop-blur-xl rounded-2xl text-white hover:bg-white hover:text-slate-500 transition-all border border-white/20 shadow-xl pointer-events-auto active:scale-90"
-                title="Retour"
-              >
-                <ArrowLeft className="w-5 h-5 md:w-6 md:h-6" />
-              </button>
-              <button
-                onClick={handleShare}
-                className="p-3 bg-white/20 backdrop-blur-xl rounded-2xl text-white hover:bg-white hover:text-slate-500 transition-all border border-white/20 shadow-xl pointer-events-auto active:scale-90"
-                title="Partager"
-              >
-                <Share2 className="w-5 h-5 md:w-6 md:h-6" />
-              </button>
-            </div>
-          </div>
-
-          {imageUrl ? (
-            <div className="absolute inset-0">
-              <img
-                src={imageUrl}
-                alt={event.name}
-                className="w-full h-full object-cover opacity-50 scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/30 to-transparent"></div>
-            </div>
-          ) : (
-            <div className="absolute inset-0 bg-slate-800"></div>
-          )}
-
-          <div className="relative z-10 h-full max-w-7xl mx-auto px-4 flex flex-col justify-end pb-12 md:pb-24">
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-10">
-              <div className="max-w-4xl space-y-6">
-                <div className="flex flex-wrap items-center gap-3">
-                  {event.category && (
-                    <span className="px-5 py-2 bg-white text-slate-500 text-xs font-bold uppercase rounded-xl shadow-md border border-slate-100">
-                      {event.category.emoji} {event.category.name}
-                    </span>
-                  )}
-                  <span className="px-5 py-2 bg-orange-500 text-white text-xs font-bold uppercase rounded-xl shadow-lg shadow-orange-500/20">
-                    {event.price === 0 ? "Billet Gratuit" : `${event.price.toLocaleString()} FCFA`}
-                  </span>
-                </div>
-
-                <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-white tracking-tight leading-tight [text-wrap:balance]">
-                  {event.name}
-                </h1>
-
-                <div className="flex flex-wrap items-center gap-10 text-white/90 font-bold text-sm md:text-base">
-                  <div className="flex items-center gap-3">
-                    <Calendar className="w-6 h-6 text-orange-400" />
-                    <span>{dateInfo.full}</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <MapPin className="w-6 h-6 text-orange-400" />
-                    <span>
-                      {event.city}, {event.neighborhood || "Cameroun"}
-                    </span>
-                  </div>
+        <div className="md:grid md:grid-cols-[1fr_360px] md:gap-10 lg:gap-14">
+          <div>
+            {/* Affiche : image, dégradé, titre en surimpression */}
+            <div className="relative overflow-hidden bg-ink-900 md:rounded-[2rem]">
+              <EventCover event={event} alt={title} className="h-[62vh] max-h-[560px] min-h-[380px] w-full md:h-auto md:min-h-0 md:aspect-[16/9]" />
+              <div className="absolute inset-0 bg-fade-b" />
+              <div className="absolute inset-x-0 top-0 flex justify-between p-4 md:justify-end md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+                <button type="button" aria-label="Retour" onClick={() => navigate(-1)} className="glass-icon md:hidden">
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <div className="flex gap-2">
+                  <button type="button" aria-label="Partager" onClick={share} className="glass-icon">
+                    <Share2 className="h-[18px] w-[18px]" />
+                  </button>
+                  <button type="button" aria-label="J'aime" aria-pressed={liked} onClick={like} className="glass-icon">
+                    <Heart className={`h-[18px] w-[18px] ${liked ? "fill-coral text-coral" : ""}`} />
+                  </button>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Main Content Grid */}
-        <div className="max-w-7xl mx-auto px-4 -mt-12 md:-mt-20 relative z-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-14">
-            {/* Left Column: Details & Info */}
-            <div className="lg:col-span-8 space-y-10">
-              {/* About Section */}
-              <div className="bg-white rounded-[2.5rem] p-8 md:p-14 shadow-sm border border-slate-100">
-                <div className="flex items-center gap-4 mb-10">
-                  <div className="p-3 bg-slate-50 rounded-2xl">
-                    <Info className="w-6 h-6 text-slate-500" />
-                  </div>
-                  <h2 className="text-2xl md:text-3xl font-bold text-slate-500 tracking-tight">
-                    Présentation de l'événement
-                  </h2>
+              <div className="absolute inset-x-0 bottom-0 p-5 pb-9 md:p-8">
+                <div className="flex flex-wrap gap-2">
+                  {event.category?.name && (
+                    <Link to={`/events?categories=${idOf(event.category)}`} className="badge badge-glass">
+                      <CategoryIcon category={event.category} className="h-3.5 w-3.5" /> {event.category.name}
+                    </Link>
+                  )}
+                  {event.visibility === "private" && (
+                    <span className="badge badge-glass"><Lock className="h-3.5 w-3.5" /> Privé · sur invitation</span>
+                  )}
                 </div>
-                <div className="prose prose-lg max-w-none">
-                  <p className="text-slate-500 text-lg md:text-xl leading-relaxed whitespace-pre-wrap font-book">
-                    {event.description}
+                <h1 className="mt-3 text-[32px] font-extrabold leading-[1.05] text-white sm:text-5xl">{title}</h1>
+                <p className="mt-2 text-white/80">{formatEventLongDate(event)}{event.time ? ` · ${event.time}` : ""}</p>
+              </div>
+            </div>
+
+            {/* Contenu */}
+            <div className="page relative -mt-5 rounded-t-[1.75rem] bg-[#FAFAFB] pt-6 md:mt-0 md:px-0 md:pt-8">
+              <div className="mt-6 space-y-4">
+                <InfoRow icon={CalendarDays} title={formatEventLongDate(event)} text={event.time ? `À partir de ${event.time}` : "Heure à confirmer"} />
+                <InfoRow
+                  icon={isOnline ? Video : MapPin}
+                  title={isOnline ? "En ligne" : event.city || "Lieu à confirmer"}
+                  text={isOnline ? "Le lien est envoyé aux inscrits" : [event.neighborhood, event.country].filter(Boolean).join(", ")}
+                />
+                {canSeeParticipants && <InfoRow icon={Users} title={`${event.participants?.length || 0} inscrits`} text="Visible par l'organisateur uniquement" />}
+              </div>
+
+              {/* Organisateur */}
+              <div className="card mt-6 flex items-center gap-3 p-4">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sunset font-display text-lg font-bold text-white">
+                  {organizerName.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-ink-500">Organisé par</p>
+                  <p className="flex items-center gap-1 truncate font-semibold">
+                    {organizerName}
+                    {organizerCount >= CERTIFIED_THRESHOLD && <BadgeCheck className="h-4 w-4 text-coral" aria-label="Organisateur certifié" />}
                   </p>
                 </div>
-
-                {/* Stats Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-10 pt-8 border-t border-slate-100">
-                  <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col items-center text-center">
-                    <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase mb-1">
-                      Capacité
-                    </p>
-                    <p className="text-xl font-bold text-slate-500">
-                      Illimitée
-                    </p>
-                  </div>
-                  {canSeeParticipants && (
-                    <div className="p-5 bg-blue-50/50 rounded-2xl border border-blue-100 flex flex-col items-center text-center">
-                      <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase mb-1">
-                        Inscrits
-                      </p>
-                      <p className="text-xl font-bold text-blue-600">
-                        {event.participants?.length || 0}
-                      </p>
-                    </div>
-                  )}
-                  <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col items-center text-center">
-                    <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase mb-1">
-                      Format
-                    </p>
-                    <p className="text-xl font-bold text-slate-500">
-                      {event.format || event.type || "Présentiel"}
-                    </p>
-                  </div>
-                  <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col items-center text-center">
-                    <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase mb-1">Heure</p>
-                    <p className="text-xl font-bold text-slate-500">
-                      {event.time || "--:--"}
-                    </p>
-                  </div>
-                </div>
+                <span className="text-xs text-ink-500">{organizerCount} événement{organizerCount > 1 ? "s" : ""}</span>
               </div>
 
-              {/* Location Section */}
-              <div className="bg-white rounded-3xl p-6 md:p-10 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07)] border border-slate-100">
-                <div className="flex items-center gap-3 mb-6 border-b border-slate-100 pb-4">
-                  <div className="p-2 bg-orange-50 rounded-xl">
-                    <MapPin className="w-5 h-5 text-orange-500" />
-                  </div>
-                  <h2 className="text-xl md:text-2xl font-bold text-slate-500 tracking-tight">
-                    Lieu de l'événement
-                  </h2>
-                </div>
+              {/* Description */}
+              <section className="mt-8">
+                <h2 className="section-title">À propos</h2>
+                <p className="mt-3 whitespace-pre-line leading-relaxed text-ink-700">{event.description || "Aucune description."}</p>
+              </section>
 
-                <div className="relative h-72 md:h-96 rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-inner">
-                  {loadingMap ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900">
-                      <Loader2 className="animate-spin h-8 w-8 text-blue-600 mb-2" />
-                      <p className="text-gray-500 font-bold text-[10px]">
-                        Chargement de la carte...
-                      </p>
-                    </div>
-                  ) : errorMap ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-50 p-6 text-center">
-                      <AlertTriangle className="h-10 w-10 text-slate-400 mb-3" />
-                      <p className="text-slate-500 font-semibold text-sm">
-                        {errorMap}
-                      </p>
-                    </div>
-                  ) : coords ? (
-                    <LocalisationCart
-                      location={{
-                        address: event.neighborhood || event.city,
-                        city: event.city,
-                        country: event.country,
-                        coords: coords,
-                      }}
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-50">
-                      <p className="text-slate-500 font-bold text-[10px] uppercase tracking-widest">
-                        Carte non disponible
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-6 flex items-center gap-5 p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                  <div className="w-14 h-14 rounded-2xl bg-orange-500 flex items-center justify-center shrink-0 shadow-lg shadow-orange-500/30">
-                    <MapPin className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-slate-500 font-bold text-lg tracking-tight">
-                      {event.city}
-                    </p>
-                    <p className="text-slate-500 text-sm font-medium">
-                      {event.neighborhood || "Quartier non spécifié"}, Cameroun
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Sidebar Actions */}
-            <div className="lg:col-span-4 space-y-6">
-              {/* Registration/Action Card */}
-              <div className="bg-white rounded-3xl p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07)] border border-slate-100 sticky top-24">
-                <div className="text-center mb-8">
-                  <h3 className="text-2xl font-bold text-slate-500 mb-2">
-                    Billetterie & Accès
-                  </h3>
-                  <p className="text-slate-500 text-sm font-medium leading-relaxed">
-                    Réservez votre place en quelques secondes
-                  </p>
-                </div>
-
-                <div className="space-y-5">
-                  {/* QR Code or Success State */}
-                  {qrCodeData ? (
-                    <div className="flex flex-col items-center p-6 bg-blue-50 rounded-2xl border border-blue-100">
-                      <div className="p-3 bg-white rounded-xl shadow-sm mb-4">
-                        <QrCodeDisplay value={qrCodeData} size={160} />
-                      </div>
-                      <p className="text-blue-600 font-black text-xs uppercase tracking-widest">
-                        Votre Billet QR est prêt
-                      </p>
-                    </div>
-                  ) : isAlreadyRegistered ? (
-                    <div className="flex flex-col items-center p-6 bg-green-50 rounded-2xl border border-green-100 text-center">
-                      <div className="w-14 h-14 bg-green-500 rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 mb-4">
-                        <CheckCircle className="w-7 h-7 text-white" />
-                      </div>
-                      <h4 className="text-green-700 font-bold text-lg tracking-tight mb-1">
-                        Inscrit avec succès
-                      </h4>
-                      <p className="text-green-600/80 text-sm font-medium">
-                        Vous participez à cet événement
-                      </p>
-                    </div>
-                  ) : null}
-
-                  {/* Action Button */}
-                  {(() => {
-                    const isExpired = (() => {
-                      if (!event.startDate) return false;
-                      const now = new Date();
-                      const eventStart = new Date(event.startDate);
-                      if (event.time) {
-                        const [hours, minutes] = event.time.split(":");
-                        eventStart.setHours(
-                          parseInt(hours),
-                          parseInt(minutes),
-                          0,
-                          0
-                        );
-                      } else {
-                        eventStart.setHours(23, 59, 59, 999);
-                      }
-                      return now > eventStart;
-                    })();
-
-                    return (
-                      <div className="space-y-4">
-                        <Button
-                          variant={
-                            isAlreadyRegistered || qrCodeData || isExpired
-                              ? "secondary"
-                              : "primary"
-                          }
-                          size="lg"
-                          onClick={() => {
-                            const token = localStorage.getItem("token");
-                            if (!token) {
-                              navigate("/login");
-                              return;
-                            }
-                            if (
-                              !isAlreadyRegistered &&
-                              !qrCodeData &&
-                              !isExpired
-                            ) {
-                              setIsModalOpen(true);
-                            }
-                          }}
-                          disabled={
-                            isAlreadyRegistered ||
-                            !!qrCodeData ||
-                            registerMutation.isPending ||
-                            isExpired
-                          }
-                          className={`w-full py-5 rounded-2xl text-lg font-bold shadow-xl transition-all transform active:scale-95 ${
-                            !isAlreadyRegistered && !qrCodeData && !isExpired
-                              ? "bg-orange-500 hover:bg-orange-600 text-white shadow-orange-500/30"
-                              : "bg-slate-100 text-slate-400"
-                          }`}
-                        >
-                          {registerMutation.isPending ? (
-                            <Loader2 className="animate-spin w-5 h-5 mx-auto" />
-                          ) : isAlreadyRegistered || qrCodeData ? (
-                            "Voir mon billet"
-                          ) : isExpired ? (
-                            "Événement terminé"
-                          ) : (
-                            "Réserver ma place"
-                          )}
-                        </Button>
-
-                        {isExpired && (
-                          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-center gap-2">
-                            <AlertTriangle className="w-4 h-4 text-slate-500" />
-                            <p className="text-slate-600 text-xs font-bold uppercase tracking-widest">
-                              Les inscriptions sont fermées
-                            </p>
-                          </div>
-                        )}
-
-                        {!isExpired && !isAlreadyRegistered && !qrCodeData && (
-                          <div className="flex items-center justify-center gap-2 text-slate-400">
-                            <Users className="w-4 h-4" />
-                            <span className="text-[11px] font-bold">
-                              {canSeeParticipants
-                                ? `Rejoignez ${
-                                    event.participants?.length || 0
-                                  } participants`
-                                : "Rejoignez l'événement"}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {/* Organizer Card */}
-              <div className="bg-white rounded-3xl p-6 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07)] border border-slate-100">
-                <p className="text-[10px] font-black text-slate-400 mb-5 uppercase tracking-widest">
-                  Organisé par
-                </p>
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-full bg-slate-50 flex items-center justify-center text-xl font-black text-slate-600 border border-slate-100">
-                    {event.organizer?.name?.charAt(0) || "O"}
-                  </div>
-                  <div>
-                    <h4 className="text-slate-500 font-bold text-base flex items-center gap-1.5">
-                      {event.organizer?.name || "Organisateur"}
-                      {isCertified && (
-                        <ShieldCheck className="w-5 h-5 text-blue-500" />
-                      )}
-                    </h4>
-                    <div className="flex flex-col gap-0.5 mt-1">
-                      <p className="text-slate-500 text-xs font-medium">
-                        {isCertified
-                          ? "Organisateur Certifié"
-                          : "Organisateur Vérifié"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Similar Events Section */}
-        {similarEvents.length > 0 && (
-          <div className="max-w-7xl mx-auto px-4 mt-16 pb-12">
-            <div className="flex items-center justify-between mb-8">
-              <div className="space-y-2">
-                <h2 className="text-2xl md:text-3xl font-bold text-slate-500 tracking-tight">
-                  Événements similaires
-                </h2>
-                <p className="text-slate-500 text-base font-medium">
-                  D'autres expériences qui pourraient vous plaire
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-4 max-h-[600px] overflow-y-auto pr-2 no-scrollbar">
-              {similarEvents.map((similarEvent) => (
-                <div
-                  key={similarEvent._id || similarEvent.id}
-                  onClick={() => {
-                    navigate(`/events/${similarEvent._id || similarEvent.id}`);
-                    window.scrollTo(0, 0);
-                  }}
-                  className="flex gap-4 bg-white p-4 rounded-3xl shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07)] border border-slate-100 active:scale-[0.98] transition-all cursor-pointer group hover:shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] hover:-translate-y-1"
-                >
-                  <div className="w-28 h-28 rounded-2xl overflow-hidden shrink-0 shadow-inner relative">
-                    {getSafeImageUrl(similarEvent.imageUrl) ? (
-                      <img
-                        src={getSafeImageUrl(similarEvent.imageUrl)}
-                        alt={similarEvent.name}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
+              {/* Lieu */}
+              {!isOnline && (
+                <section className="mt-8">
+                  <h2 className="section-title">Lieu</h2>
+                  <p className="mt-1 text-sm text-ink-500">{location.address || "Adresse à confirmer"}</p>
+                  <div className="relative z-0 mt-3 h-56 overflow-hidden rounded-3xl bg-ink-100 sm:h-72">
+                    {location.coords ? (
+                      <Suspense fallback={null}>
+                        <LocalisationCart location={{ address: event.neighborhood || event.city, city: event.city, country: event.country, coords: location.coords }} />
+                      </Suspense>
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center">
-                        <span className="text-white font-black text-2xl uppercase">
-                          {similarEvent.name?.charAt(0) || "?"}
-                        </span>
+                      <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-ink-500">
+                        <MapPinOff className="h-6 w-6" />
+                        {location.loading ? "Chargement de la carte…" : location.error}
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-col justify-between py-1 flex-1 min-w-0 pr-2">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="px-2 py-0.5 bg-orange-50 text-orange-600 text-[9px] font-black uppercase rounded-lg">
-                          {similarEvent.category?.name || "Événement"}
-                        </span>
-                        <span className="text-[10px] font-black text-slate-500">
-                          {similarEvent.price === 0
-                            ? "GRATUIT"
-                            : `${similarEvent.price} F`}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-bold text-slate-500 line-clamp-1 tracking-tight group-hover:text-orange-500 transition-colors">
-                        {similarEvent.name}
-                      </h3>
-                      <div className="flex items-center gap-1.5 text-slate-400 text-xs font-medium">
-                        <MapPin className="w-3.5 h-3.5 text-orange-400" />
-                        <span className="truncate">{similarEvent.city}</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center mt-2">
-                      <div className="flex items-center gap-1.5 text-slate-500">
-                        <Calendar className="w-3.5 h-3.5 text-blue-500" />
-                        <span className="text-slate-600 font-bold text-[11px]">
-                          {new Date(similarEvent.startDate).toLocaleDateString(
-                            "fr-FR",
-                            { day: "numeric", month: "long" }
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                </section>
+              )}
             </div>
           </div>
+
+          {/* Carte de réservation (web) */}
+          <aside className="hidden md:block">
+            <div className="card sticky top-24 space-y-5 p-6 shadow-lift">
+              <div>
+                <p className="text-sm text-ink-500">Prix</p>
+                <p className="font-display text-3xl font-extrabold">{formatPrice(event.price)}</p>
+              </div>
+              <div className="space-y-2 text-sm text-ink-700">
+                <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-ink-400" /> {formatEventLongDate(event)}</p>
+                <p className="flex items-center gap-2"><Clock className="h-4 w-4 text-ink-400" /> {event.time || "Heure à confirmer"}</p>
+                <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-ink-400" /> {isOnline ? "En ligne" : event.city}</p>
+              </div>
+              {mainButton("w-full")}
+              <p className="text-center text-xs text-ink-500">Billet QR envoyé immédiatement, à présenter à l'entrée.</p>
+            </div>
+          </aside>
+        </div>
+
+        {/* Similaires */}
+        {similar.length > 0 && (
+          <section className="page mt-12 md:px-0">
+            <SectionHeader title="Dans la même catégorie" />
+            <HorizontalRail>
+              {similar.map((e) => (
+                <RailItem key={getEventId(e)}>
+                  <EventTile event={e} onOpen={() => navigate(`/events/${getEventId(e)}`)} />
+                </RailItem>
+              ))}
+            </HorizontalRail>
+          </section>
         )}
       </div>
 
-      <style>{`
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        @keyframes fade-in-up {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in-up { animation: fade-in-up 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
-      `}</style>
+      {/* Barre de réservation (mobile) */}
+      <div className="fixed inset-x-3 z-40 rounded-full border border-white/60 bg-white/85 py-2 pl-5 pr-2 shadow-float backdrop-blur-xl md:hidden" style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="font-display text-lg font-extrabold leading-tight">{formatPrice(event.price)}</p>
+            <p className="text-xs text-ink-500">{event.time ? `${formatEventLongDate(event).split(" ").slice(0, 3).join(" ")} · ${event.time}` : formatEventLongDate(event)}</p>
+          </div>
+          {mainButton("min-w-[150px]")}
+        </div>
+      </div>
+
+      <ParticipationFormModal
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
+        onSubmit={onSubmit}
+        eventName={title}
+        isSubmitting={register.isPending}
+        user={user}
+      />
+
+      <Modal open={!!ticketQr && ticketQr !== "seen"} onClose={() => setTicketQr("seen")} title="Inscription confirmée" size="sm">
+        <div className="flex flex-col items-center text-center">
+          {ticketQr && ticketQr.startsWith?.("data:image") && <QrCodeDisplay value={ticketQr} size={200} />}
+          <p className="mt-3 text-sm text-ink-500">Présentez ce QR code à l'entrée. Il reste disponible dans l'onglet « Billets ».</p>
+          <Button asChild className="mt-5 w-full"><Link to="/my-qrcodes">Voir mes billets</Link></Button>
+        </div>
+      </Modal>
     </>
   );
 };

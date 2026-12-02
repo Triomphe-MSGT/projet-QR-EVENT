@@ -1,0 +1,394 @@
+/**
+ * Tests d'API (Supertest) du module Événements / Inscriptions / Billets QR.
+ *
+ * Ces tests ont été écrits AVANT le refactoring (tests de caractérisation) :
+ * ils décrivent le comportement attendu des routes /api/events et sont
+ * exécutés à l'identique sur la version initiale et sur la version refactorée.
+ * Les modèles Mongoose sont remplacés par des doubles : aucune base n'est requise.
+ */
+process.env.TEST_MONGODB_URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/qrevent-test";
+
+const mongoose = require("mongoose");
+jest.spyOn(mongoose, "connect").mockResolvedValue(mongoose);
+
+jest.mock("../models/event", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/user", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/category", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/inscription", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/Notification", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next() }));
+jest.mock("../services/emailService", () => ({ sendEmail: jest.fn().mockResolvedValue() }));
+jest.mock("../socket/socketHandler", () => {
+  const fn = jest.fn();
+  fn.emitToUser = jest.fn();
+  return fn;
+});
+
+const supertest = require("supertest");
+const jwt = require("jsonwebtoken");
+const config = require("../utils/config");
+const app = require("../app");
+const Event = require("../models/event");
+const User = require("../models/user");
+const Category = require("../models/category");
+const Inscription = require("../models/inscription");
+const Notification = require("../models/Notification");
+const { sendEmail } = require("../services/emailService");
+const { query, idArray } = require("./helpers/mockModels");
+
+const api = supertest(app);
+
+// --- Jeu de données -----------------------------------------------------------
+const IDS = {
+  organizer: "64b000000000000000000001",
+  other: "64b000000000000000000002",
+  admin: "64b000000000000000000003",
+  participant: "64b000000000000000000004",
+  event: "64b0000000000000000000e1",
+  category: "64b0000000000000000000c1",
+  category2: "64b0000000000000000000c2",
+};
+
+const makeUser = (id, role, extra = {}) => ({
+  _id: id,
+  id,
+  nom: "Jean Dupont",
+  email: `${role.toLowerCase()}@test.cm`,
+  role,
+  profession: "Étudiant",
+  participatedEvents: idArray(),
+  save: jest.fn().mockResolvedValue(true),
+  ...extra,
+});
+
+let users;
+const tokenFor = (id) => `Bearer ${jwt.sign({ id }, config.JWT_SECRET)}`;
+
+const makeEvent = (extra = {}) => ({
+  _id: IDS.event,
+  name: "Festival Ngondo",
+  city: "Douala",
+  startDate: new Date("2030-01-10"),
+  organizer: { toString: () => IDS.organizer },
+  category: { toString: () => IDS.category, name: "Culture" },
+  participants: idArray(),
+  likes: idArray(),
+  qrOption: true,
+  createdAt: new Date(),
+  save: jest.fn().mockResolvedValue(true),
+  ...extra,
+});
+
+const flushBackgroundTasks = () => new Promise((r) => setTimeout(r, 30));
+
+beforeEach(() => {
+  [Event, User, Category, Inscription, Notification].forEach((M) => M.reset());
+  sendEmail.mockClear();
+  users = {
+    [IDS.organizer]: makeUser(IDS.organizer, "Organisateur"),
+    [IDS.other]: makeUser(IDS.other, "Organisateur"),
+    [IDS.admin]: makeUser(IDS.admin, "Administrateur"),
+    [IDS.participant]: makeUser(IDS.participant, "Participant"),
+  };
+  User.findById.mockImplementation((id) => query(users[String(id)] || null));
+});
+
+// --- Consultation -------------------------------------------------------------
+describe("GET /api/events", () => {
+  test("renvoie uniquement les événements publics à venir", async () => {
+    Event.find.mockReturnValue(query([{ name: "A" }, { name: "B" }]));
+    const res = await api.get("/api/events").expect(200);
+    expect(res.body).toHaveLength(2);
+    const filter = Event.find.mock.calls[0][0];
+    expect(filter.visibility).toEqual({ $ne: "private" });
+    expect(filter.startDate.$gte).toBeInstanceOf(Date);
+  });
+
+  test("GET /api/events/cities renvoie les villes non vides", async () => {
+    Event.distinct.mockResolvedValue(["Douala", "", null, "Yaoundé"]);
+    const res = await api.get("/api/events/cities").expect(200);
+    expect(res.body).toEqual(["Douala", "Yaoundé"]);
+  });
+});
+
+describe("GET /api/events/:id", () => {
+  test("400 si l'identifiant est invalide", async () => {
+    const res = await api.get("/api/events/abc").expect(400);
+    expect(res.body.error).toBe("ID d'événement invalide.");
+  });
+
+  test("404 si l'événement n'existe pas", async () => {
+    await api.get(`/api/events/${IDS.event}`).expect(404);
+  });
+
+  test("200 avec l'événement", async () => {
+    Event.findById.mockReturnValue(query({ _id: IDS.event, name: "Festival Ngondo" }));
+    const res = await api.get(`/api/events/${IDS.event}`).expect(200);
+    expect(res.body.name).toBe("Festival Ngondo");
+  });
+});
+
+// --- Création -----------------------------------------------------------------
+describe("POST /api/events", () => {
+  const body = { name: "Concert", category: IDS.category, city: "Douala", startDate: "2030-02-01", format: "Présentiel" };
+
+  test("401 sans authentification", async () => {
+    await api.post("/api/events").send(body).expect(401);
+  });
+
+  test("403 pour un simple participant", async () => {
+    await api.post("/api/events").set("Authorization", tokenFor(IDS.participant)).send(body).expect(403);
+  });
+
+  test("400 si la catégorie est invalide", async () => {
+    const res = await api.post("/api/events").set("Authorization", tokenFor(IDS.organizer))
+      .send({ ...body, category: "xyz" }).expect(400);
+    expect(res.body.error).toBe("Catégorie invalide.");
+  });
+
+  test("400 si la catégorie est introuvable", async () => {
+    const res = await api.post("/api/events").set("Authorization", tokenFor(IDS.organizer)).send(body).expect(400);
+    expect(res.body.error).toBe("Catégorie introuvable.");
+  });
+
+  test("201 : crée l'événement et l'ajoute à sa catégorie", async () => {
+    const category = { name: "Musique", events: [], save: jest.fn().mockResolvedValue(true) };
+    Category.findById.mockReturnValue(query(category));
+    const res = await api.post("/api/events").set("Authorization", tokenFor(IDS.organizer)).send(body).expect(201);
+    expect(res.body.name).toBe("Concert");
+    expect(res.body.organizer).toBe(IDS.organizer);
+    expect(res.body.type).toBe("Présentiel");
+    expect(category.events).toHaveLength(1);
+    expect(category.save).toHaveBeenCalled();
+  });
+});
+
+// --- Modification / suppression -----------------------------------------------
+describe("PUT /api/events/:id", () => {
+  test("403 si l'utilisateur n'est ni propriétaire ni admin", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    await api.put(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.other)).send({ name: "X" }).expect(403);
+  });
+
+  test("200 : met à jour, déplace la catégorie et notifie les participants", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    Event.findByIdAndUpdate.mockReturnValue(query({
+      _id: IDS.event, name: "Nouveau nom",
+      participants: [{ _id: IDS.participant }, { _id: IDS.organizer }],
+    }));
+    const res = await api.put(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.organizer))
+      .send({ name: "Nouveau nom", category: IDS.category2 }).expect(200);
+    expect(res.body.name).toBe("Nouveau nom");
+    expect(Category.findByIdAndUpdate).toHaveBeenCalledTimes(2);
+    await flushBackgroundTasks();
+    // l'organisateur (auteur de la modification) n'est pas notifié
+    expect(Notification.instances).toHaveLength(1);
+    expect(String(Notification.instances[0].user)).toBe(IDS.participant);
+    expect(Notification.instances[0].message).toContain("a été modifié");
+  });
+});
+
+describe("DELETE /api/events/:id", () => {
+  const oldDate = new Date(Date.now() - 48 * 3600 * 1000);
+
+  test("204 pour le propriétaire dans les 24 h", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    await api.delete(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.organizer)).expect(204);
+    expect(Event.findByIdAndDelete).toHaveBeenCalledWith(IDS.event);
+    expect(Inscription.deleteMany).toHaveBeenCalledWith({ event: IDS.event });
+  });
+
+  test("403 pour le propriétaire après 24 h", async () => {
+    Event.findById.mockReturnValue(query(makeEvent({ createdAt: oldDate })));
+    const res = await api.delete(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.organizer)).expect(403);
+    expect(res.body.error).toMatch(/Délai de suppression dépassé/);
+  });
+
+  test("204 pour un administrateur même après 24 h", async () => {
+    Event.findById.mockReturnValue(query(makeEvent({ createdAt: oldDate })));
+    await api.delete(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.admin)).expect(204);
+  });
+
+  test("403 pour un autre organisateur", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    await api.delete(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.other)).expect(403);
+  });
+});
+
+// --- Inscription et billet QR -------------------------------------------------
+describe("POST /api/events/:id/register", () => {
+  test("401 si l'utilisateur n'est pas connecté", async () => {
+    await api.post(`/api/events/${IDS.event}/register`).expect(401);
+  });
+
+  test("400 si déjà inscrit", async () => {
+    Event.findById.mockReturnValue(query(makeEvent({ participants: idArray([IDS.participant]) })));
+    const res = await api.post(`/api/events/${IDS.event}/register`).set("Authorization", tokenFor(IDS.participant)).expect(400);
+    expect(res.body.error).toBe("Vous êtes déjà inscrit.");
+  });
+
+  test("201 : inscrit, génère le billet QR, envoie l'e-mail et notifie", async () => {
+    const event = makeEvent();
+    Event.findById.mockReturnValue(query(event));
+    const res = await api.post(`/api/events/${IDS.event}/register`).set("Authorization", tokenFor(IDS.participant)).expect(201);
+
+    expect(res.body.message).toBe("Inscription réussie");
+    expect(res.body.qrCode).toMatch(/^data:image\/png;base64,/);
+    expect(event.participants).toHaveLength(1);
+    expect(Inscription.instances).toHaveLength(1);
+    expect(Inscription.instances[0].qrCodeToken).toMatch(/^[a-f0-9]{32,}$/);
+
+    await flushBackgroundTasks();
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0][1]).toBe("Confirmation: Festival Ngondo");
+    expect(Notification.instances).toHaveLength(2); // participant + organisateur
+  });
+
+  test("201 sans billet si l'option QR est désactivée", async () => {
+    Event.findById.mockReturnValue(query(makeEvent({ qrOption: false })));
+    const res = await api.post(`/api/events/${IDS.event}/register`).set("Authorization", tokenFor(IDS.participant)).expect(201);
+    expect(res.body.qrCode).toBeNull();
+    expect(Inscription.instances).toHaveLength(0);
+  });
+
+  test("204 : désinscription", async () => {
+    await api.delete(`/api/events/${IDS.event}/register`).set("Authorization", tokenFor(IDS.participant)).expect(204);
+    expect(Inscription.findOneAndDelete).toHaveBeenCalledWith({ event: IDS.event, participant: IDS.participant });
+  });
+});
+
+describe("POST /api/events/validate-qr (contrôle d'accès)", () => {
+  const makeInscription = (extra = {}) => ({
+    participant: { _id: IDS.participant, nom: "Jean Dupont", email: "p@test.cm", profession: "Étudiant" },
+    event: { _id: IDS.event, name: "Festival Ngondo", organizer: { toString: () => IDS.organizer } },
+    isValidated: false,
+    save: jest.fn().mockResolvedValue(true),
+    ...extra,
+  });
+  const send = (who, body) => api.post("/api/events/validate-qr").set("Authorization", tokenFor(who)).send(body);
+
+  test("404 si le billet est inconnu", async () => {
+    await send(IDS.organizer, { qrCodeToken: "nope", eventName: "Festival Ngondo" }).expect(404);
+  });
+
+  test("400 si le billet concerne un autre événement", async () => {
+    Inscription.findOne.mockReturnValue(query(makeInscription()));
+    await send(IDS.organizer, { qrCodeToken: "t", eventName: "Autre" }).expect(400);
+  });
+
+  test("403 si le contrôleur n'est pas l'organisateur", async () => {
+    Inscription.findOne.mockReturnValue(query(makeInscription()));
+    await send(IDS.other, { qrCodeToken: "t", eventName: "Festival Ngondo" }).expect(403);
+  });
+
+  test("200 : valide le billet et horodate la validation", async () => {
+    const inscription = makeInscription();
+    Inscription.findOne.mockReturnValue(query(inscription));
+    const res = await send(IDS.organizer, { qrCodeToken: "t", eventName: "Festival Ngondo" }).expect(200);
+    expect(res.body.message).toBe("QR code validé");
+    expect(res.body.participant.nom).toBe("Jean Dupont");
+    expect(inscription.isValidated).toBe(true);
+    expect(inscription.validatedAt).toBeInstanceOf(Date);
+    expect(inscription.save).toHaveBeenCalled();
+  });
+
+  test("409 : un billet ne peut pas être réutilisé", async () => {
+    Inscription.findOne.mockReturnValue(query(makeInscription({ isValidated: true })));
+    const res = await send(IDS.organizer, { qrCodeToken: "t", eventName: "Festival Ngondo" }).expect(409);
+    expect(res.body.error).toBe("QR code déjà utilisé.");
+  });
+});
+
+describe("Gestion manuelle des participants", () => {
+  test("POST /:id/participants ajoute le participant et crée son billet", async () => {
+    const event = makeEvent();
+    Event.findById.mockReturnValueOnce(query(event)).mockReturnValueOnce(query({ _id: IDS.event, participants: [{}] }));
+    await api.post(`/api/events/${IDS.event}/participants`).set("Authorization", tokenFor(IDS.organizer))
+      .send({ participantId: IDS.participant }).expect(200);
+    expect(event.participants).toHaveLength(1);
+    expect(Inscription.instances).toHaveLength(1);
+  });
+
+  test("POST /:id/participants : 400 si déjà inscrit", async () => {
+    Event.findById.mockReturnValue(query(makeEvent({ participants: idArray([IDS.participant]) })));
+    const res = await api.post(`/api/events/${IDS.event}/participants`).set("Authorization", tokenFor(IDS.organizer))
+      .send({ participantId: IDS.participant }).expect(400);
+    expect(res.body.error).toBe("Utilisateur déjà inscrit.");
+  });
+
+  test("DELETE /:id/participants/:pid retire le participant", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    await api.delete(`/api/events/${IDS.event}/participants/${IDS.participant}`)
+      .set("Authorization", tokenFor(IDS.organizer)).expect(204);
+    expect(Inscription.findOneAndDelete).toHaveBeenCalled();
+  });
+
+  test("GET /:id/validated-attendees renvoie les présents", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    Inscription.find.mockReturnValue(query([{ participant: { nom: "A" } }, { participant: { nom: "B" } }]));
+    const res = await api.get(`/api/events/${IDS.event}/validated-attendees`)
+      .set("Authorization", tokenFor(IDS.organizer)).expect(200);
+    expect(res.body.map((p) => p.nom)).toEqual(["A", "B"]);
+  });
+});
+
+describe("POST /api/events/:id/like", () => {
+  test("like puis unlike", async () => {
+    const event = makeEvent();
+    Event.findById.mockReturnValue(query(event));
+    const auth = tokenFor(IDS.participant);
+    let res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", auth).expect(200);
+    expect(res.body.likes).toHaveLength(1);
+    res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", auth).expect(200);
+    expect(res.body.likes).toHaveLength(0);
+  });
+});
+
+// --- Rapports -----------------------------------------------------------------
+describe("GET /api/events/:id/report", () => {
+  const inscriptions = (n) => Array.from({ length: n }, (_, i) => ({
+    participant: { nom: `Nom${i} Prénom Composé`, email: `p${i}@test.cm`, sexe: "F", profession: "Dev", phone: "690000000" },
+    isValidated: i % 2 === 0,
+    validatedAt: i % 2 === 0 ? new Date("2030-01-10T10:00:00Z") : null,
+  }));
+
+  const countPdfPages = (buffer) => (buffer.toString("latin1").match(/\/Type \/Page\b/g) || []).length;
+
+  test("CSV : en-tête, BOM UTF-8, découpage nom/prénom et statut", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    Inscription.find.mockReturnValue(query(inscriptions(2)));
+    const res = await api.get(`/api/events/${IDS.event}/report?format=csv`).set("Authorization", tokenFor(IDS.organizer)).expect(200);
+    expect(res.headers["content-type"]).toMatch(/text\/csv/);
+    expect(res.headers["content-disposition"]).toContain("rapport-Festival_Ngondo.csv");
+    const lines = res.text.replace(/^﻿/, "").split("\n");
+    expect(res.text.charCodeAt(0)).toBe(0xfeff);
+    expect(lines[0]).toBe("Nom,Prénom,Email,Sexe,Profession,Téléphone,Statut,Date Validation");
+    expect(lines[1]).toMatch(/^"Nom0","Prénom Composé","p0@test.cm","F","Dev","690000000","Présent","/);
+    expect(lines[2]).toContain('"Inscrit",""');
+  });
+
+  test("PDF : document valide d'une page pour peu de participants", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    Inscription.find.mockReturnValue(query(inscriptions(3)));
+    const res = await api.get(`/api/events/${IDS.event}/report`).set("Authorization", tokenFor(IDS.organizer))
+      .buffer(true).parse((r, cb) => { const c = []; r.on("data", (d) => c.push(d)); r.on("end", () => cb(null, Buffer.concat(c))); })
+      .expect(200);
+    expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.body.subarray(0, 4).toString()).toBe("%PDF");
+    expect(countPdfPages(res.body)).toBe(1);
+  });
+
+  test("PDF : 70 participants tiennent sur 3 pages, sans page blanche", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    Inscription.find.mockReturnValue(query(inscriptions(70)));
+    const res = await api.get(`/api/events/${IDS.event}/report?format=pdf`).set("Authorization", tokenFor(IDS.organizer))
+      .buffer(true).parse((r, cb) => { const c = []; r.on("data", (d) => c.push(d)); r.on("end", () => cb(null, Buffer.concat(c))); })
+      .expect(200);
+    expect(countPdfPages(res.body)).toBe(3);
+  });
+
+  test("403 si l'utilisateur n'est pas l'organisateur", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    await api.get(`/api/events/${IDS.event}/report`).set("Authorization", tokenFor(IDS.other)).expect(403);
+  });
+});

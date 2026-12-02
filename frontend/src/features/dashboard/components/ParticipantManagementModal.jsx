@@ -1,12 +1,14 @@
-import React, { useState, useCallback, useRef } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { searchUsers } from "../../../services/adminService";
-import { X, Trash2, Loader2, UserX, Plus, Search } from "lucide-react";
-import Button from "../../../components/ui/Button";
+import { Trash2, Loader2, UserX, Plus, Search } from "lucide-react";
+import Modal from "../../../components/ui/modal";
 import { debounce } from "lodash";
 import {
   useAddParticipant,
   useRemoveParticipant,
 } from "../../../hooks/useEvents";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const ParticipantManagementModal = ({ event, onClose }) => {
   const removeMutation = useRemoveParticipant();
@@ -65,8 +67,9 @@ const ParticipantManagementModal = ({ event, onClose }) => {
   /**
    * Debounced search for users to add as participants.
    */
-  const debouncedSearch = useCallback(
-    debounce(async (query) => {
+  const debouncedSearch = useMemo(
+    () =>
+      debounce(async (query) => {
       if (query.length < 2) {
         setSearchResults([]);
         setIsSearching(false);
@@ -92,187 +95,75 @@ const ParticipantManagementModal = ({ event, onClose }) => {
     debouncedSearch(query);
   };
 
+  const nameOf = (p) => p.nom || p.name || p.email || "Participant";
+
   return (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-3xl relative animate-slide-in-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 p-1 rounded-full text-gray-500 hover:bg-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 transition"
-          aria-label="Fermer"
-        >
-          <X size={24} />
-        </button>
-        <h2 className="text-xl font-semibold mb-1 text-slate-500 dark:text-gray-100">
-          Gérer les Inscrits
-        </h2>
-        <p className="text-sm text-blue-600 dark:text-blue-400 mb-4">
-          {event.name}
-        </p>
+    <Modal open onClose={onClose} title="Inscrits" size="lg">
+      <p className="-mt-1 mb-4 text-sm text-ink-500">{event.name} · {participants.length} inscrit{participants.length > 1 ? "s" : ""}</p>
 
-        {/* Add Participant Section */}
-        <div className="mb-4">
-          <h3 className="text-lg font-medium text-slate-500 dark:text-gray-300 mb-2">
-            Ajouter un Participant
-          </h3>
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Rechercher par nom ou email..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md dark:bg-gray-700 dark:text-white"
-            />
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              {isSearching ? (
-                <Loader2 className="animate-spin" size={18} />
-              ) : (
-                <Search size={18} />
-              )}
-            </span>
-          </div>
-
-          {/* Search Results */}
-          {searchQuery.length > 1 && (
-            <div className="mt-2 border dark:border-gray-600 rounded-md max-h-40 overflow-y-auto">
-              {searchResults.length > 0 ? (
-                searchResults.map((user) => {
-                  const userId = user._id || user.id;
-                  return (
-                    <div
-                      key={userId}
-                      className="flex items-center justify-between p-3 border-b dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700"
-                    >
-                      <div>
-                        <p className="text-sm font-medium dark:text-white">
-                          {user.nom}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {user.email} ({user.role})
-                        </p>
-                      </div>
-                      <Button
-                        variant="outline_icon"
-                        size="xs"
-                        aria-label={`Ajouter ${user.nom}`}
-                        onClick={() => handleAdd(user)}
-                        disabled={
-                          addMutation.isPending &&
-                          addMutation.variables?.participantId === userId
-                        }
-                      >
-                        {addMutation.isPending &&
-                        addMutation.variables?.participantId === userId ? (
-                          <Loader2 className="animate-spin w-4 h-4" />
-                        ) : (
-                          <Plus size={16} />
-                        )}
-                      </Button>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="p-3 text-center text-gray-500 dark:text-gray-400">
-                  Aucun résultat trouvé.
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Participants List */}
-        <h3 className="text-lg font-medium text-slate-500 dark:text-gray-300 mt-6 mb-2">
-          Participants Inscrits ({participants.length})
-        </h3>
-        <div
-          ref={participantsListRef}
-          className="max-h-[40vh] overflow-y-auto pr-2 border-t pt-4 dark:border-gray-600"
-        >
-          {participants.length === 0 ? (
-            <div className="text-center py-6 text-gray-500 dark:text-gray-400">
-              <UserX size={24} className="mx-auto mb-2" />
-              Aucun participant inscrit pour le moment.
-            </div>
-          ) : (
-            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-              <thead className="bg-gray-50 dark:bg-gray-700 sticky top-0">
-                <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                    Participant
-                  </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                    Sexe
-                  </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                    Profession
-                  </th>
-                  <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                {participants.map((p) => {
-                  const participantId = p._id || p.id;
-                  return (
-                    <tr key={participantId}>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-sm text-slate-500 dark:text-gray-100">
-                          {p.nom}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {p.email}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
-                        {p.sexe || "-"}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
-                        {p.profession || "-"}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="danger_icon"
-                          size="xs"
-                          aria-label={`Retirer ${p.nom}`}
-                          onClick={() => handleRemove(participantId, p.nom)}
-                          disabled={
-                            removeMutation.isPending &&
-                            removeMutation.variables?.participantId ===
-                              participantId
-                          }
-                        >
-                          {removeMutation.isPending &&
-                          removeMutation.variables?.participantId ===
-                            participantId ? (
-                            <Loader2 className="animate-spin w-4 h-4" />
-                          ) : (
-                            <Trash2 size={16} />
-                          )}
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-end mt-6 pt-4 border-t border-gray-200 dark:border-gray-600">
-          <Button variant="secondary" onClick={onClose}>
-            Fermer
-          </Button>
-        </div>
+      {/* Ajouter */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+        <Input
+          value={searchQuery}
+          onChange={handleSearchChange}
+          placeholder="Ajouter quelqu'un (nom ou email)"
+          aria-label="Rechercher un utilisateur à ajouter"
+          className="pl-10"
+        />
+        {isSearching && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-ink-400" />}
       </div>
-    </div>
+      {searchResults.length > 0 && (
+        <ul className="mt-2 divide-y divide-ink-100 rounded-xl border border-ink-100">
+          {searchResults.map((u) => (
+            <li key={u._id || u.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{nameOf(u)}</p>
+                <p className="truncate text-xs text-ink-500">{u.email}</p>
+              </div>
+              <Button type="button" disabled={addMutation.isPending} onClick={() => handleAdd(u)} variant="secondary" size="sm">
+                <Plus className="h-4 w-4" /> Ajouter
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Liste */}
+      <div ref={participantsListRef} className="mt-6">
+        {participants.length === 0 ? (
+          <div className="flex flex-col items-center py-10 text-center text-sm text-ink-500">
+            <UserX className="mb-2 h-6 w-6" /> Personne n'est encore inscrit.
+          </div>
+        ) : (
+          <ul className="divide-y divide-ink-100">
+            {participants.map((p) => {
+              const id = p._id || p.id;
+              return (
+                <li key={id} className="flex items-center gap-3 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-100 text-sm font-semibold text-ink-700">
+                    {nameOf(p).charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{nameOf(p)}</p>
+                    <p className="truncate text-xs text-ink-500">{[p.email, p.profession].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <Button variant="ghost" size="icon"
+                    type="button"
+                    aria-label={`Retirer ${nameOf(p)}`}
+                    className="h-9 w-9 text-ink-400 hover:bg-red-50 hover:text-red-600"
+                    disabled={removeMutation.isPending}
+                    onClick={() => handleRemove(id, nameOf(p))}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Modal>
   );
 };
 

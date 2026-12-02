@@ -1,31 +1,29 @@
-import React from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { CalendarX2 } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import EventDetails from "../../features/events/components/EventDetails";
+import { EmptyState, Loading } from "../../components/ui/States";
 import { useEventDetails } from "../../hooks/useEvents";
+import { Button } from "@/components/ui/button";
 
 const EventDetailsPage = () => {
   const { id } = useParams();
-
-  const { data: event, isLoading, isError, error } = useEventDetails(id);
+  const navigate = useNavigate();
+  const { data: event, isLoading, isError } = useEventDetails(id);
 
   return (
-    <MainLayout noPadding={true}>
-      <div className="w-full">
-        {isLoading && (
-          <div className="text-center py-10 text-gray-500 dark:text-gray-400">
-            Chargement de l'événement...
-          </div>
-        )}
-
-        {isError && (
-          <div className="text-center py-10 text-red-500">
-            Erreur : {error?.message || "Impossible de charger cet événement."}
-          </div>
-        )}
-
-        {event && <EventDetails event={event} />}
-      </div>
+    <MainLayout noPadding immersive={!!event} hideTabs={!!event}>
+      {isLoading && <Loading label="Chargement de l'événement…" className="pt-32" />}
+      {isError && (
+        <EmptyState
+          icon={CalendarX2}
+          title="Événement introuvable"
+          text="Il a peut-être été supprimé ou rendu privé."
+          action={<Button type="button" onClick={() => navigate("/events")} variant="outline">Explorer les événements</Button>}
+          className="pt-32"
+        />
+      )}
+      {event && <EventDetails event={event} />}
     </MainLayout>
   );
 };

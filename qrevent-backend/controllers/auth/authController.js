@@ -9,10 +9,23 @@ const { sendEmail } = require("../../services/emailService");
 // Client OAuth2 pour la connexion via Google
 const client = new OAuth2Client(config.GOOGLE_CLIENT_ID);
 
+const TOKEN_TTL = "7d";
+const BCRYPT_ROUNDS = 10;
+const PASSWORD_POLICY_MESSAGE =
+  "Le mot de passe doit contenir au moins 8 caractères, une majuscule, un chiffre et un caractère spécial.";
+const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/;
+
 // Assistant de validation de mot de passe
-const validatePassword = (password) => {
-  const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/;
-  return passwordRegex.test(password);
+const validatePassword = (password) => PASSWORD_REGEX.test(password);
+
+/**
+ * Réponse d'authentification commune (inscription, connexion, Google) :
+ * signe le JWT et retire le hash du mot de passe de l'utilisateur renvoyé.
+ */
+const sendAuthResponse = (res, status, message, user) => {
+  const token = jwt.sign({ id: user._id, role: user.role }, config.JWT_SECRET, { expiresIn: TOKEN_TTL });
+  const { passwordHash: _hidden, ...safeUser } = user.toObject();
+  return res.status(status).json({ message, token, user: safeUser });
 };
 
 /* =========================================================
@@ -40,9 +53,7 @@ const register = async (req, res, next) => {
 
     // Validation du format du mot de passe
     if (!validatePassword(password)) {
-      return res.status(400).json({ 
-        message: "Le mot de passe doit contenir au moins 8 caractères, une majuscule, un chiffre et un caractère spécial." 
-      });
+      return res.status(400).json({ message: PASSWORD_POLICY_MESSAGE });
     }
 
     // Vérifie si l'utilisateur existe déjà
@@ -51,7 +62,7 @@ const register = async (req, res, next) => {
       return res.status(400).json({ message: "Email déjà utilisé." });
 
     // Hash du mot de passe
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     // Gestion de l'image (optionnelle)
     const image = req.file ? req.file.path : null;
@@ -65,23 +76,7 @@ const register = async (req, res, next) => {
     });
 
     const savedUser = await user.save();
-
-    // Génération du JWT
-    const token = jwt.sign(
-      { id: savedUser._id, role: savedUser.role },
-      config.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    // Supprime le passwordHash avant d'envoyer la réponse
-    const safeUser = savedUser.toObject();
-    delete safeUser.passwordHash;
-
-    return res.status(201).json({
-      message: "Inscription réussie",
-      token,
-      user: safeUser,
-    });
+    return sendAuthResponse(res, 201, "Inscription réussie", savedUser);
   } catch (err) {
     next(err);
   }
@@ -115,20 +110,7 @@ const login = async (req, res, next) => {
     if (!isValid)
       return res.status(401).json({ message: "Mot de passe incorrect." });
 
-    const token = jwt.sign(
-      { id: user._id, role: user.role },
-      config.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    const safeUser = user.toObject();
-    delete safeUser.passwordHash;
-
-    return res.status(200).json({
-      message: "Connexion réussie",
-      token,
-      user: safeUser,
-    });
+    return sendAuthResponse(res, 200, "Connexion réussie", user);
   } catch (err) {
     next(err);
   }
@@ -166,8 +148,9 @@ const googleLogin = async (req, res, next) => {
 
     // Création de l'utilisateur si inexistant
     if (!user) {
-      const randomPassword = Math.random().toString(36).slice(-8);
-      const passwordHash = await bcrypt.hash(randomPassword, 10);
+      // Mot de passe aléatoire non devinable (Math.random n'est pas cryptographique)
+      const randomPassword = crypto.randomBytes(24).toString("hex");
+      const passwordHash = await bcrypt.hash(randomPassword, BCRYPT_ROUNDS);
 
       user = new User({
         nom: name,
@@ -180,21 +163,7 @@ const googleLogin = async (req, res, next) => {
       await user.save();
     }
 
-    // Génération du JWT
-    const tokenJWT = jwt.sign(
-      { id: user._id, role: user.role },
-      config.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
-
-    const safeUser = user.toObject();
-    delete safeUser.passwordHash;
-
-    return res.status(200).json({
-      message: "Connexion Google réussie",
-      token: tokenJWT,
-      user: safeUser,
-    });
+    return sendAuthResponse(res, 200, "Connexion Google réussie", user);
   } catch (err) {
     // Gestion des erreurs liées au token Google invalide
     if (err.message.includes("Invalid token")) {
@@ -267,13 +236,11 @@ const resetPassword = async (req, res, next) => {
 
     // Validation du format du nouveau mot de passe
     if (!validatePassword(newPassword)) {
-      return res.status(400).json({ 
-        message: "Le mot de passe doit contenir au moins 8 caractères, une majuscule, un chiffre et un caractère spécial." 
-      });
+      return res.status(400).json({ message: PASSWORD_POLICY_MESSAGE });
     }
 
     // Hash du nouveau mot de passe
-    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
 

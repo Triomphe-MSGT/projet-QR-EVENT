@@ -1,0 +1,49 @@
+import { Link } from "react-router-dom";
+import { CircleCheck, Globe2, Lock } from "lucide-react";
+import Modal from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import ShareLink from "./ShareLink";
+import { eventShareUrl } from "./eventValidation";
+
+/**
+ * Confirmation après création / modification.
+ * Public : l'événement apparaît dans Explorer. Privé : seul le lien y donne accès, il faut donc le partager.
+ */
+const EventSavedDialog = ({ event, isEdit, onClose }) => {
+  if (!event) return null;
+  const isPrivate = event.visibility === "private";
+  const url = eventShareUrl(event.id);
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={isEdit ? "Modifications enregistrées" : isPrivate ? "Événement privé créé" : "Événement publié"}
+      footer={
+        <div className="grid grid-cols-2 gap-2">
+          <Button asChild variant="outline"><Link to="/dashboard">Tableau de bord</Link></Button>
+          <Button asChild><Link to={`/events/${event.id}`}>Voir la page</Link></Button>
+        </div>
+      }
+    >
+      <div className="flex items-start gap-3 rounded-2xl bg-secondary p-4">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-coral shadow-card">
+          {isPrivate ? <Lock className="h-5 w-5" /> : <Globe2 className="h-5 w-5" />}
+        </span>
+        <div className="text-sm">
+          <p className="flex items-center gap-1.5 font-semibold">
+            <CircleCheck className="h-4 w-4 text-emerald-600" /> {event.name}
+          </p>
+          <p className="mt-0.5 text-muted-foreground">
+            {isPrivate
+              ? "Il n'apparaît ni sur l'accueil ni dans Explorer. Envoyez ce lien aux personnes invitées : elles pourront s'inscrire et recevoir leur billet QR."
+              : "Il est visible par tous dans Explorer et sur l'accueil. Partagez le lien pour attirer plus de participants."}
+          </p>
+        </div>
+      </div>
+      <p className="mb-2 mt-5 text-sm font-medium">{isPrivate ? "Lien d'invitation" : "Lien de l'événement"}</p>
+      <ShareLink url={url} title={event.name} />
+    </Modal>
+  );
+};
+
+export default EventSavedDialog;

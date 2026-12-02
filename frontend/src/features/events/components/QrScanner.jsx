@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Html5QrcodeScanner, Html5QrcodeScanType } from "html5-qrcode";
 import { useValidateQrCode } from "../../../hooks/useEvents";
 import { Loader2, CheckCircle, AlertTriangle, ScanLine } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const QrScanner = ({ eventName }) => {
   const scannerRef = useRef(null);
@@ -61,18 +63,14 @@ const QrScanner = ({ eventName }) => {
           onSuccess: (res) => {
             setFeedback({
               status: "success",
-              message: `✅ Ticket valide : ${
-                res.participant?.nom || "Inconnu"
-              }`,
+              message: res.participant?.nom || "Participant",
             });
             // Do not restart scan automatically
           },
           onError: (err) => {
             setFeedback({
               status: "error",
-              message: `❌ Échec : ${
-                err.response?.data?.error || err.message || "Erreur inconnue"
-              }`,
+              message: err.response?.data?.error || err.message || "Erreur inconnue",
             });
             // Do not restart scan automatically
           },
@@ -128,68 +126,60 @@ const QrScanner = ({ eventName }) => {
     }, 1000);
   };
 
-  // Feedback style
-  const getFeedbackStyle = () => {
-    switch (feedback.status) {
-      case "validating":
-        return "bg-amber-50 text-amber-600 border-amber-100";
-      case "success":
-        return "bg-green-50 text-green-600 border-green-100 px-6";
-      case "error":
-        return "bg-red-50 text-red-500 border-red-100 px-6";
-      case "scanning":
-        return "bg-slate-50 text-slate-400 border-slate-100";
-      default:
-        return "bg-slate-50 text-slate-400 border-slate-100";
-    }
+  const validateManually = (e) => {
+    e.preventDefault();
+    const token = new FormData(e.currentTarget).get("code")?.toString().trim();
+    if (!token) return;
+    scannerRef.current?.pause(true);
+    setFeedback({ status: "validating", message: "Validation du billet…" });
+    validateQrCode(
+      { qrCodeToken: token, eventName },
+      {
+        onSuccess: (res) => setFeedback({ status: "success", message: res.participant?.nom || "Participant" }),
+        onError: (err) => setFeedback({ status: "error", message: err.response?.data?.error || err.message || "Billet refusé" }),
+      }
+    );
   };
 
+  const done = feedback.status === "success" || feedback.status === "error";
+  const ok = feedback.status === "success";
+
   return (
-    <div className="w-full space-y-6">
-      {/* Zone vidéo Studio Style */}
-      <div className="relative group/scanner">
-        <div
-          id="qr-reader-element"
-          className="relative w-full aspect-square bg-slate-900 rounded-[2rem] overflow-hidden shadow-inner border-[8px] border-slate-50"
-        ></div>
-        
-        {/* Overlay Decoration */}
-        <div className="absolute inset-0 pointer-events-none border-2 border-dashed border-white/20 rounded-[2rem] m-8 group-hover:border-orange-500/30 transition-colors"></div>
-        
+    <div className="w-full space-y-4">
+      <div className="relative overflow-hidden rounded-3xl bg-ink-900">
+        <div id="qr-reader-element" className="aspect-square w-full [&_button]:!rounded-lg [&_button]:!bg-white [&_button]:!px-3 [&_button]:!py-1.5 [&_button]:!text-sm [&_select]:!rounded-lg [&_span]:!text-white/80" />
         {feedback.status === "scanning" && (
-          <div className="absolute top-4 right-4 flex items-center gap-2 px-2.5 py-1 bg-black/40 backdrop-blur-md rounded-lg text-[8px] font-black uppercase text-white tracking-[0.2em]">
-             <div className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></div>
-             Live Studio
+          <span className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-white">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> Caméra active
+          </span>
+        )}
+        {(done || feedback.status === "validating") && (
+          <div className={`absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white ${feedback.status === "validating" ? "bg-ink-900/80" : ok ? "bg-emerald-600" : "bg-red-600"}`}>
+            {feedback.status === "validating" ? (
+              <Loader2 className="h-10 w-10 animate-spin" />
+            ) : ok ? (
+              <CheckCircle className="h-16 w-16" />
+            ) : (
+              <AlertTriangle className="h-16 w-16" />
+            )}
+            <p className="mt-4 text-2xl font-bold text-white">{feedback.status === "validating" ? "Vérification…" : ok ? "Entrée validée" : "Billet refusé"}</p>
+            {done && <p className="mt-1 text-white/90">{feedback.message}</p>}
           </div>
         )}
       </div>
 
-      {/* Message de feedback */}
-      <div
-        className={`p-5 rounded-2xl border text-center font-black text-[10px] uppercase tracking-widest transition-all duration-500 flex items-center justify-center gap-3 ${getFeedbackStyle()}`}
-      >
-        {feedback.status === "validating" && (
-          <Loader2 className="animate-spin" size={14} />
-        )}
-        {feedback.status === "success" && (
-          <CheckCircle size={14} className="fill-current" />
-        )}
-        {feedback.status === "error" && (
-          <AlertTriangle size={14} className="fill-current" />
-        )}
-        <span>{feedback.message}</span>
-      </div>
-
-      {/* Bouton de reprise du scan */}
-      {["success", "error"].includes(feedback.status) && (
-        <button
-          onClick={handleNextScan}
-          className="w-full py-5 px-6 bg-slate-900 text-white font-black text-[10px] uppercase tracking-[0.25em] rounded-2xl shadow-xl shadow-slate-900/10 hover:bg-orange-600 hover:shadow-orange-600/30 transition-all flex items-center justify-center gap-3 animate-in slide-in-from-bottom-2"
-        >
-          <ScanLine size={18} className="text-orange-500" />
-          Suivant
-        </button>
+      {done ? (
+        <Button type="button" onClick={handleNextScan} size="lg" className="w-full">
+          <ScanLine className="h-5 w-5" /> Scanner le billet suivant
+        </Button>
+      ) : (
+        <p className="text-center text-sm text-ink-500">{feedback.message}</p>
       )}
+
+      <form onSubmit={validateManually} className="flex gap-2">
+        <Input name="code" aria-label="Code du billet" placeholder="Ou saisir le code du billet" autoComplete="off" />
+        <Button type="submit" variant="secondary" className="shrink-0">Valider</Button>
+      </form>
     </div>
   );
 };

@@ -1,7 +1,15 @@
 // src/components/admin/UserFormModal.jsx
 import React, { useState, useEffect } from "react";
-import Button from "../../../components/ui/Button"; // ✅ Vérifiez le chemin
-import { X } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import Modal from "../../../components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import OptionSelect from "@/components/forms/OptionSelect";
+
+// Constantes sorties du composant : elles ne sont plus recréées à chaque rendu
+const ROLES = ["Participant", "Organisateur", "Administrateur"];
+const SEXES = ["Homme", "Femme", "Autre"];
 
 const UserFormModal = ({
   isOpen,
@@ -11,8 +19,6 @@ const UserFormModal = ({
   isSubmitting,
 }) => {
   // Rôles possibles (correspondant à votre backend)
-  const ROLES = ["Participant", "Organisateur", "Administrateur"];
-  const SEXES = ["Homme", "Femme", "Autre"];
 
   const [formData, setFormData] = useState({
     nom: "",
@@ -59,168 +65,43 @@ const UserFormModal = ({
     onSubmit(formData); // Envoie les données au composant parent (AdminDashboard)
   };
 
-  if (!isOpen) return null; // Ne rend rien si la modale est fermée
+  const input = (name, label, type = "text") => (
+    <div>
+      <Label htmlFor={`uf-${name}`}>{label}</Label>
+      <Input id={`uf-${name}`} name={name} type={type} value={formData[name]} onChange={handleChange} required={name === "nom" || name === "email"} />
+    </div>
+  );
+  const select = (name, label, options) => (
+    <div>
+      <Label htmlFor={`uf-${name}`}>{label}</Label>
+      <OptionSelect id={`uf-${name}`} value={formData[name]} options={options} onChange={(value) => setFormData((prev) => ({ ...prev, [name]: value }))} />
+    </div>
+  );
 
   return (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in"
-      onClick={onClose} // Ferme en cliquant sur le fond
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      title={initialData ? "Modifier l'utilisateur" : "Nouvel utilisateur"}
+      footer={
+        <Button type="submit" form="user-form" disabled={isSubmitting} size="lg" className="w-full">
+          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Enregistrer"}
+        </Button>
+      }
     >
-      <div
-        className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-lg relative animate-slide-in-up"
-        onClick={(e) => e.stopPropagation()} // Empêche la fermeture au clic sur la modale
-      >
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 text-gray-500 hover:text-slate-500 dark:text-gray-400 dark:hover:text-white"
-          aria-label="Fermer"
-        >
-          <X size={24} />
-        </button>
-
-        <h2 className="text-xl font-semibold mb-5 text-slate-500 dark:text-gray-100">
-          {initialData ? "Modifier l'utilisateur" : "Ajouter un utilisateur"}
-        </h2>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Nom */}
-          <div>
-            <label
-              htmlFor="nom"
-              className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-            >
-              Nom complet
-            </label>
-            <input
-              type="text"
-              id="nom"
-              name="nom"
-              value={formData.nom}
-              onChange={handleChange}
-              required
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white"
-            />
-          </div>
-
-          {/* Email */}
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-            >
-              Email
-            </label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Rôle */}
-            <div>
-              <label
-                htmlFor="role"
-                className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-              >
-                Rôle
-              </label>
-              <select
-                id="role"
-                name="role"
-                value={formData.role}
-                onChange={handleChange}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white"
-              >
-                {ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Sexe */}
-            <div>
-              <label
-                htmlFor="sexe"
-                className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-              >
-                Sexe
-              </label>
-              <select
-                id="sexe"
-                name="sexe"
-                value={formData.sexe}
-                onChange={handleChange}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white"
-              >
-                {SEXES.map((sexe) => (
-                  <option key={sexe} value={sexe}>
-                    {sexe}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Profession */}
-          <div>
-            <label
-              htmlFor="profession"
-              className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-            >
-              Profession
-            </label>
-            <input
-              type="text"
-              id="profession"
-              name="profession"
-              value={formData.profession}
-              onChange={handleChange}
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white"
-            />
-          </div>
-
-          {/* Téléphone */}
-          <div>
-            <label
-              htmlFor="phone"
-              className="block text-sm font-medium text-slate-500 dark:text-gray-300"
-            >
-              Téléphone
-            </label>
-            <input
-              type="tel"
-              id="phone"
-              name="phone"
-              value={formData.phone}
-              onChange={handleChange}
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm dark:bg-gray-700 dark:text-white"
-            />
-          </div>
-
-          {/* Boutons */}
-          <div className="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="secondary" onClick={onClose}>
-              Annuler
-            </Button>
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {isSubmitting
-                ? "Enregistrement..."
-                : initialData
-                ? "Mettre à jour"
-                : "Créer"}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+      <form id="user-form" onSubmit={handleSubmit} className="space-y-4">
+        {input("nom", "Nom complet")}
+        {input("email", "Email", "email")}
+        <div className="grid grid-cols-2 gap-3">
+          {select("role", "Rôle", ROLES)}
+          {select("sexe", "Sexe", SEXES)}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {input("profession", "Métier")}
+          {input("phone", "Téléphone", "tel")}
+        </div>
+      </form>
+    </Modal>
   );
 };
 

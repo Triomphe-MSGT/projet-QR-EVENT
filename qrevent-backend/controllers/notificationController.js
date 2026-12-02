@@ -1,11 +1,13 @@
 const Notification = require("../models/Notification");
+const MSG_AUTH_REQUIRED = "Authentification requise";
+
 
 // --- Récupérer les notifications de l'utilisateur connecté ---
 const getMyNotifications = async (req, res, next) => {
   try {
     const userId = req.user?.id;
     if (!userId) {
-      return res.status(401).json({ error: "Authentification requise" });
+      return res.status(401).json({ error: MSG_AUTH_REQUIRED });
     }
 
     const notifications = await Notification.find({ user: userId })
@@ -24,7 +26,7 @@ const markAllAsRead = async (req, res, next) => {
   try {
     const userId = req.user?.id;
     if (!userId) {
-      return res.status(401).json({ error: "Authentification requise" });
+      return res.status(401).json({ error: MSG_AUTH_REQUIRED });
     }
 
     await Notification.updateMany(
@@ -45,7 +47,7 @@ const deleteNotification = async (req, res, next) => {
     const { id } = req.params;
 
     if (!userId) {
-      return res.status(401).json({ error: "Authentification requise" });
+      return res.status(401).json({ error: MSG_AUTH_REQUIRED });
     }
 
     const notification = await Notification.findOneAndDelete({
@@ -70,7 +72,7 @@ const markOneAsRead = async (req, res, next) => {
     const { id } = req.params;
 
     if (!userId) {
-      return res.status(401).json({ error: "Authentification requise" });
+      return res.status(401).json({ error: MSG_AUTH_REQUIRED });
     }
 
     const notification = await Notification.findOneAndUpdate(
@@ -94,7 +96,7 @@ const deleteAllNotifications = async (req, res, next) => {
   try {
     const userId = req.user?.id;
     if (!userId) {
-      return res.status(401).json({ error: "Authentification requise" });
+      return res.status(401).json({ error: MSG_AUTH_REQUIRED });
     }
 
     await Notification.deleteMany({ user: userId });
