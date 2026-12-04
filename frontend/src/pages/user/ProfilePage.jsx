@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, HelpCircle, LayoutDashboard, LogOut, Pencil, Settings, Shield, Sparkles, Ticket, UserRound } from "lucide-react";
+import { ChevronRight, Heart, HelpCircle, LayoutDashboard, LogOut, Pencil, Settings, Shield, Sparkles, Ticket, UserRound } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import Avatar from "../../components/ui/Avatar";
 import EventTile from "../../components/ui/EventTile";
@@ -115,6 +115,7 @@ const ProfilePage = () => {
         {/* Menu */}
         <nav className="card mt-6 divide-y divide-ink-100 overflow-hidden">
           <MenuItem to="/my-qrcodes" icon={Ticket} label="Mes billets" />
+          <MenuItem to="/favoris" icon={Heart} label="Mes favoris" />
           {isCreator && <MenuItem to="/dashboard" icon={LayoutDashboard} label="Tableau de bord" />}
           {role === "Administrateur" && <MenuItem to="/admin" icon={Shield} label="Administration" />}
           <MenuItem to="/account-settings" icon={Settings} label="Paramètres du compte" />

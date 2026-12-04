@@ -24,6 +24,21 @@ const Invitation = require("../models/invitation");
 const access = require("../services/accessService");
 const { notifyAudience } = require("../services/audienceService");
 const { pickEventFields, assertVenue } = require("../utils/eventFields");
+const listQuery = require("../utils/eventListQuery");
+const { getProvider } = require("../services/payments");
+
+/** Le paiement en ligne ne peut être choisi que si le compte Notch Pay est activé. */
+const assertPaymentMode = ({ price, paymentMode }) => {
+  if (Number(price) > 0 && paymentMode === "online") {
+    let ready = false;
+    try {
+      ready = getProvider().isConfigured();
+    } catch {
+      ready = false;
+    }
+    if (!ready) throw badRequest("Le paiement en ligne n'est pas encore activé : choisissez « Via WhatsApp ».");
+  }
+};
 const { hasVenue } = require("../utils/eventTime");
 
 const GEOAPIFY_KEY = process.env.GEOAPIFY_KEY || null;
@@ -140,12 +155,41 @@ const notFinishedFilter = (today = startOfToday()) => ({
  * GET /events — événements publics à venir ou en cours, du plus proche au plus lointain.
  */
 const getAllEvents = async (req, res) => {
-  const events = await Event.find({ visibility: { $ne: "private" }, ...notFinishedFilter() })
-    .populate(...POPULATE.organizer)
-    .populate(...POPULATE.category)
-    .sort({ startDate: 1 })
-    .lean();
-  res.json(access.serializeList(events));
+  // Sans ?page ni ?limit : ancienne réponse (toute la liste), gardée pour les anciennes versions de l'appli
+  if (!listQuery.wantsPage(req.query)) {
+    const events = await Event.find({ visibility: { $ne: "private" }, ...notFinishedFilter() })
+      .populate(...POPULATE.organizer)
+      .populate(...POPULATE.category)
+      .sort({ startDate: 1 })
+      .lean();
+    return res.json(access.serializeList(events, req.user));
+  }
+
+  // Page demandée : filtres appliqués par le serveur, seule la page est envoyée
+  const { page, limit } = listQuery.readPaging(req.query);
+  let categoryId;
+  if (req.query.categoryName) {
+    const category = await Category.findOne({ name: String(req.query.categoryName) }).select("_id").lean();
+    categoryId = category?._id || null;
+  }
+  const filter = listQuery.buildListFilter(req.query, { categoryId });
+  const [total, events] = await Promise.all([
+    Event.countDocuments(filter),
+    Event.find(filter)
+      .populate(...POPULATE.organizer)
+      .populate(...POPULATE.category)
+      .sort({ startDate: 1, _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+  ]);
+  return res.json({
+    items: access.serializeList(events || [], req.user),
+    total: total || 0,
+    page,
+    limit,
+    hasMore: page * limit < (total || 0),
+  });
 };
 
 /**
@@ -203,17 +247,20 @@ const getEventsByOrganizer = async (req, res) => {
 
   // Présence en ligne (clics sur « Rejoindre ») et invités, par événement
   const ids = events.map((e) => e._id);
-  const [joined, guests] = await Promise.all([
+  const [joined, guests, pendingPayments] = await Promise.all([
     Inscription.aggregate([{ $match: { event: { $in: ids }, joinedAt: { $exists: true } } }, { $group: { _id: "$event", n: { $sum: 1 } } }]),
     Invitation.aggregate([{ $match: { event: { $in: ids } } }, { $group: { _id: { e: "$event", s: "$status" }, n: { $sum: 1 } } }]),
+    // Demandes de billet WhatsApp à valider
+    Payment.aggregate([{ $match: { event: { $in: ids }, provider: "whatsapp", status: "PENDING" } }, { $group: { _id: "$event", n: { $sum: 1 } } }]),
   ]);
+  const pendingBy = Object.fromEntries((pendingPayments || []).map((p) => [String(p._id), p.n]));
   const joinedBy = Object.fromEntries((joined || []).map((j) => [String(j._id), j.n]));
   const guestsBy = {};
   (guests || []).forEach((g) => {
     const key = String(g._id.e);
     guestsBy[key] = { ...(guestsBy[key] || {}), [g._id.s]: g.n };
   });
-  res.json(events.map((e) => ({ ...e, joinedCount: joinedBy[String(e._id)] || 0, guestStats: guestsBy[String(e._id)] || {} })));
+  res.json(events.map((e) => ({ ...e, joinedCount: joinedBy[String(e._id)] || 0, guestStats: guestsBy[String(e._id)] || {}, pendingPayments: pendingBy[String(e._id)] || 0 })));
 };
 
 // --- Création / modification / suppression ---------------------------------------
@@ -229,6 +276,7 @@ const createEvent = async (req, res) => {
 
   const fields = pickEventFields(body);
   assertVenue(fields);
+  assertPaymentMode(fields);
   const location = hasVenue(fields) ? await geocodeAddress(fields) : null;
   const savedEvent = await new Event({
     ...fields,
@@ -266,6 +314,9 @@ const updateEvent = async (req, res) => {
   const changes = { ...fields, ...resolveImageUpdate(req) };
   if (changes.format) changes.type = changes.format;
   assertVenue({ format: changes.format ?? event.format, city: "city" in changes ? changes.city : event.city });
+  if ("paymentMode" in changes || "price" in changes) {
+    assertPaymentMode({ price: changes.price ?? event.price, paymentMode: changes.paymentMode ?? event.paymentMode });
+  }
 
   const before = event.toObject ? event.toObject() : event;
   const sameValue = (a, b) => String(a ?? "") === String(b ?? "");
@@ -566,21 +617,37 @@ const generateEventReport = async (req, res) => {
   reportService.writePdfReport(res, event, inscriptions);
 };
 
-/** POST /events/:id/like — like / unlike */
+/** POST /events/:id/like — ajoute ou retire l'événement des favoris */
 const toggleLikeEvent = async (req, res) => {
   const { id: userId } = requireAuthUser(req);
   assertValidIds(req.params.id);
   const event = await findEventOrFail(req.params.id);
 
-  const likeIndex = event.likes.indexOf(userId);
-  if (likeIndex === -1) event.likes.push(userId);
-  else event.likes.splice(likeIndex, 1);
+  // Les « likes » sont des ObjectId : on compare en texte (indexOf ne les trouvait jamais,
+  // donc on ne pouvait pas retirer un favori et chaque clic l'ajoutait une fois de plus).
+  const wasLiked = event.likes.some((l) => String(l) === String(userId));
+  // Retire toutes les occurrences (l'ancien bug a pu créer des doublons) et dédoublonne le reste
+  const others = [...new Map(event.likes.filter((l) => String(l) !== String(userId)).map((l) => [String(l), l])).values()];
+  event.likes = wasLiked ? others : [...others, userId];
 
   await event.save();
-  res.json({ likes: event.likes });
+  res.json({ likes: event.likes, likesCount: event.likes.length, likedByMe: !wasLiked });
+};
+
+/** GET /events/favorites — les événements que l'utilisateur a aimés (les plus proches d'abord) */
+const getFavoriteEvents = async (req, res) => {
+  const user = requireAuthUser(req);
+  const events = await Event.find({ likes: user.id })
+    .populate(...POPULATE.organizer)
+    .populate(...POPULATE.category)
+    .sort({ startDate: 1 })
+    .limit(200)
+    .lean();
+  res.json(access.serializeList(events, user));
 };
 
 module.exports = {
+  getFavoriteEvents,
   getAllEvents,
   getEventById,
   createEvent,

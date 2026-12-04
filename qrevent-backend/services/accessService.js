@@ -97,7 +97,7 @@ const assertCanRegisterDirectly = async (event, user, key) => {
 };
 
 /** Champs jamais envoyés à un visiteur. */
-const PRIVATE_FIELDS = ["participants", "onlineLink", "inviteToken", "reminders", "likes"];
+const PRIVATE_FIELDS = ["participants", "onlineLink", "inviteToken", "reminders", "likes", "whatsappNumber"];
 
 /**
  * Version d'un événement adaptée à celui qui le regarde.
@@ -145,9 +145,10 @@ const serializeEvent = async (event, { user, access, withPlaces = true } = {}) =
 };
 
 /** Liste publique : sans données des inscrits, avec un simple compteur. */
-const serializeList = (events) =>
+const serializeList = (events, user = null) =>
   events.map((e) => {
     const out = { ...e, participantsCount: (e.participants || []).length, likesCount: (e.likes || []).length };
+    out.likedByMe = Boolean(user) && (e.likes || []).some((l) => idOf(l) === userIdOf(user));
     PRIVATE_FIELDS.forEach((f) => delete out[f]);
     if (out.organizer && typeof out.organizer === "object") out.organizer = { _id: out.organizer._id, nom: out.organizer.nom };
     return out;

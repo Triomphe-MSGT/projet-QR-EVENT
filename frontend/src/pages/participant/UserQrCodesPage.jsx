@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { CalendarDays, ChevronRight, MailOpen, MapPin, QrCode, Sun, Ticket, Video } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, MailOpen, MapPin, QrCode, Sun, Ticket, Video, XCircle } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { getMyPaymentRequests } from "../../services/paymentService";
 import MainLayout from "../../components/layout/MainLayout";
 import EventCover from "../../components/ui/EventCover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,7 +14,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { useUserEvents } from "../../hooks/useUserProfile";
 import { useUnregisterFromEvent } from "../../hooks/useEvents";
 import { getEventTitle } from "../../features/events/utils/eventFilters";
-import { formatEventWhen, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
+import { formatEventWhen, formatPrice, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
 import JoinPanel from "../../features/online/JoinPanel";
 import TicketVisual, { TicketActions } from "../../features/tickets/TicketVisual";
@@ -20,6 +22,35 @@ import { useUserProfile } from "../../hooks/useUserProfile";
 import { isOnline, isOnlineOnly } from "../../features/events/utils/eventTime";
 import { joinEvent } from "../../services/eventService";
 import { joinFromInvitation } from "../../services/invitationService";
+
+/** Demandes de billet (paiement via WhatsApp) en attente de l'organisateur, ou refusées récemment. */
+const PendingRequests = () => {
+  const { data } = useQuery({ queryKey: ["myPaymentRequests"], queryFn: getMyPaymentRequests, refetchInterval: 30000 });
+  if (!data?.length) return null;
+  return (
+    <section className="mt-5 space-y-2" aria-label="Demandes de billet">
+      {data.map((r) => {
+        const pending = r.status === "PENDING";
+        return (
+          <Link
+            key={r.transactionId}
+            to={`/paiement/retour?tx=${r.transactionId}`}
+            className={`flex items-center gap-3 rounded-2xl p-3 text-sm ${pending ? "bg-amber-50 text-amber-950" : "bg-red-50 text-red-900"}`}
+          >
+            {pending ? <Clock className="h-5 w-5 shrink-0" /> : <XCircle className="h-5 w-5 shrink-0" />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{r.event.name}</span>
+              <span className="block text-xs opacity-80">
+                {pending ? `En attente de validation par l'organisateur · ${formatPrice(r.amount)} · ${r.reference}` : `Demande non validée${r.decisionNote ? ` : ${r.decisionNote}` : ""}`}
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0" />
+          </Link>
+        );
+      })}
+    </section>
+  );
+};
 
 const placeOf = (event) =>
   isOnlineOnly(event) ? `En ligne${event.onlinePlatform ? ` · ${event.onlinePlatform}` : ""}` : event.city || event.location || "Lieu à confirmer";
@@ -105,6 +136,7 @@ const UserQrCodesPage = () => {
   return (
     <MainLayout title="Mes billets">
       <h1 className="page-title">Billets</h1>
+      <PendingRequests />
       <Tabs value={tab} onValueChange={setTab} className="mt-4">
         <TabsList>
           {TABS.map((t) => (

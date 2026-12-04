@@ -14,6 +14,7 @@ const query = (result) => {
     lean: jest.fn(() => q),
     select: jest.fn(() => q),
     limit: jest.fn(() => q),
+    skip: jest.fn(() => q),
     then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
     catch: (reject) => Promise.resolve(result).catch(reject),
   };

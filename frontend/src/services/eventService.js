@@ -9,10 +9,34 @@ export const getEvents = async () => {
 };
 
 /**
+ * Une page d'événements à venir, filtrée par le serveur.
+ * @param {object} params  page, limit, query, cities[], categories[], types[], formats[], date, day, categoryName, organizer
+ * @returns {Promise<{ items: object[], total: number, page: number, limit: number, hasMore: boolean }>}
+ */
+export const getEventsPage = async (params = {}) => {
+  const clean = {};
+  Object.entries(params).forEach(([key, value]) => {
+    if (Array.isArray(value)) {
+      if (value.length) clean[key] = value.join(",");
+    } else if (value !== undefined && value !== null && value !== "") clean[key] = value;
+  });
+  const { data } = await api.get("/events", { params: { page: 1, ...clean } });
+  return data;
+};
+
+/**
  * Événements publics terminés (du plus récent au plus ancien).
  */
 export const getPastEvents = async () => {
   const { data } = await api.get("/events/past");
+  return data;
+};
+
+/**
+ * Événements aimés par l'utilisateur connecté (page « Mes favoris »).
+ */
+export const getFavoriteEvents = async () => {
+  const { data } = await api.get("/events/favorites");
   return data;
 };
 
@@ -148,6 +172,8 @@ export const getCities = async () => {
 const eventService = {
   getEvents,
   getPastEvents,
+  getEventsPage,
+  getFavoriteEvents,
   getEventById,
   registerToEvent,
   unregisterFromEvent,

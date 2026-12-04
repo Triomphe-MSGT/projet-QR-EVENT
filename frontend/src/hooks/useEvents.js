@@ -1,9 +1,11 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 // --- Service for general CRUD operations ---
 import {
   getEvents,
   getPastEvents,
+  getEventsPage,
+  getFavoriteEvents,
   getEventById,
   registerToEvent,
   unregisterFromEvent,
@@ -20,13 +22,37 @@ import {
 import { getMyOrganizedEvents } from "../services/dashboardService";
 
 /**
- * Hook to fetch all events (public).
+ * Événements publics à venir.
+ * Sans paramètre : toute la liste (administration). Avec `{ limit, … }` : seulement les premiers,
+ * filtrés par le serveur (accueil) — `data` reste un tableau.
  */
-export const useEvents = () => {
+export const useEvents = (params) => {
   return useQuery({
-    queryKey: ["events"],
-    queryFn: getEvents,
-    staleTime: 0,
+    queryKey: params ? ["events", "list", params] : ["events"],
+    queryFn: params ? () => getEventsPage(params) : getEvents,
+    select: params ? (page) => page.items : undefined,
+    staleTime: params ? 60 * 1000 : 0,
+  });
+};
+
+/** Une page d'événements avec son total (ex. « Dans la même catégorie », nombre d'événements d'un organisateur). */
+export const useEventsPage = (params, { enabled = true } = {}) => {
+  return useQuery({
+    queryKey: ["events", "page", params],
+    queryFn: () => getEventsPage(params),
+    staleTime: 60 * 1000,
+    enabled,
+  });
+};
+
+/** « Explorer » : pages de 12 événements chargées une à une (bouton « Afficher plus »). */
+export const useInfiniteEvents = (params) => {
+  return useInfiniteQuery({
+    queryKey: ["events", "infinite", params],
+    queryFn: ({ pageParam }) => getEventsPage({ ...params, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+    staleTime: 30 * 1000,
   });
 };
 
@@ -38,6 +64,17 @@ export const usePastEvents = () => {
     queryKey: ["events", "past"],
     queryFn: getPastEvents,
     staleTime: 1000 * 60 * 5,
+  });
+};
+
+/**
+ * Mes favoris (événements aimés). Rafraîchi à chaque « J'aime » (clé ["events", …]).
+ */
+export const useFavoriteEvents = () => {
+  return useQuery({
+    queryKey: ["events", "favorites"],
+    queryFn: getFavoriteEvents,
+    staleTime: 0,
   });
 };
 

@@ -5,6 +5,7 @@ const paymentService = require("../services/paymentService");
 const { badRequest, unauthorized, forbidden, notFound } = require("../utils/httpError");
 const logger = require("../utils/logger");
 const { getProvider } = require("../services/payments");
+const whatsapp = require("../services/whatsappPaymentService");
 
 const requireAuthUser = (req) => {
   if (!req.user || !req.user.id) throw unauthorized();
@@ -34,6 +35,7 @@ const checkout = async (req, res) => {
     userId: user.id,
     body: req.body,
     ...publicUrls(req),
+    io: req.app.get("io"),
   });
   res.status(201).json(result);
 };
@@ -103,4 +105,55 @@ const revenue = async (req, res) => {
   res.json(await paymentService.getEventRevenue(eventId));
 };
 
-module.exports = { checkout, notify, notchpayWebhook, status, revenue };
+const validTransactionId = (value) => {
+  const transactionId = String(value || "");
+  if (!/^[A-Z0-9]{6,64}$/i.test(transactionId)) throw badRequest("Référence de paiement invalide.");
+  return transactionId;
+};
+
+/** GET /api/payments/options — modes de paiement disponibles (formulaire de création). */
+const options = async (req, res) => {
+  let online = false;
+  try {
+    online = getProvider().isConfigured();
+  } catch {
+    online = false;
+  }
+  res.json({ whatsapp: true, online });
+};
+
+/** GET /api/payments/mine — mes demandes de billet en attente ou refusées. */
+const mine = async (req, res) => {
+  const user = requireAuthUser(req);
+  res.json(await whatsapp.listForBuyer({ userId: user.id }));
+};
+
+/** GET /api/payments/event/:eventId/requests — demandes WhatsApp d'un événement (organisateur). */
+const eventRequests = async (req, res) => {
+  const user = requireAuthUser(req);
+  const { eventId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(eventId)) throw badRequest("ID d'événement invalide.");
+  res.json(await whatsapp.listForEvent({ eventId, user }));
+};
+
+/** POST /api/payments/:transactionId/decision — { action: "approve" | "refuse", note } (organisateur). */
+const decision = async (req, res) => {
+  const user = requireAuthUser(req);
+  const payment = await whatsapp.decide({
+    transactionId: validTransactionId(req.params.transactionId),
+    user,
+    action: req.body?.action,
+    note: req.body?.note,
+    io: req.app.get("io"),
+  });
+  res.json({ transactionId: payment.transactionId, status: payment.status, ticketIssued: payment.ticketIssued });
+};
+
+/** POST /api/payments/:transactionId/cancel — l'acheteur retire sa demande. */
+const cancel = async (req, res) => {
+  const user = requireAuthUser(req);
+  const payment = await whatsapp.cancelByBuyer({ transactionId: validTransactionId(req.params.transactionId), userId: user.id });
+  res.json({ transactionId: payment.transactionId, status: payment.status });
+};
+
+module.exports = { checkout, notify, notchpayWebhook, status, revenue, options, mine, eventRequests, decision, cancel };

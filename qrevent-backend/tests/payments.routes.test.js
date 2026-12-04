@@ -77,6 +77,7 @@ const makeEvent = (extra = {}) => ({
   name: "Concert",
   startDate: new Date("2030-01-10"),
   price: 5000,
+  paymentMode: "online",
   organizer: { toString: () => "507f1f77bcf86cd799439099" },
   participants: idArray(),
   save: jest.fn().mockResolvedValue(true),
@@ -240,5 +241,92 @@ describe("GET /api/payments/:transactionId", () => {
     expect(res.body.ticketIssued).toBe(true);
     expect(res.body.qrCode).toBe("data:image/png;base64,QR");
     expect(res.body.eventName).toBe("Concert");
+  });
+});
+
+// --- Paiement via WhatsApp, validé par l'organisateur (mode par défaut) ---------
+describe("Paiement via WhatsApp", () => {
+  const ORGANIZER = "507f1f77bcf86cd799439099";
+  const organizerAuth = `Bearer ${jwt.sign({ id: ORGANIZER }, config.JWT_SECRET)}`;
+  const waEvent = (extra = {}) => makeEvent({ paymentMode: "whatsapp", whatsappNumber: "237699887766", ...extra });
+  const waPayment = (extra = {}) => makePayment({ provider: "whatsapp", transactionId: "QRW123ABC", reference: "QR-ABC234", ...extra });
+
+  beforeEach(() => {
+    User.findById.mockImplementation((id) =>
+      query(String(id) === ORGANIZER ? { _id: ORGANIZER, id: ORGANIZER, nom: "Marie", email: "marie@test.cm", role: "Organisateur" } : makeUser())
+    );
+  });
+
+  test("GET /api/payments/options indique les modes disponibles", async () => {
+    const res = await api.get("/api/payments/options").expect(200);
+    expect(res.body).toEqual({ whatsapp: true, online: true });
+  });
+
+  test("checkout : crée une demande en attente et renvoie le lien WhatsApp de l'organisateur", async () => {
+    Event.findById.mockReturnValue(query(waEvent()));
+    Payment.findOne.mockReturnValue(query(null));
+    const res = await api
+      .post(`/api/payments/checkout/${IDS.event}`)
+      .set("Authorization", auth)
+      .send({ fullName: "Awa Ngono", phone: "677 11 22 33" })
+      .expect(201);
+    expect(res.body.mode).toBe("whatsapp");
+    expect(res.body.status).toBe("PENDING");
+    expect(res.body.reference).toMatch(/^QR-[A-Z2-9]{6}$/);
+    expect(res.body.whatsappUrl).toMatch(/^https:\/\/wa\.me\/237699887766\?text=/);
+    expect(decodeURIComponent(res.body.whatsappUrl)).toContain(res.body.reference);
+    expect(notchpay.createPayment).not.toHaveBeenCalled();
+    expect(Payment.instances[0].provider).toBe("whatsapp");
+    expect(completeRegistration).not.toHaveBeenCalled();
+  });
+
+  test("checkout : une demande déjà en attente est réutilisée", async () => {
+    Event.findById.mockReturnValue(query(waEvent()));
+    Payment.findOne.mockReturnValue(query(waPayment()));
+    const res = await api.post(`/api/payments/checkout/${IDS.event}`).set("Authorization", auth).send({}).expect(201);
+    expect(res.body.transactionId).toBe("QRW123ABC");
+    expect(Payment.instances).toHaveLength(0);
+  });
+
+  test("suivi d'une demande en attente : aucun appel au fournisseur, lien WhatsApp fourni", async () => {
+    Payment.findOne.mockReturnValue(query(waPayment()));
+    Event.findById.mockReturnValue(query(waEvent({ organizer: ORGANIZER })));
+    const res = await api.get("/api/payments/QRW123ABC").set("Authorization", auth).expect(200);
+    expect(res.body.provider).toBe("whatsapp");
+    expect(res.body.reference).toBe("QR-ABC234");
+    expect(res.body.whatsappUrl).toContain("wa.me/237699887766");
+    expect(notchpay.checkPayment).not.toHaveBeenCalled();
+  });
+
+  test("validation : seul l'organisateur peut valider", async () => {
+    Payment.findOne.mockReturnValue(query(waPayment()));
+    Event.findById.mockReturnValue(query(waEvent()));
+    await api.post("/api/payments/QRW123ABC/decision").set("Authorization", auth).send({ action: "approve" }).expect(403);
+    expect(completeRegistration).not.toHaveBeenCalled();
+  });
+
+  test("validation par l'organisateur : le billet est émis", async () => {
+    Payment.findOne.mockReturnValue(query(waPayment()));
+    Event.findById.mockReturnValue(query(waEvent({ organizer: { toString: () => ORGANIZER } })));
+    Payment.findOneAndUpdate.mockReturnValue(query(waPayment({ status: "ACCEPTED", issuing: true })));
+    Payment.findByIdAndUpdate.mockReturnValue(query(waPayment({ status: "ACCEPTED", ticketIssued: true })));
+    const res = await api.post("/api/payments/QRW123ABC/decision").set("Authorization", organizerAuth).send({ action: "approve" }).expect(200);
+    expect(res.body).toMatchObject({ status: "ACCEPTED", ticketIssued: true });
+    expect(completeRegistration).toHaveBeenCalledTimes(1);
+  });
+
+  test("demande déjà validée : 409, pas de second billet", async () => {
+    Payment.findOne.mockReturnValue(query(waPayment({ status: "ACCEPTED", ticketIssued: true })));
+    Event.findById.mockReturnValue(query(waEvent({ organizer: { toString: () => ORGANIZER } })));
+    const res = await api.post("/api/payments/QRW123ABC/decision").set("Authorization", organizerAuth).send({ action: "approve" }).expect(409);
+    expect(res.body.error).toMatch(/déjà validée/);
+    expect(completeRegistration).not.toHaveBeenCalled();
+  });
+
+  test("l'acheteur peut annuler sa demande en attente", async () => {
+    Payment.findOne.mockReturnValue(query(waPayment()));
+    Payment.findOneAndUpdate.mockReturnValue(query(waPayment({ status: "CANCELLED" })));
+    const res = await api.post("/api/payments/QRW123ABC/cancel").set("Authorization", auth).expect(200);
+    expect(res.body.status).toBe("CANCELLED");
   });
 });

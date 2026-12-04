@@ -60,6 +60,12 @@ router.get("/cities", eventsController.getCities);
 router.get("/past", eventsController.getPastEvents);
 
 /**
+ * GET /api/events/favorites
+ * Événements aimés par l'utilisateur connecté (page « Mes favoris »)
+ */
+router.get("/favorites", userExtractor, eventsController.getFavoriteEvents);
+
+/**
  * GET /api/events/
  * Récupère tous les événements
  * Peut être utilisé par tout utilisateur connecté

@@ -1,6 +1,11 @@
 # Améliorations suite à l'audit (décembre 2026)
 
 ## Paiement
+- **Paiement via WhatsApp, validé par l'organisateur** (mode par défaut, fonctionne sans compte de paiement) :
+  l'acheteur envoie une demande (référence QR-XXXXXX), l'organisateur est prévenu (notification + e-mail),
+  l'acheteur lui écrit sur WhatsApp avec un message déjà rédigé, ils conviennent du paiement, l'organisateur
+  touche « Valider » et le billet QR est envoyé. Page « Paiements à valider » par événement, refus avec motif,
+  demande retirable par l'acheteur, demandes en attente visibles dans « Billets ».
 - Vente de billets par **MTN MoMo, Orange Money et carte** via **Notch Pay** (compte possible au nom d'une personne), CinetPay en option (voir `PAIEMENT.md`).
 - Page de retour après paiement avec le billet QR ; recettes par événement dans le tableau de bord.
 - Inscription gratuite refusée sur un événement payant ; suppression bloquée si des billets sont payés.
@@ -114,3 +119,12 @@
   et se **télécharge en image** ou se **partage** (WhatsApp) depuis le téléphone.
 - L'organisateur peut télécharger les billets illustrés d'un invité et de ses accompagnants
   (pour les imprimer ou les envoyer à quelqu'un sans smartphone).
+
+## Favoris et listes
+- **Mes favoris** (`/favoris`) : les événements aimés avec le cœur. Le « J'aime » ne pouvait jamais être retiré
+  (comparaison d'identifiants incorrecte) : corrigé.
+- **Pagination côté serveur** : `GET /api/events?page=&limit=` (12 par page dans « Explorer », 60 au plus) avec
+  les filtres appliqués par la base (recherche, villes, catégories, gratuit/payant, format, période, jour).
+  L'accueil ne charge que les 60 prochains événements ; la page d'un événement ne charge plus tout le catalogue.
+  Sans `page` ni `limit`, l'ancienne réponse (liste complète) reste disponible pour les anciennes versions de l'appli.
+- `GET /api/health` indique l'état de l'envoi des e-mails (Brevo configuré ou non, dernière erreur).

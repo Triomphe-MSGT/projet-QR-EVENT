@@ -30,6 +30,11 @@ const paymentSchema = new mongoose.Schema(
     paidAt: Date,
     lastCheckAt: Date,
     providerMessage: String,
+    // --- Paiement validé à la main par l'organisateur (provider "whatsapp") ---
+    reference: { type: String, index: true }, // code court à citer sur WhatsApp, ex. QR-7KD4MP
+    decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    decidedAt: Date,
+    decisionNote: String, // motif du refus, montré à l'acheteur
   },
   { timestamps: true }
 );

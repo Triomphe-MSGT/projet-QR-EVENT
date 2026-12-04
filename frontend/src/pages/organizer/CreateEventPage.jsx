@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, CircleAlert, Clapperboard, Globe2, ImagePlus, Info, Link2, ListChecks, Loader2, Lock, MonitorPlay, MapPin, Plus, QrCode, Shuffle, UserCheck, Users } from "lucide-react";
+import { ArrowLeft, CircleAlert, Clapperboard, CreditCard, MessageCircle, Globe2, ImagePlus, Info, Link2, ListChecks, Loader2, Lock, MonitorPlay, MapPin, Plus, QrCode, Shuffle, UserCheck, Users } from "lucide-react";
 import MainLayout from "@/components/layout/MainLayout";
 import { Loading } from "@/components/ui/States";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,9 @@ import EventSavedDialog from "@/features/organizer/EventSavedDialog";
 import CategoryIcon from "@/features/categories/CategoryIcon";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 import { compressImage } from "../../utils/compressImage";
+import { useQuery } from "@tanstack/react-query";
+import { useUserProfile } from "@/hooks/useUserProfile";
+import { getPaymentOptions } from "@/services/paymentService";
 import TicketVisual, { DEFAULT_TICKET_COLOR, TICKET_COLORS } from "@/features/tickets/TicketVisual";
 
 /** QR d'exemple pour l'aperçu du billet (motif décoratif, non scannable). */
@@ -80,11 +83,12 @@ const Field = ({ name, label, error, hint, action, children }) => (
 const aria = (name, error) => ({ id: `field-${name}`, name, "aria-invalid": !!error, "aria-describedby": `${name}-msg` });
 
 /** Carte de choix (radio) avec icône, titre et texte. */
-const ChoiceCard = ({ value, icon: Icon, title, text, checked }) => (
+const ChoiceCard = ({ value, icon: Icon, title, text, checked, disabled = false }) => (
   <Label
     htmlFor={`choice-${value}`}
     className={cn(
-      "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition",
+      "flex items-start gap-3 rounded-2xl border p-4 transition",
+      disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
       checked ? "border-coral bg-accent ring-1 ring-coral" : "border-input hover:border-ink-300"
     )}
   >
@@ -95,7 +99,7 @@ const ChoiceCard = ({ value, icon: Icon, title, text, checked }) => (
       <span className="block text-[15px] font-semibold text-foreground">{title}</span>
       {text && <span className="mt-0.5 block text-sm font-normal leading-snug text-muted-foreground">{text}</span>}
     </span>
-    <RadioGroupItem id={`choice-${value}`} value={value} className="mt-1" />
+    <RadioGroupItem id={`choice-${value}`} value={value} disabled={disabled} className="mt-1" />
   </Label>
 );
 
@@ -122,6 +126,15 @@ const CreateEventPage = () => {
   const editId = params.get("edit");
   const { form, errors, set, submit, saved, existingImage, existingTicketImage, isEdit, isLoading, isSubmitting } = useEventForm({ editId, visibility: params.get("visibility") });
   const { data: categories } = useCategories();
+  const { data: profile } = useUserProfile();
+  const { data: paymentOptions } = useQuery({ queryKey: ["paymentOptions"], queryFn: getPaymentOptions, staleTime: 5 * 60 * 1000 });
+  const onlinePaymentReady = Boolean(paymentOptions?.online);
+  const isPaidEvent = Number(form.price) > 0;
+  // Nouveau numéro WhatsApp : prérempli avec celui du profil
+  useEffect(() => {
+    if (!isEdit && !form.whatsappNumber && profile?.phone) set("whatsappNumber", profile.phone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, profile?.phone]);
   const { data: dbCities } = useCities();
   const [catOpen, setCatOpen] = useState(false);
   const preview = useImagePreview(form.image, existingImage);
@@ -348,9 +361,43 @@ const CreateEventPage = () => {
             <Card>
               <CardHeader><CardTitle>Billetterie</CardTitle></CardHeader>
               <CardContent className="space-y-5">
-                <Field name="price" label="Prix (F CFA)" error={errors.price} hint="0 pour un événement gratuit. Payant : billets vendus par Orange Money, MTN MoMo ou carte.">
+                <Field name="price" label="Prix (F CFA)" error={errors.price} hint="0 pour un événement gratuit.">
                   <Input {...aria("price", errors.price)} type="number" min="0" step="500" inputMode="numeric" value={form.price} onChange={onText} />
                 </Field>
+                {isPaidEvent && (
+                  <div className="space-y-3">
+                    <p className="text-sm font-semibold">Comment les participants vous paient-ils ?</p>
+                    <RadioGroup value={form.paymentMode} onValueChange={(v) => set("paymentMode", v)} aria-label="Mode de paiement">
+                      <ChoiceCard
+                        value="whatsapp"
+                        icon={MessageCircle}
+                        title="Via WhatsApp : vous validez"
+                        text="L'acheteur envoie une demande et vous écrit sur WhatsApp. Vous convenez du paiement (MoMo, Orange Money, espèces…), puis vous validez : son billet lui est envoyé."
+                        checked={form.paymentMode === "whatsapp"}
+                      />
+                      <ChoiceCard
+                        value="online"
+                        icon={CreditCard}
+                        title="En ligne, automatique"
+                        text={
+                          onlinePaymentReady
+                            ? "MTN MoMo, Orange Money ou carte via Notch Pay. Le billet est envoyé dès que le paiement est confirmé."
+                            : "Bientôt disponible : s'activera quand le paiement en ligne de QR-Event sera ouvert."
+                        }
+                        checked={form.paymentMode === "online"}
+                        disabled={!onlinePaymentReady}
+                      />
+                    </RadioGroup>
+                    {form.paymentMode !== "online" && (
+                      <Field name="whatsappNumber" label="Votre numéro WhatsApp" error={errors.whatsappNumber} hint="Visible seulement par les personnes qui demandent un billet.">
+                        <div className="relative">
+                          <MessageCircle className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                          <Input {...aria("whatsappNumber", errors.whatsappNumber)} className="pl-9" type="tel" inputMode="tel" value={form.whatsappNumber} onChange={onText} placeholder="6 90 12 34 56" />
+                        </div>
+                      </Field>
+                    )}
+                  </div>
+                )}
                 <Field name="capacity" label="Nombre de places" error={errors.capacity} hint="Laissez vide pour un nombre illimité. Une fois plein, l'événement affiche « Complet ».">
                   <div className="relative">
                     <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

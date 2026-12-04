@@ -17,6 +17,8 @@ import EventDetailsPage from "../pages/participant/EventDetailsPage";
 const UserQrCodesPage = lazy(() => import("../pages/participant/UserQrCodesPage"));
 const AdvancedFilterPage = lazy(() => import("../pages/participant/AdvancedFilterPage"));
 const PastEventsPage = lazy(() => import("../pages/participant/PastEventsPage"));
+const PaymentRequestsPage = lazy(() => import("../pages/organizer/PaymentRequestsPage"));
+const FavoritesPage = lazy(() => import("../pages/participant/FavoritesPage"));
 
 // Pages Organisateur
 const EventForm = lazy(() => import("../pages/organizer/CreateEventPage"));
@@ -69,6 +71,14 @@ const AppRouter = () => {
 
         {/* Routes protégées */}
         <Route
+          path="/favoris"
+          element={
+            <PrivateRoute allowedRoles={["Participant", "Organisateur", "Administrateur"]}>
+              <FavoritesPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
           path="/my-qrcodes"
           element={
             <PrivateRoute
@@ -79,6 +89,14 @@ const AppRouter = () => {
           }
         />
 
+        <Route
+          path="/dashboard/events/:id/paiements"
+          element={
+            <PrivateRoute allowedRoles={["Organisateur", "Administrateur"]}>
+              <PaymentRequestsPage />
+            </PrivateRoute>
+          }
+        />
         <Route
           path="/dashboard/events/:id/invites"
           element={

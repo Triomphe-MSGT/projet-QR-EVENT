@@ -4,6 +4,23 @@ QR-Event vend les billets des événements payants via **Notch Pay**, une platef
 Un compte Notch Pay peut être ouvert **au nom d'une personne** (pas besoin d'entreprise pour démarrer).
 CinetPay reste disponible en option (`PAYMENT_PROVIDER=cinetpay`).
 
+## Deux modes, au choix de l'organisateur pour chaque événement
+
+| | Via WhatsApp (par défaut) | En ligne (Notch Pay) |
+|---|---|---|
+| Compte de paiement nécessaire | Non | Oui (voir ci-dessous) |
+| Qui encaisse | L'organisateur, directement (MoMo, OM, espèces…) | Notch Pay, puis virement |
+| Billet émis | Quand l'organisateur touche « Valider » | Automatiquement après paiement |
+| Commission possible pour QR-Event | Non (l'argent ne passe pas par la plateforme) | Oui |
+
+Le choix « En ligne » n'est proposé dans le formulaire que lorsque `NOTCHPAY_PUBLIC_KEY` est configurée
+(`GET /api/payments/options`). Les événements payants existants passent en mode WhatsApp : l'organisateur
+doit indiquer son numéro WhatsApp en modifiant l'événement (sinon celui de son profil est utilisé).
+
+API du mode WhatsApp : `POST /api/payments/checkout/:eventId` (crée la demande), `GET /api/payments/mine`,
+`POST /api/payments/:tx/cancel` (acheteur), `GET /api/payments/event/:eventId/requests`,
+`POST /api/payments/:tx/decision` `{ action: "approve" | "refuse", note }` (organisateur).
+
 ## Ouvrir le compte Notch Pay (à faire par vous)
 
 1. S'inscrire sur **business.notchpay.co/register**.

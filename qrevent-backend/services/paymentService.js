@@ -18,6 +18,7 @@ const { getProvider } = require("./payments");
 const { HttpError, badRequest, notFound, conflict } = require("../utils/httpError");
 const logger = require("../utils/logger");
 const access = require("./accessService");
+const whatsapp = require("./whatsappPaymentService");
 
 const CURRENCY = "XAF";
 const REUSE_PENDING_MS = 30 * 60 * 1000; // un guichet ouvert il y a moins de 30 min est réutilisé
@@ -50,19 +51,25 @@ const isValidAmount = (amount, step = 1) => Number.isInteger(amount) && amount >
  * Ouvre un paiement pour un billet.
  * @returns {Promise<{ transactionId: string, paymentUrl: string, amount: number, currency: string }>}
  */
-const startCheckout = async ({ eventId, userId, body, notifyUrl, returnUrl }) => {
+const startCheckout = async ({ eventId, userId, body, notifyUrl, returnUrl, io }) => {
   const [event, user] = await Promise.all([Event.findById(eventId), User.findById(userId)]);
   if (!event) throw notFound("Événement introuvable.");
   if (!user) throw notFound("Utilisateur non trouvé.");
 
   const amount = Number(event.price);
   if (!(amount > 0)) throw badRequest("Cet événement est gratuit : inscrivez-vous directement.");
+  if (lastDayOf(event) < new Date()) throw badRequest("Cet événement est terminé.");
+  if (inscriptionService.isParticipant(event, user._id)) throw conflict("Vous avez déjà un billet pour cet événement.");
+
+  // Mode par défaut : demande validée par l'organisateur après échange sur WhatsApp
+  if (event.paymentMode !== "online") {
+    return whatsapp.requestTicket({ event, user, participationData: pickParticipationData(body), io, inviteKey: body?.k });
+  }
+
   const provider = getProvider();
   if (!isValidAmount(amount, provider.AMOUNT_STEP || 1)) {
     throw badRequest(`Le prix de cet événement est invalide${provider.AMOUNT_STEP > 1 ? ` (multiple de ${provider.AMOUNT_STEP} F requis)` : ""}.`);
   }
-  if (lastDayOf(event) < new Date()) throw badRequest("Cet événement est terminé.");
-  if (inscriptionService.isParticipant(event, user._id)) throw conflict("Vous avez déjà un billet pour cet événement.");
   // Événement privé (lien secret) et nombre de places
   await access.assertCanRegisterDirectly(event, user, body?.k);
 
@@ -134,6 +141,8 @@ const confirmPayment = async (transactionId, io) => {
   let payment = await Payment.findOne({ transactionId });
   if (!payment) return null;
   if (payment.ticketIssued || payment.status === "REFUSED" || payment.status === "CANCELLED") return payment;
+  // Demande WhatsApp : seule la validation de l'organisateur émet le billet (whatsappPaymentService.decide)
+  if (payment.provider === whatsapp.PROVIDER) return payment;
 
   const provider = getProvider(payment.provider);
   const result = await provider.checkPayment(transactionId, { providerRef: payment.providerRef });
@@ -197,7 +206,8 @@ const getPaymentStatus = async ({ transactionId, userId, io }) => {
   if (!payment || payment.user.toString() !== String(userId)) throw notFound("Paiement introuvable.");
 
   const stale = !payment.lastCheckAt || Date.now() - new Date(payment.lastCheckAt).getTime() > MIN_CHECK_INTERVAL_MS;
-  if (payment.status === "PENDING" || (payment.status === "ACCEPTED" && !payment.ticketIssued)) {
+  const automatic = payment.provider !== whatsapp.PROVIDER;
+  if (automatic && (payment.status === "PENDING" || (payment.status === "ACCEPTED" && !payment.ticketIssued))) {
     if (stale) {
       try {
         payment = (await confirmPayment(transactionId, io)) || payment;
@@ -218,6 +228,8 @@ const getPaymentStatus = async ({ transactionId, userId, io }) => {
 
   return {
     transactionId: payment.transactionId,
+    provider: payment.provider,
+    ...(await whatsapp.statusExtras(payment, event)),
     status: payment.status,
     ticketIssued: payment.ticketIssued,
     amount: payment.amount,
@@ -232,11 +244,16 @@ const getPaymentStatus = async ({ transactionId, userId, io }) => {
 
 /** Recettes d'un événement (organisateur / administrateur). */
 const getEventRevenue = async (eventId) => {
-  const paid = await Payment.find({ event: eventId, status: "ACCEPTED" }).select("amount").lean();
+  const paid = await Payment.find({ event: eventId, status: "ACCEPTED" }).select("amount provider").lean();
+  const sum = (list) => list.reduce((total, p) => total + (p.amount || 0), 0);
+  const viaWhatsapp = paid.filter((p) => p.provider === whatsapp.PROVIDER);
+  const online = paid.filter((p) => p.provider !== whatsapp.PROVIDER);
   return {
     ticketsSold: paid.length,
-    total: paid.reduce((sum, p) => sum + (p.amount || 0), 0),
+    total: sum(paid),
     currency: CURRENCY,
+    // Payé directement à l'organisateur (WhatsApp) / encaissé en ligne
+    byMode: { whatsapp: { tickets: viaWhatsapp.length, total: sum(viaWhatsapp) }, online: { tickets: online.length, total: sum(online) } },
   };
 };
 

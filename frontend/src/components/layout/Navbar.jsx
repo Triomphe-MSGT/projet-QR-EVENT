@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, User, Settings, HelpCircle, LogOut, Shield, Sparkles, Ticket } from "lucide-react";
+import { Plus, User, Settings, HelpCircle, LogOut, Shield, Sparkles, Ticket, Heart } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { logout } from "../../slices/authSlice";
 import Avatar from "../ui/Avatar";
@@ -85,6 +85,7 @@ const Navbar = ({ hideOnMobile = false }) => {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => navigate("/user-profile")}><User /> Profil</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate("/my-qrcodes")}><Ticket /> Mes billets</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate("/favoris")}><Heart /> Mes favoris</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate("/account-settings")}><Settings /> Paramètres</DropdownMenuItem>
                   {role === "Administrateur" && <DropdownMenuItem onSelect={() => navigate("/admin")}><Shield /> Administration</DropdownMenuItem>}
                   {role === "Participant" && <DropdownMenuItem onSelect={() => navigate("/user-profile")}><Sparkles /> Devenir organisateur</DropdownMenuItem>}

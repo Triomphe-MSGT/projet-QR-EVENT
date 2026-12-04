@@ -139,7 +139,15 @@ route("GET", "/api/users/me/events", async (req, res, { user }) => {
 }, { auth: true });
 
 // Événements
-route("GET", "/api/events", (req, res) => send(res, 200, upcomingPublic().map((e) => populate(e))));
+route("GET", "/api/events", (req, res, { query }) => {
+  const all = upcomingPublic().map((e) => populate(e));
+  if (!query.has("page") && !query.has("limit")) return send(res, 200, all);
+  // Pagination simple (les filtres ne sont appliqués que par le vrai serveur)
+  const page = Math.max(1, Number(query.get("page")) || 1);
+  const limit = Math.min(60, Math.max(1, Number(query.get("limit")) || 12));
+  const items = all.slice((page - 1) * limit, page * limit);
+  return send(res, 200, { items, total: all.length, page, limit, hasMore: page * limit < all.length });
+});
 route("GET", "/api/events/past", (req, res) => send(res, 200, pastPublic().map((e) => populate(e))));
 route("GET", "/api/events/cities", (req, res) => send(res, 200, [...new Set(upcomingPublic().map((e) => e.city?.trim()).filter(Boolean))].sort()));
 route("GET", "/api/events/organizer/me", (req, res, { user }) =>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { CalendarPlus, Check, Download, Eye, Globe2, Link2, ListChecks, Lock, MonitorPlay, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
+import { CalendarPlus, Check, Download, Eye, Globe2, Link2, ListChecks, Lock, MonitorPlay, MoreHorizontal, Pencil, Trash2, Users, Wallet } from "lucide-react";
 import EventCover from "@/components/ui/EventCover";
 import { EmptyState } from "@/components/ui/States";
 import { Badge } from "@/components/ui/badge";
@@ -77,6 +77,18 @@ const OrganizerEventList = ({ events = [], onCreate }) => {
                     {(event.format === "En ligne" || event.format === "Hybride") && (
                       <span className="flex items-center gap-1 text-xs text-muted-foreground"><MonitorPlay className="h-3.5 w-3.5" /> {event.joinedCount || 0} ont rejoint</span>
                     )}
+                    {event.pendingPayments > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/dashboard/events/${id}/paiements`);
+                        }}
+                        className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800"
+                      >
+                        {event.pendingPayments} paiement{event.pendingPayments > 1 ? "s" : ""} à valider
+                      </button>
+                    )}
                     {isPrivate && event.guestStats?.requested > 0 && (
                       <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">
                         {event.guestStats.requested} demande{event.guestStats.requested > 1 ? "s" : ""} à traiter
@@ -99,6 +111,9 @@ const OrganizerEventList = ({ events = [], onCreate }) => {
                   <DropdownMenuItem onSelect={() => navigate(`/events/${id}`)}><Eye /> Voir la page</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => copyLink(event)}><Link2 /> {isPrivate ? "Copier le lien d'invitation" : "Copier le lien"}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setManaging(event)}><Users /> Gérer les inscrits</DropdownMenuItem>
+                  {Number(event.price) > 0 && event.paymentMode !== "online" && (
+                    <DropdownMenuItem onSelect={() => navigate(`/dashboard/events/${id}/paiements`)}><Wallet /> Paiements à valider</DropdownMenuItem>
+                  )}
                   {isPrivate && <DropdownMenuItem onSelect={() => navigate(`/dashboard/events/${id}/invites`)}><ListChecks /> Invités et demandes</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => navigate(`/createevent?edit=${id}`)}><Pencil /> Modifier</DropdownMenuItem>
                   <DropdownMenuSeparator />

@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 
 const FEATURED_COUNT = 3;
 const UPCOMING_COUNT = 8;
+// L'accueil ne télécharge que les 60 prochains événements (et non plus tout le catalogue)
+const HOME_LIMIT = 60;
 
 const firstName = (user) => (user?.name || user?.nom || "").split(" ")[0];
 
@@ -32,7 +34,7 @@ const HomePage = () => {
   const navigate = useNavigate();
   const { token } = useSelector((state) => state.auth);
   const { data: user } = useUserProfile({ enabled: !!token });
-  const { data: events, isLoading } = useEvents();
+  const { data: events, isLoading } = useEvents({ limit: HOME_LIMIT });
   const { data: categories } = useCategories();
 
   const [query, setQuery] = useState("");

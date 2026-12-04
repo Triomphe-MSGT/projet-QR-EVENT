@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, History, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, History, Loader2, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import EventTile from "../../components/ui/EventTile";
 import { CardSkeleton, EmptyState } from "../../components/ui/States";
-import { useEvents } from "../../hooks/useEvents";
+import { useInfiniteEvents } from "../../hooks/useEvents";
 import { useCategories } from "../../hooks/useCategories";
 import { useCities } from "../../hooks/useCities";
-import { applyListFilters, countActiveFilters, readFilters } from "../../features/events/utils/listFilters";
+import { countActiveFilters, readFilters } from "../../features/events/utils/listFilters";
 import { getEventId } from "../../features/events/utils/eventFormat";
 import FilterSheet from "../../features/events/components/FilterSheet";
 import ChipRow from "../../features/home/components/ChipRow";
@@ -21,7 +21,7 @@ const DATE_CHIPS = [
   { key: "week", label: "Cette semaine" },
   { key: "month", label: "Ce mois" },
 ];
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 12; // événements par page, chargés par le serveur
 
 /** Écrit les filtres dans l'URL (la page reste partageable et le bouton retour fonctionne). */
 const toParams = (f) => {
@@ -44,16 +44,18 @@ const EventListPage = () => {
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
   const [text, setText] = useState(filters.query);
   const [sheetOpen, setSheetOpen] = useState(searchParams.get("filters") === "1");
-  const [shown, setShown] = useState(PAGE_SIZE);
-
-  const { data: events, isLoading, isError, error, refetch } = useEvents();
+  const { data, isLoading, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteEvents({
+    ...filters,
+    categoryName: categoryName || undefined,
+    limit: PAGE_SIZE,
+  });
   const { data: categories } = useCategories();
   const { data: cities } = useCities();
 
-  const results = useMemo(() => applyListFilters(events, filters, { categoryName }), [events, filters, categoryName]);
+  const results = useMemo(() => (data?.pages || []).flatMap((p) => p.items || []), [data]);
+  const total = data?.pages?.[0]?.total ?? results.length;
   const active = countActiveFilters(filters);
   const update = (next) => {
-    setShown(PAGE_SIZE);
     setSearchParams(toParams({ ...filters, ...next }), { replace: true });
   };
   const open = (event) => navigate(`/events/${getEventId(event)}`);
@@ -122,7 +124,7 @@ const EventListPage = () => {
       <div className="page pt-6">
         <div className="mb-5 flex items-baseline justify-between gap-4">
           <h1 className="page-title">{title}</h1>
-          {!isLoading && <p className="shrink-0 text-sm text-ink-500">{results.length} résultat{results.length > 1 ? "s" : ""}</p>}
+          {!isLoading && <p className="shrink-0 text-sm text-ink-500">{total} résultat{total > 1 ? "s" : ""}</p>}
         </div>
 
         {isError ? (
@@ -150,19 +152,20 @@ const EventListPage = () => {
         ) : (
           <>
             <div className="divide-y divide-ink-100 sm:hidden">
-              {results.slice(0, shown).map((event) => (
+              {results.map((event) => (
                 <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3" />
               ))}
             </div>
             <div className="hidden gap-x-5 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-3">
-              {results.slice(0, shown).map((event) => (
+              {results.map((event) => (
                 <EventTile key={getEventId(event)} event={event} onOpen={open} />
               ))}
             </div>
-            {shown < results.length && (
+            {hasNextPage && (
               <div className="mt-8 text-center">
-                <Button type="button" onClick={() => setShown((n) => n + PAGE_SIZE)} variant="outline">
-                  Afficher plus
+                <Button type="button" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} variant="outline">
+                  {isFetchingNextPage ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Afficher plus ({total - results.length} restant{total - results.length > 1 ? "s" : ""})
                 </Button>
               </div>
             )}

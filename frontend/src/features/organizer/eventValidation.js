@@ -60,6 +60,10 @@ export const validateEvent = (f, { now = new Date(), originalStartDate = "" } = 
   const price = Number(f.price);
   if (f.price === "" || Number.isNaN(price) || price < 0 || !Number.isInteger(price)) errors.price = "Entrez un prix entier positif (0 = gratuit).";
   else if (price > MAX_PRICE) errors.price = "Prix trop élevé.";
+  if (price > 0 && (f.paymentMode || "whatsapp") === "whatsapp") {
+    const digits = String(f.whatsappNumber || "").replace(/\D/g, "");
+    if (digits.length < 8) errors.whatsappNumber = "Indiquez votre numéro WhatsApp : les acheteurs vous écriront pour payer.";
+  }
 
   if (!VISIBILITIES.includes(f.visibility)) errors.visibility = "Choisissez la visibilité.";
 

@@ -41,6 +41,13 @@ const eventSchema = new mongoose.Schema({
       message: "Le prix doit être un nombre entier de F CFA.",
     },
   },
+  // Comment les participants paient un événement payant :
+  //  - "whatsapp" : l'acheteur envoie une demande, discute avec l'organisateur sur WhatsApp,
+  //    paie directement (MoMo, OM, espèces…), puis l'organisateur valide et le billet est émis ;
+  //  - "online"   : paiement automatique par Notch Pay (quand le compte est activé).
+  paymentMode: { type: String, enum: ["whatsapp", "online"], default: "whatsapp" },
+  // Numéro WhatsApp de l'organisateur pour cet événement (format 237XXXXXXXXX), jamais public
+  whatsappNumber: String,
   imageUrl: {
     type: String,
     required: false,

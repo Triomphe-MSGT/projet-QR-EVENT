@@ -16,6 +16,8 @@ vi.mock("@/hooks/useEvents", () => ({
 }));
 vi.mock("@/hooks/useCategories", () => ({ useCategories: () => ({ data: [{ _id: "c1", name: "Musique", icon: "Music" }] }) }));
 vi.mock("@/hooks/useCities", () => ({ useCities: () => ({ data: [] }) }));
+vi.mock("@/hooks/useUserProfile", () => ({ useUserProfile: () => ({ data: { phone: "690123456" } }) }));
+vi.mock("@/services/paymentService", () => ({ getPaymentOptions: async () => ({ whatsapp: true, online: false }) }));
 vi.mock("@/components/layout/MainLayout", () => ({ default: ({ children }) => <div>{children}</div> }));
 
 const renderPage = (search = "") =>
@@ -74,5 +76,14 @@ describe("Création d'événement", () => {
     const dialog = screen.getByRole("dialog", { name: "Événement privé créé" });
     expect(within(dialog).getByLabelText("Lien de l'événement")).toHaveValue(`${window.location.origin}/events/e-42`);
     expect(within(dialog).getByText("Lien d'invitation")).toBeInTheDocument();
+  });
+
+  test("événement payant : WhatsApp par défaut, numéro du profil prérempli, paiement en ligne pas encore disponible", async () => {
+    renderPage();
+    fill("Prix (F CFA)", "5000");
+    expect(screen.getByRole("radio", { name: /Via WhatsApp/ })).toBeChecked();
+    expect(screen.getByLabelText("Votre numéro WhatsApp")).toHaveValue("690123456");
+    expect(await screen.findByText(/Bientôt disponible/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /En ligne, automatique/ })).toBeDisabled();
   });
 });

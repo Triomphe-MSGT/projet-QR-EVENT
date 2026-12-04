@@ -20,8 +20,10 @@ const Field = ({ id, label, error, children }) => (
 /** Formulaire d'inscription à un événement, prérempli avec le profil. */
 /**
  * priceLabel : renseigné pour un événement payant (« 5 000 F ») ; le bouton mène alors au paiement.
+ * paymentMode : "whatsapp" (demande validée par l'organisateur) ou "online" (guichet Notch Pay).
  */
-const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmitting, user, priceLabel }) => {
+const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmitting, user, priceLabel, paymentMode = "online" }) => {
+  const viaWhatsapp = Boolean(priceLabel) && paymentMode === "whatsapp";
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
 
@@ -40,6 +42,8 @@ const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmit
   const submit = (e) => {
     e.preventDefault();
     const found = validateParticipation(form);
+    // Sur WhatsApp, l'organisateur doit pouvoir joindre l'acheteur
+    if (viaWhatsapp && String(form.phone || "").replace(/\D/g, "").length < 8) found.phone = "Indiquez votre numéro WhatsApp.";
     setErrors(found);
     if (Object.keys(found).length === 0) onSubmit(form);
   };
@@ -51,15 +55,22 @@ const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmit
       title={priceLabel ? "Réserver mon billet" : "Confirmer l'inscription"}
       footer={
         <Button type="submit" form="participation-form" disabled={isSubmitting} size="lg" className="w-full">
-          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : priceLabel ? `Payer ${priceLabel}` : "Obtenir mon billet"}
+          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : viaWhatsapp ? "Envoyer ma demande" : priceLabel ? `Payer ${priceLabel}` : "Obtenir mon billet"}
         </Button>
       }
     >
       <p className="mb-5 text-sm text-ink-500">
         Votre billet QR pour <span className="font-medium text-ink-900">{eventName}</span> sera disponible dans « Billets »
-        {priceLabel ? " dès que le paiement est confirmé." : "."}
+        {viaWhatsapp ? " dès que l'organisateur aura validé votre paiement." : priceLabel ? " dès que le paiement est confirmé." : "."}
       </p>
-      {priceLabel && (
+      {viaWhatsapp && (
+        <ol className="mb-5 space-y-1.5 rounded-xl bg-emerald-50 p-3 text-sm text-ink-700">
+          <li><strong>1.</strong> Vous envoyez votre demande ({priceLabel}).</li>
+          <li><strong>2.</strong> Vous écrivez à l'organisateur sur <strong>WhatsApp</strong> (message déjà prêt) et vous convenez du paiement : MoMo, Orange Money…</li>
+          <li><strong>3.</strong> Il valide : votre billet QR arrive dans « Billets » et par e-mail.</li>
+        </ol>
+      )}
+      {priceLabel && !viaWhatsapp && (
         <p className="mb-5 rounded-xl bg-orange-50 p-3 text-sm text-ink-700">
           Paiement sécurisé par Notch Pay : <strong>MTN Mobile Money</strong>, <strong>Orange Money</strong> ou carte bancaire.
           Vous serez redirigé vers le guichet de paiement, puis ramené ici.
@@ -73,7 +84,7 @@ const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmit
           <Input id="p-email" name="email" type="email" value={form.email} onChange={change} autoComplete="email" />
         </Field>
         {priceLabel && (
-          <Field id="p-phone" label="Téléphone (facultatif, pour Mobile Money)" error={errors.phone}>
+          <Field id="p-phone" label={viaWhatsapp ? "Votre numéro WhatsApp" : "Téléphone (facultatif, pour Mobile Money)"} error={errors.phone}>
             <Input id="p-phone" name="phone" type="tel" inputMode="tel" placeholder="6XX XX XX XX" value={form.phone} onChange={change} autoComplete="tel" />
           </Field>
         )}

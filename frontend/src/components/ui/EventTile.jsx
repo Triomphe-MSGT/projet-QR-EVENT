@@ -33,7 +33,7 @@ const useOpen = (event, onOpen) => ({
  *  - "card"   : photo avec date et prix en surimpression, texte dessous (grilles)
  *  - "row"    : vignette à gauche, texte à droite (listes mobiles)
  */
-const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice = true, liked = false }) => {
+const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice = true, liked }) => {
   const title = getEventTitle(event);
   const open = useOpen(event, onOpen);
   const category = getCategoryName(event);
@@ -85,7 +85,7 @@ const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice =
         <EventCover event={event} className="aspect-[4/3] w-full transition-transform duration-500 group-hover:scale-105" />
         <DateBadge event={event} className="absolute left-3 top-3" />
         <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-card backdrop-blur">
-          <Heart className={`h-4 w-4 ${liked ? "fill-coral text-coral" : "text-ink-700"}`} />
+          <Heart className={`h-4 w-4 ${(liked ?? event?.likedByMe) ? "fill-coral text-coral" : "text-ink-700"}`} />
         </span>
         {showPrice && <span className="badge absolute bottom-3 left-3 bg-ink-950/80 text-white backdrop-blur">{formatPrice(event.price)}</span>}
       </div>

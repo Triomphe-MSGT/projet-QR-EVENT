@@ -11,6 +11,8 @@ const valid = {
   startDate: "2026-12-20",
   city: "Douala",
   price: "3000",
+  paymentMode: "whatsapp",
+  whatsappNumber: "690123456",
 };
 const check = (patch, opts) => validateEvent({ ...valid, ...patch }, { now: NOW, ...opts });
 
@@ -40,6 +42,15 @@ describe("Validation du formulaire d'événement", () => {
     expect(check({ price: "12.5" }).price).toBeDefined();
     expect(check({ price: "" }).price).toBeDefined();
     expect(check({ price: "0" }).price).toBeUndefined();
+  });
+
+  test("événement payant via WhatsApp : le numéro de l'organisateur est obligatoire", () => {
+    expect(check({ whatsappNumber: "" }).whatsappNumber).toBeDefined();
+    expect(check({ whatsappNumber: "12 34" }).whatsappNumber).toBeDefined();
+    expect(check({ whatsappNumber: "+237 6 90 12 34 56" }).whatsappNumber).toBeUndefined();
+    // Gratuit, ou paiement en ligne : pas de numéro demandé
+    expect(check({ price: "0", whatsappNumber: "" }).whatsappNumber).toBeUndefined();
+    expect(check({ paymentMode: "online", whatsappNumber: "" }).whatsappNumber).toBeUndefined();
   });
   test("visibilité limitée à public / privé", () => {
     expect(check({ visibility: "secret" }).visibility).toBeDefined();

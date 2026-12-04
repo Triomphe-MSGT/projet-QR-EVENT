@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Clock, Heart, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video,
+  ArrowLeft, BadgeCheck, CalendarDays, Clock, Heart, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
 } from "lucide-react";
 import CategoryIcon from "../../categories/CategoryIcon";
 import EventCover from "../../../components/ui/EventCover";
@@ -15,7 +15,7 @@ import JoinPanel from "../../online/JoinPanel";
 import AddToCalendar from "../../online/AddToCalendar";
 import RequestInvitationModal from "../../invitations/RequestInvitationModal";
 import ShareLink from "../../organizer/ShareLink";
-import { useEvents, useRegisterToEvent, useToggleLikeEvent } from "../../../hooks/useEvents";
+import { useEventsPage, useRegisterToEvent, useToggleLikeEvent } from "../../../hooks/useEvents";
 import { useUserProfile } from "../../../hooks/useUserProfile";
 import { useEventLocation } from "../../../hooks/useEventLocation";
 import { getEventTitle } from "../utils/eventFilters";
@@ -89,7 +89,11 @@ const EventDetails = ({ event, inviteKey }) => {
   const queryClient = useQueryClient();
   const goToLogin = (reason) => navigate("/login", { state: { from: routeLocation, reason } });
   const { data: user } = useUserProfile();
-  const { data: allEvents } = useEvents();
+  // Seulement ce qui est affiché : 4 événements de la catégorie et le nombre d'événements de l'organisateur
+  const categoryOfEvent = idOf(event.category);
+  const organizerOfEvent = idOf(event.organizer);
+  const { data: sameCategory } = useEventsPage({ categories: categoryOfEvent, limit: 4 }, { enabled: Boolean(categoryOfEvent) });
+  const { data: byOrganizer } = useEventsPage({ organizer: organizerOfEvent, limit: 1 }, { enabled: Boolean(organizerOfEvent) });
   const register = useRegisterToEvent();
   const toggleLike = useToggleLikeEvent();
   const venue = !isOnlineOnly(event);
@@ -100,25 +104,24 @@ const EventDetails = ({ event, inviteKey }) => {
   const [ticketQr, setTicketQr] = useState(null);
   const [paying, setPaying] = useState(false);
   const isPaid = Number(event.price) > 0;
+  const viaWhatsapp = isPaid && event.paymentMode !== "online";
   const ticket = ticketStateOf(event, !!ticketQr);
   const viewer = event.viewer || {};
   const online = isOnline(event);
 
   const title = getEventTitle(event);
-  const organizerId = idOf(event.organizer);
   const organizerName = event.organizer?.name || event.organizer?.nom || "Organisateur";
   const liked = !!event.likedByMe;
   const shareUrl = viewer.isOrganizer ? eventShareUrl(event) : window.location.href;
   const pageUrl = window.location.href;
 
-  const { similar, organizerCount } = useMemo(() => {
-    const list = allEvents || [];
-    const categoryId = idOf(event.category);
-    return {
-      similar: list.filter((e) => idOf(e.category) === categoryId && getEventId(e) !== getEventId(event)).slice(0, 3),
-      organizerCount: list.filter((e) => idOf(e.organizer) === organizerId).length,
-    };
-  }, [allEvents, event, organizerId]);
+  const { similar, organizerCount } = useMemo(
+    () => ({
+      similar: (sameCategory?.items || []).filter((e) => getEventId(e) !== getEventId(event)).slice(0, 3),
+      organizerCount: byOrganizer?.total || 0,
+    }),
+    [sameCategory, byOrganizer, event]
+  );
 
   const onMainAction = () => {
     if (ticket.kind === "registered") {
@@ -139,13 +142,19 @@ const EventDetails = ({ event, inviteKey }) => {
     setFormOpen(true);
   };
 
-  // Événement payant : on ouvre le guichet de paiement Notch Pay (MTN MoMo, Orange Money, carte).
-  // Le billet est émis par le serveur une fois le paiement confirmé.
+  // Événement payant.
+  //  - WhatsApp (par défaut) : la demande est enregistrée, l'acheteur écrit à l'organisateur, qui valide.
+  //  - En ligne : guichet Notch Pay (MTN MoMo, Orange Money, carte), billet émis une fois le paiement confirmé.
   const payAndRegister = async (formData) => {
     setPaying(true);
     try {
-      const { paymentUrl } = await startCheckout({ eventId: getEventId(event), formData: { ...formData, k: inviteKey } });
-      window.location.assign(paymentUrl);
+      const result = await startCheckout({ eventId: getEventId(event), formData: { ...formData, k: inviteKey } });
+      if (result.mode === "whatsapp") {
+        setFormOpen(false);
+        navigate(`/paiement/retour?tx=${encodeURIComponent(result.transactionId)}`);
+        return;
+      }
+      window.location.assign(result.paymentUrl);
     } catch (err) {
       setPaying(false);
       alert(`Paiement impossible : ${err.response?.data?.error || err.message}`);
@@ -291,6 +300,9 @@ const EventDetails = ({ event, inviteKey }) => {
                     {event.visibility === "private" && (
                       <Button asChild variant="outline" size="sm"><Link to={`/dashboard/events/${getEventId(event)}/invites`}><Users /> Invités et demandes</Link></Button>
                     )}
+                    {viaWhatsapp && (
+                      <Button asChild variant="outline" size="sm"><Link to={`/dashboard/events/${getEventId(event)}/paiements`}><Wallet /> Paiements à valider</Link></Button>
+                    )}
                     {online && event.onlineLink && (
                       <Button asChild variant="outline" size="sm"><a href={event.onlineLink} target="_blank" rel="noopener noreferrer"><Video /> Tester mon lien</a></Button>
                     )}
@@ -398,7 +410,9 @@ const EventDetails = ({ event, inviteKey }) => {
                   : isOnlineOnly(event)
                     ? "Bouton « Rejoindre » disponible 15 minutes avant le début."
                     : isPaid
-                      ? "Paiement MTN MoMo, Orange Money ou carte. Billet QR envoyé dès le paiement confirmé."
+                      ? viaWhatsapp
+                        ? "Paiement à l'organisateur, convenu sur WhatsApp. Billet QR envoyé dès qu'il valide."
+                        : "Paiement MTN MoMo, Orange Money ou carte. Billet QR envoyé dès le paiement confirmé."
                       : "Billet QR envoyé immédiatement, à présenter à l'entrée."}
               </p>
             </div>
@@ -439,6 +453,7 @@ const EventDetails = ({ event, inviteKey }) => {
         isSubmitting={register.isPending || paying}
         user={user}
         priceLabel={isPaid ? formatPrice(event.price) : undefined}
+        paymentMode={viaWhatsapp ? "whatsapp" : "online"}
       />
 
       <RequestInvitationModal open={requestOpen} onClose={() => setRequestOpen(false)} event={event} inviteKey={inviteKey} user={user} />

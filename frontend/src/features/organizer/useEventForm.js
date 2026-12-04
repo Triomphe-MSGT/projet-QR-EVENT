@@ -32,10 +32,13 @@ export const EMPTY_EVENT = {
   removeTicketImage: false,
   ticketColor: "",
   ticketNote: "",
+  // Paiement d'un événement payant : "whatsapp" (vous validez chaque billet) ou "online" (Notch Pay)
+  paymentMode: "whatsapp",
+  whatsappNumber: "",
 };
 
 /** Champs qu'on peut vider en modification : envoyés même vides (le serveur les efface). */
-const CLEARABLE = ["endDate", "endTime", "capacity", "onlineLink", "onlineInstructions", "replayUrl", "neighborhood", "ticketColor", "ticketNote"];
+const CLEARABLE = ["endDate", "endTime", "capacity", "onlineLink", "onlineInstructions", "replayUrl", "neighborhood", "ticketColor", "ticketNote", "whatsappNumber"];
 const UI_ONLY = ["linkLater"];
 
 const toDay = (d) => (d ? new Date(d).toISOString().split("T")[0] : "");

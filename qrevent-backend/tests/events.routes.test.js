@@ -130,6 +130,37 @@ describe("GET /api/events", () => {
   });
 });
 
+describe("GET /api/events paginé", () => {
+  test("?page&limit : renvoie la page demandée, le total et hasMore", async () => {
+    Event.countDocuments.mockResolvedValue(25);
+    const q = query([{ name: "A" }, { name: "B" }]);
+    Event.find.mockReturnValue(q);
+    const res = await api.get("/api/events?page=2&limit=12").expect(200);
+    expect(res.body).toMatchObject({ total: 25, page: 2, limit: 12, hasMore: true });
+    expect(res.body.items.map((e) => e.name)).toEqual(["A", "B"]);
+    expect(q.skip).toHaveBeenCalledWith(12);
+    expect(q.limit).toHaveBeenCalledWith(12);
+  });
+
+  test("la limite est plafonnée à 60 et les filtres sont envoyés à la base", async () => {
+    Event.countDocuments.mockResolvedValue(0);
+    const q = query([]);
+    Event.find.mockReturnValue(q);
+    const res = await api.get("/api/events?limit=5000&types=free&cities=Douala&query=jazz").expect(200);
+    expect(res.body.hasMore).toBe(false);
+    expect(q.limit).toHaveBeenCalledWith(60);
+    const filter = JSON.stringify(Event.find.mock.calls.at(-1)[0]);
+    expect(filter).toContain('"visibility":{"$ne":"private"}');
+    expect(filter).toContain('"price":0');
+  });
+
+  test("sans page ni limite : ancienne réponse (tableau complet)", async () => {
+    Event.find.mockReturnValue(query([{ name: "A" }]));
+    const res = await api.get("/api/events").expect(200);
+    expect(Array.isArray(res.body)).toBe(true);
+  });
+});
+
 describe("GET /api/events/:id", () => {
   test("400 si l'identifiant est invalide", async () => {
     const res = await api.get("/api/events/abc").expect(400);
@@ -361,6 +392,30 @@ describe("POST /api/events/:id/like", () => {
     expect(res.body.likes).toHaveLength(1);
     res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", auth).expect(200);
     expect(res.body.likes).toHaveLength(0);
+  });
+
+  test("retire un favori enregistré en ObjectId, même en double (ancien bug)", async () => {
+    const event = makeEvent({
+      likes: [{ toString: () => String(IDS.participant) }, { toString: () => "autre" }, { toString: () => String(IDS.participant) }],
+    });
+    Event.findById.mockReturnValue(query(event));
+    const res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", tokenFor(IDS.participant)).expect(200);
+    expect(res.body.likedByMe).toBe(false);
+    expect(res.body.likesCount).toBe(1);
+  });
+});
+
+describe("GET /api/events/favorites", () => {
+  test("401 sans connexion", async () => {
+    await api.get("/api/events/favorites").expect(401);
+  });
+
+  test("renvoie les événements aimés, marqués likedByMe, sans la liste des likes", async () => {
+    Event.find.mockReturnValue(query([{ name: "Concert", likes: [IDS.participant, "x"] }]));
+    const res = await api.get("/api/events/favorites").set("Authorization", tokenFor(IDS.participant)).expect(200);
+    expect(Event.find.mock.calls.at(-1)[0]).toEqual({ likes: String(IDS.participant) });
+    expect(res.body[0]).toMatchObject({ name: "Concert", likedByMe: true, likesCount: 2 });
+    expect(res.body[0].likes).toBeUndefined();
   });
 });
 

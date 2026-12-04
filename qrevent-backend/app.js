@@ -36,7 +36,9 @@ app.use(cors());
 // On garde le corps brut : nécessaire pour vérifier la signature des webhooks de paiement.
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
 // Vérification de disponibilité (ping anti-mise en veille, supervision). Ne touche pas la base.
-app.get("/api/health", (req, res) => res.json({ status: "ok", uptime: Math.round(process.uptime()) }));
+app.get("/api/health", (req, res) =>
+  res.json({ status: "ok", uptime: Math.round(process.uptime()), email: require("./services/emailService").getEmailStatus?.() ?? null })
+);
 
 // index: false → "/" passe par le rendu ci-dessous, avec ses balises de partage
 app.use(express.static("dist", { index: false }));

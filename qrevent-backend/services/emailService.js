@@ -13,6 +13,16 @@ if (!BREVO_API_KEY || !BREVO_SENDER_EMAIL) {
   );
 }
 
+// État du dernier envoi, visible dans GET /api/health (aucune adresse ni clé n'y figure)
+const emailStatus = { lastSuccessAt: null, lastErrorAt: null, lastError: null };
+
+/** Résumé sans secret pour le diagnostic. */
+const getEmailStatus = () => ({
+  mode: BREVO_API_KEY && BREVO_SENDER_EMAIL ? "brevo" : "simulé (BREVO_API_KEY ou BREVO_SENDER_EMAIL manquant)",
+  sender: BREVO_SENDER_EMAIL ? BREVO_SENDER_EMAIL.replace(/^(.).*(@.*)$/, "$1***$2") : null,
+  ...emailStatus,
+});
+
 // Fonction générique pour envoyer un email via Brevo
 const sendEmail = async (to, subject, text, html) => {
   // Mode STUB si la configuration manque
@@ -54,9 +64,13 @@ const sendEmail = async (to, subject, text, html) => {
       }
     );
 
+    emailStatus.lastSuccessAt = new Date().toISOString();
     logger.info(`📧 Email envoyé à ${to} (ID: ${response.data.messageId})`);
     return response.data;
   } catch (error) {
+    const data = error.response?.data;
+    emailStatus.lastErrorAt = new Date().toISOString();
+    emailStatus.lastError = [error.response?.status, data?.code, data?.message || error.message].filter(Boolean).join(" · ");
     logger.error(
       "❌ Erreur envoi email Brevo:",
       error.response?.data || error.message
@@ -65,4 +79,4 @@ const sendEmail = async (to, subject, text, html) => {
   }
 };
 
-module.exports = { sendEmail };
+module.exports = { sendEmail, getEmailStatus };
