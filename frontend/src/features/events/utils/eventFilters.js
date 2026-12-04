@@ -13,6 +13,13 @@ export const DATE_PERIODS = [
 
 export const getEventDate = (event) => new Date(event.startDate || event.date);
 
+/** Date de fin (événement sur plusieurs jours) ; à défaut, la date de début. */
+export const getEventEndDate = (event) => {
+  const start = getEventDate(event);
+  const end = event.endDate ? new Date(event.endDate) : null;
+  return end && !Number.isNaN(end.getTime()) && end > start ? end : start;
+};
+
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 /**
@@ -22,7 +29,7 @@ const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.
 export const getUpcomingEvents = (events, { category = "Tout", now = new Date() } = {}) => {
   const today = startOfDay(now);
   return (events || [])
-    .filter((event) => getEventDate(event) >= today)
+    .filter((event) => getEventEndDate(event) >= today)
     .filter((event) => category === "Tout" || event.category?.name === category)
     .sort((a, b) => getEventDate(a) - getEventDate(b));
 };
@@ -50,10 +57,8 @@ export const filterByPeriod = (events, period, now = new Date()) => {
   const range = period && periodRange(period, now);
   if (!range || !events) return events;
   const [start, end] = range;
-  return events.filter((event) => {
-    const date = getEventDate(event);
-    return date >= start && date <= end;
-  });
+  // Un événement sur plusieurs jours compte dès qu'il se déroule pendant la période.
+  return events.filter((event) => getEventDate(event) <= end && getEventEndDate(event) >= start);
 };
 
 export const getEventTitle = (event) => event.title || event.name;

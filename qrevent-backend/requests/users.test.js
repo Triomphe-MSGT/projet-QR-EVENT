@@ -385,7 +385,7 @@ describe('User Controller Tests', () => {
         .send(passwordData)
         .expect(400);
 
-      expect(response.body.error).toBe('Le nouveau mot de passe doit faire au moins 6 caractères.');
+      expect(response.body.error).toMatch(/au moins 8 caractères/);
     });
   });
 

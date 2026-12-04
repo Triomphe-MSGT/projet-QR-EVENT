@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import OptionSelect from "@/components/forms/OptionSelect";
 
-const EMPTY = { fullName: "", profession: "", email: "", gender: "", notify: true };
+const EMPTY = { fullName: "", profession: "", email: "", gender: "", phone: "", notify: true };
 
 const Field = ({ id, label, error, children }) => (
   <div>
@@ -18,13 +18,16 @@ const Field = ({ id, label, error, children }) => (
 );
 
 /** Formulaire d'inscription à un événement, prérempli avec le profil. */
-const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmitting, user }) => {
+/**
+ * priceLabel : renseigné pour un événement payant (« 5 000 F ») ; le bouton mène alors au paiement.
+ */
+const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmitting, user, priceLabel }) => {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
     if (isOpen && user) {
-      setForm({ fullName: user.nom || user.name || "", profession: user.profession || "", email: user.email || "", gender: user.sexe || "", notify: true });
+      setForm({ fullName: user.nom || user.name || "", profession: user.profession || "", email: user.email || "", gender: user.sexe || "", phone: user.phone || "", notify: true });
       setErrors({});
     }
   }, [isOpen, user]);
@@ -45,16 +48,23 @@ const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmit
     <Modal
       open={isOpen}
       onClose={onClose}
-      title="Confirmer l'inscription"
+      title={priceLabel ? "Réserver mon billet" : "Confirmer l'inscription"}
       footer={
         <Button type="submit" form="participation-form" disabled={isSubmitting} size="lg" className="w-full">
-          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Obtenir mon billet"}
+          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : priceLabel ? `Payer ${priceLabel}` : "Obtenir mon billet"}
         </Button>
       }
     >
       <p className="mb-5 text-sm text-ink-500">
-        Votre billet QR pour <span className="font-medium text-ink-900">{eventName}</span> sera disponible dans « Billets ».
+        Votre billet QR pour <span className="font-medium text-ink-900">{eventName}</span> sera disponible dans « Billets »
+        {priceLabel ? " dès que le paiement est confirmé." : "."}
       </p>
+      {priceLabel && (
+        <p className="mb-5 rounded-xl bg-orange-50 p-3 text-sm text-ink-700">
+          Paiement sécurisé par Notch Pay : <strong>MTN Mobile Money</strong>, <strong>Orange Money</strong> ou carte bancaire.
+          Vous serez redirigé vers le guichet de paiement, puis ramené ici.
+        </p>
+      )}
       <form id="participation-form" onSubmit={submit} noValidate className="space-y-4">
         <Field id="p-name" label="Nom complet" error={errors.fullName}>
           <Input id="p-name" name="fullName" value={form.fullName} onChange={change} autoComplete="name" />
@@ -62,6 +72,11 @@ const ParticipationFormModal = ({ isOpen, onClose, onSubmit, eventName, isSubmit
         <Field id="p-email" label="Email" error={errors.email}>
           <Input id="p-email" name="email" type="email" value={form.email} onChange={change} autoComplete="email" />
         </Field>
+        {priceLabel && (
+          <Field id="p-phone" label="Téléphone (facultatif, pour Mobile Money)" error={errors.phone}>
+            <Input id="p-phone" name="phone" type="tel" inputMode="tel" placeholder="6XX XX XX XX" value={form.phone} onChange={change} autoComplete="tel" />
+          </Field>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field id="p-job" label="Métier" error={errors.profession}>
             <Input id="p-job" name="profession" value={form.profession} onChange={change} />

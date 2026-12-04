@@ -7,6 +7,11 @@ const mongoose = require("mongoose");
 const config = require("./utils/config");
 const logger = require("./utils/logger");
 const middleware = require("./utils/middleware");
+const Event = require("./models/event");
+const Invitation = require("./models/invitation");
+const { injectMeta, eventMeta, defaultMeta, readIndexHtml } = require("./utils/seoMeta");
+
+const DIST_DIR = path.join(__dirname, "dist");
 
 const usersRouter = require("./routes/users");
 const eventsRouter = require("./routes/events");
@@ -14,6 +19,8 @@ const categoriesRouter = require("./routes/categories");
 const dashboardRouter = require("./routes/dashboard");
 const geocodeRoutes = require("./routes/geocode");
 const notificationsRouter = require("./routes/notifications");
+const paymentsRouter = require("./routes/payments");
+const invitationsRouter = require("./routes/invitations");
 
 logger.info("connecting to", config.MONGODB_URI);
 mongoose.set("strictQuery", false);
@@ -22,9 +29,17 @@ mongoose
   .then(() => logger.info("connected to MongoDB"))
   .catch((err) => logger.error("error connecting to MongoDB:", err.message));
 
+// Render (et la plupart des hébergeurs) passent par un proxy : nécessaire pour req.protocol = https
+app.set("trust proxy", 1);
+
 app.use(cors());
-app.use(express.json());
-app.use(express.static("dist"));
+// On garde le corps brut : nécessaire pour vérifier la signature des webhooks de paiement.
+app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
+// Vérification de disponibilité (ping anti-mise en veille, supervision). Ne touche pas la base.
+app.get("/api/health", (req, res) => res.json({ status: "ok", uptime: Math.round(process.uptime()) }));
+
+// index: false → "/" passe par le rendu ci-dessous, avec ses balises de partage
+app.use(express.static("dist", { index: false }));
 
 app.use("/api/users", usersRouter);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
@@ -34,16 +49,53 @@ app.use("/api/auth", require("./routes/auth"));
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api/geocode", geocodeRoutes);
 app.use("/api/notifications", notificationsRouter);
+app.use("/api/payments", paymentsRouter);
+app.use("/api/invitations", invitationsRouter);
+
+// Retour du guichet de paiement : un fournisseur peut y revenir en POST ; la page React
+// ne se charge qu'en GET, on redirige donc vers la même adresse en GET.
+app.post("/paiement/retour", (req, res) => {
+  const tx = String(req.query.tx || req.query.trxref || "").replace(/[^A-Za-z0-9]/g, "");
+  res.redirect(303, `/paiement/retour${tx ? `?tx=${tx}` : ""}`);
+});
 
 // --- Gestion du Routing Frontend (SPA) ---
 // Pour toute requête qui n'est PAS une API (ne commence pas par /api)
 // et qui n'a pas été servie par express.static (fichiers statiques),
 // on renvoie index.html pour laisser le React Router gérer l'affichage.
-app.get("*", (req, res, next) => {
-  if (req.path.startsWith("/api")) {
+// Les robots de WhatsApp, Facebook et Google n'exécutent pas React : on écrit dans
+// le HTML le titre, la description et l'image de l'événement partagé.
+app.get("*", async (req, res, next) => {
+  if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) {
     return next();
   }
-  res.sendFile(path.join(__dirname, "dist", "index.html"));
+  const html = readIndexHtml(DIST_DIR);
+  if (!html) return res.sendFile(path.join(DIST_DIR, "index.html"));
+
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
+  const url = `${baseUrl}${req.path}`;
+  let meta = defaultMeta({ baseUrl, url });
+
+  const SHARE_FIELDS = "name description startDate endDate time city price imageUrl visibility inviteToken format";
+  try {
+    const eventMatch = req.path.match(/^\/events\/([a-f0-9]{24})\/?$/i);
+    const inviteMatch = req.path.match(/^\/i\/([A-Za-z0-9_-]{8,40})\/?$/);
+    if (eventMatch) {
+      const event = await Event.findById(eventMatch[1]).select(SHARE_FIELDS).lean();
+      // Événement privé : aperçu seulement avec le lien secret (?k=…)
+      const k = String(req.query.k || "");
+      if (event && (event.visibility !== "private" || (k && k === event.inviteToken))) {
+        meta = eventMeta(event, { baseUrl, url: k ? `${url}?k=${encodeURIComponent(k)}` : url, invited: event.visibility === "private" });
+      }
+    } else if (inviteMatch) {
+      const invitation = await Invitation.findOne({ token: inviteMatch[1] }).select("event").lean();
+      const event = invitation && (await Event.findById(invitation.event).select(SHARE_FIELDS).lean());
+      if (event) meta = eventMeta(event, { baseUrl, url, invited: true });
+    }
+  } catch (err) {
+    logger.error("Balises de partage indisponibles :", err.message);
+  }
+  res.set("Content-Type", "text/html; charset=utf-8").send(injectMeta(html, meta));
 });
 
 app.use(middleware.unknownEndpoint);

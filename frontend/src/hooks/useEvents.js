@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 // --- Service for general CRUD operations ---
 import {
   getEvents,
+  getPastEvents,
   getEventById,
   registerToEvent,
   unregisterFromEvent,
@@ -30,13 +31,24 @@ export const useEvents = () => {
 };
 
 /**
+ * Événements publics terminés (page « Événements passés »).
+ */
+export const usePastEvents = () => {
+  return useQuery({
+    queryKey: ["events", "past"],
+    queryFn: getPastEvents,
+    staleTime: 1000 * 60 * 5,
+  });
+};
+
+/**
  * Hook to fetch details of a single event.
  * @param {string} eventId
  */
-export const useEventDetails = (eventId) => {
+export const useEventDetails = (eventId, k) => {
   return useQuery({
-    queryKey: ["event", eventId],
-    queryFn: () => getEventById(eventId),
+    queryKey: ["event", eventId, k || null],
+    queryFn: () => getEventById(eventId, k),
     enabled: !!eventId && eventId !== "undefined",
   });
 };

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import { useChangePassword, useDeleteMyAccount } from "../../hooks/useUserProfile";
-import { isStrongPassword } from "../../features/auth/password";
+import { isStrongPassword, PASSWORD_HINT } from "../../features/auth/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,7 +27,7 @@ const AccountSettingsPage = () => {
     e.preventDefault();
     setFeedback({ type: "", message: "" });
     if (!isStrongPassword(newPassword)) {
-      setFeedback({ type: "error", message: "8 caractères minimum, avec une majuscule, un chiffre et un caractère spécial." });
+      setFeedback({ type: "error", message: PASSWORD_HINT });
       return;
     }
     changePassword.mutate(
@@ -52,7 +52,7 @@ const AccountSettingsPage = () => {
   };
 
   return (
-    <MainLayout>
+    <MainLayout title="Paramètres du compte">
       <div className="mx-auto max-w-xl">
         <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-2">
           <ArrowLeft className="h-4 w-4" /> Retour
@@ -74,7 +74,7 @@ const AccountSettingsPage = () => {
                   {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <p className="mt-1 text-xs text-ink-500">8 caractères minimum, une majuscule, un chiffre et un caractère spécial.</p>
+              <p className="mt-1 text-xs text-ink-500">{PASSWORD_HINT}</p>
             </div>
             <Notice type={feedback.type}>{feedback.message}</Notice>
             <Button type="submit" disabled={changePassword.isPending}>

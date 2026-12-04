@@ -22,6 +22,10 @@ app.set("io", io);
 const { socketHandler } = require("./socket/socketHandler");
 socketHandler(io);
 
+// Rappels automatiques (veille, 15 min avant les événements en ligne, lien manquant)
+const { startReminders } = require("./services/reminderService");
+startReminders(io);
+
 server.listen(config.PORT, () => {
   logger.info(`✅ Serveur (HTTP + Sockets) démarré sur le port ${config.PORT}`);
 });

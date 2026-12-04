@@ -12,16 +12,20 @@ const inscriptionSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    // Absents pour un événement uniquement en ligne (pas de QR) : l'inscription
+    // sert alors au bouton « Rejoindre » et au suivi de présence.
     qrCodeImage: {
       type: String,
-      required: true,
     },
 
     qrCodeToken: {
       type: String,
-      required: true,
       unique: true,
+      sparse: true,
     },
+    // Événement en ligne : premier et dernier clic sur « Rejoindre »
+    joinedAt: Date,
+    lastJoinAt: Date,
     // Pour empêcher une double utilisation
     isValidated: {
       type: Boolean,

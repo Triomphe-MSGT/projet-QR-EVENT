@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { resetPassword } from "../../services/authService";
 import AuthShell from "../../features/auth/components/AuthShell";
-import { isStrongPassword } from "../../features/auth/password";
+import { isStrongPassword, PASSWORD_HINT } from "../../features/auth/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +25,7 @@ const ResetPasswordPage = () => {
   const submit = (e) => {
     e.preventDefault();
     if (password !== confirm) return setError("Les mots de passe ne correspondent pas.");
-    if (!isStrongPassword(password)) return setError("8 caractères minimum, avec une majuscule, un chiffre et un caractère spécial.");
+    if (!isStrongPassword(password)) return setError(PASSWORD_HINT);
     setError("");
     return mutation.mutate();
   };

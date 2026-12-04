@@ -10,15 +10,21 @@ const Event = require("../models/event");
 const User = require("../models/user");
 const Category = require("../models/category");
 const Inscription = require("../models/inscription");
+const Payment = require("../models/payment");
 
 const inscriptionService = require("../services/inscriptionService");
 const reportService = require("../services/eventReportService");
-const { notifyUser, notifyParticipants, runInBackground } = require("../services/notificationService");
-const { sendEmail } = require("../services/emailService");
-const { buildRegistrationEmail } = require("../templates/registrationEmail");
+const { notifyParticipants, runInBackground } = require("../services/notificationService");
 const { toFileName } = require("../utils/pdfLayout");
-const { badRequest, unauthorized, forbidden, notFound, conflict } = require("../utils/httpError");
+const { HttpError, badRequest, unauthorized, forbidden, notFound, conflict } = require("../utils/httpError");
+const { completeRegistration } = require("../services/registrationService");
 const logger = require("../utils/logger");
+const { uniqueCities } = require("../utils/city");
+const Invitation = require("../models/invitation");
+const access = require("../services/accessService");
+const { notifyAudience } = require("../services/audienceService");
+const { pickEventFields, assertVenue } = require("../utils/eventFields");
+const { hasVenue } = require("../utils/eventTime");
 
 const GEOAPIFY_KEY = process.env.GEOAPIFY_KEY || null;
 const ROLE_ADMIN = "Administrateur";
@@ -99,44 +105,91 @@ const geocodeAddress = async ({ neighborhood, city }) => {
   }
 };
 
-/** Image de l'événement : nouveau fichier, suppression explicite, ou inchangée. */
+/** Fichier envoyé sous le nom `field` (upload.fields), ou req.file pour l'ancien envoi unique. */
+const uploadedPath = (req, field) => req.files?.[field]?.[0]?.path || (field === "image" ? req.file?.path : undefined);
+
+/** Images de l'événement (affiche, fond du billet) : nouveau fichier, suppression explicite, ou inchangées. */
 const resolveImageUpdate = (req) => {
-  if (req.file) return { imageUrl: req.file.path };
-  if (req.body.image === null || req.body.image === "") return { imageUrl: null };
-  return {};
+  const out = {};
+  const image = uploadedPath(req, "image");
+  if (image) out.imageUrl = image;
+  else if (req.body.image === null || req.body.image === "") out.imageUrl = null;
+  const ticketImage = uploadedPath(req, "ticketImage");
+  if (ticketImage) out.ticketImageUrl = ticketImage;
+  else if (req.body.ticketImage === "" || req.body.removeTicketImage === "true") out.ticketImageUrl = null;
+  return out;
 };
 
 // --- Consultation ---------------------------------------------------------------
 
+const startOfToday = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
 /**
- * GET /events — événements publics à venir (à partir d'aujourd'hui), du plus proche au plus lointain.
+ * Filtre « pas encore terminé » : commence aujourd'hui ou plus tard, OU se termine
+ * aujourd'hui ou plus tard (événement sur plusieurs jours déjà commencé).
+ */
+const notFinishedFilter = (today = startOfToday()) => ({
+  $or: [{ startDate: { $gte: today } }, { endDate: { $gte: today } }],
+});
+
+/**
+ * GET /events — événements publics à venir ou en cours, du plus proche au plus lointain.
  */
 const getAllEvents = async (req, res) => {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-
-  const events = await Event.find({ visibility: { $ne: "private" }, startDate: { $gte: startOfToday } })
+  const events = await Event.find({ visibility: { $ne: "private" }, ...notFinishedFilter() })
     .populate(...POPULATE.organizer)
     .populate(...POPULATE.category)
     .sort({ startDate: 1 })
     .lean();
-  res.json(events);
+  res.json(access.serializeList(events));
 };
 
-/** GET /events/:id */
+/**
+ * GET /events/:id (?k=<code du lien d'invitation> pour un événement privé)
+ * Un visiteur ne reçoit ni la liste des inscrits ni le lien de connexion en ligne ;
+ * l'organisateur et l'administrateur reçoivent tout.
+ */
 const getEventById = async (req, res) => {
   assertValidIds(req.params.id);
   const event = await findEventOrFail(req.params.id, {
     populate: [POPULATE.organizer, POPULATE.category, POPULATE.participants],
     lean: true,
   });
-  res.json(event);
+  const viewerAccess = await access.resolveAccess(event, req.user, req.query.k);
+  res.json(await access.serializeEvent(event, { user: req.user, access: viewerAccess }));
 };
 
-/** GET /events/cities */
+/**
+ * GET /events/past — événements publics terminés, du plus récent au plus ancien.
+ * (La page « Événements passés » filtrait auparavant la liste des événements à venir,
+ * elle restait donc toujours vide.)
+ */
+const getPastEvents = async (req, res) => {
+  const today = startOfToday();
+  const events = await Event.find({
+    visibility: { $ne: "private" },
+    startDate: { $lt: today },
+    $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $lt: today } }],
+  })
+    .populate(...POPULATE.organizer)
+    .populate(...POPULATE.category)
+    .sort({ startDate: -1 })
+    .limit(100)
+    .lean();
+  res.json(access.serializeList(events));
+};
+
+/**
+ * GET /events/cities — villes des événements publics à venir, sans doublons.
+ * Une ville sans événement à venir n'est plus proposée dans les filtres.
+ */
 const getCities = async (req, res) => {
-  const cities = await Event.distinct("city");
-  res.json(cities.filter(Boolean));
+  const cities = await Event.distinct("city", { visibility: { $ne: "private" }, ...notFinishedFilter() });
+  res.json(uniqueCities(cities));
 };
 
 /** GET /events/organizer/me */
@@ -147,7 +200,20 @@ const getEventsByOrganizer = async (req, res) => {
     .populate(...POPULATE.participants)
     .sort({ startDate: -1 })
     .lean();
-  res.json(events);
+
+  // Présence en ligne (clics sur « Rejoindre ») et invités, par événement
+  const ids = events.map((e) => e._id);
+  const [joined, guests] = await Promise.all([
+    Inscription.aggregate([{ $match: { event: { $in: ids }, joinedAt: { $exists: true } } }, { $group: { _id: "$event", n: { $sum: 1 } } }]),
+    Invitation.aggregate([{ $match: { event: { $in: ids } } }, { $group: { _id: { e: "$event", s: "$status" }, n: { $sum: 1 } } }]),
+  ]);
+  const joinedBy = Object.fromEntries((joined || []).map((j) => [String(j._id), j.n]));
+  const guestsBy = {};
+  (guests || []).forEach((g) => {
+    const key = String(g._id.e);
+    guestsBy[key] = { ...(guestsBy[key] || {}), [g._id.s]: g.n };
+  });
+  res.json(events.map((e) => ({ ...e, joinedCount: joinedBy[String(e._id)] || 0, guestStats: guestsBy[String(e._id)] || {} })));
 };
 
 // --- Création / modification / suppression ---------------------------------------
@@ -161,13 +227,16 @@ const createEvent = async (req, res) => {
   const category = await Category.findById(body.category);
   if (!category) throw badRequest("Catégorie introuvable.");
 
-  const location = await geocodeAddress(body);
+  const fields = pickEventFields(body);
+  assertVenue(fields);
+  const location = hasVenue(fields) ? await geocodeAddress(fields) : null;
   const savedEvent = await new Event({
-    ...body,
+    ...fields,
     organizer: user.id,
-    imageUrl: req.file ? req.file.path : null,
+    imageUrl: uploadedPath(req, "image") || null,
+    ticketImageUrl: uploadedPath(req, "ticketImage") || undefined,
     location,
-    type: body.format || body.type,
+    type: fields.format || fields.type,
   }).save();
 
   category.events.push(savedEvent._id);
@@ -193,9 +262,21 @@ const updateEvent = async (req, res) => {
   assertCanEdit(user, event);
   await moveEventToCategory(event, req.body.category);
 
-  const { imageUrl: _ignored, ...fields } = req.body;
+  const fields = pickEventFields(req.body);
   const changes = { ...fields, ...resolveImageUpdate(req) };
   if (changes.format) changes.type = changes.format;
+  assertVenue({ format: changes.format ?? event.format, city: "city" in changes ? changes.city : event.city });
+
+  const before = event.toObject ? event.toObject() : event;
+  const sameValue = (a, b) => String(a ?? "") === String(b ?? "");
+  const day = (v) => (v ? new Date(v).toISOString().slice(0, 10) : "");
+  const dateChanged =
+    ["startDate", "endDate"].some((k) => k in changes && day(changes[k]) !== day(before[k])) ||
+    ["time", "endTime"].some((k) => k in changes && !sameValue(changes[k], before[k]));
+  const linkChanged = "onlineLink" in changes && !sameValue(changes.onlineLink, before.onlineLink);
+  const replayAdded = changes.replayUrl && !sameValue(changes.replayUrl, before.replayUrl);
+  // Date ou heure modifiée : les rappels repartent de zéro
+  if (dateChanged) changes.reminders = {};
 
   const updatedEvent = await Event.findByIdAndUpdate(eventId, changes, { new: true, runValidators: true })
     .populate(...POPULATE.organizer)
@@ -203,15 +284,74 @@ const updateEvent = async (req, res) => {
     .lean();
   if (!updatedEvent) throw notFound("Événement introuvable après mise à jour.");
 
-  runInBackground("notifications updateEvent", () =>
-    notifyParticipants(req.app.get("io"), updatedEvent.participants, {
-      sender: user.id,
-      message: `L'événement "${updatedEvent.name}" a été modifié par l'organisateur.`,
-      link: `/events/${updatedEvent._id}`,
-    })
-  );
+  const io = req.app.get("io");
+  const name = updatedEvent.name;
+  runInBackground("notifications updateEvent", async () => {
+    if (linkChanged && changes.onlineLink) {
+      await notifyAudience(io, updatedEvent, {
+        title: `Nouveau lien de connexion : ${name}`,
+        message: before.onlineLink
+          ? `Le lien de connexion de « ${name} » a changé. Utilisez le bouton « Rejoindre » sur la page de l'événement.`
+          : `Le lien de connexion de « ${name} » est disponible. Le bouton « Rejoindre » s'activera 15 minutes avant le début.`,
+      });
+    }
+    if (replayAdded) {
+      await notifyAudience(io, updatedEvent, {
+        title: `Rediffusion disponible : ${name}`,
+        message: `La rediffusion de « ${name} » est disponible.`,
+        buttonText: "Voir la rediffusion",
+      });
+    }
+    if (dateChanged) {
+      await notifyAudience(io, updatedEvent, {
+        title: `Changement d'horaire : ${name}`,
+        message: `La date ou l'heure de « ${name} » a changé. Vérifiez les nouveaux horaires.`,
+      });
+    }
+    if (!linkChanged && !replayAdded && !dateChanged) {
+      await notifyParticipants(io, updatedEvent.participants, {
+        sender: user.id,
+        message: `L'événement "${name}" a été modifié par l'organisateur.`,
+        link: `/events/${updatedEvent._id}`,
+      });
+    }
+  });
 
   res.json(updatedEvent);
+};
+
+/** POST /events/:id/invite-token — nouveau lien d'invitation (l'ancien ne fonctionne plus). */
+const regenerateInviteToken = async (req, res) => {
+  const user = requireAuthUser(req);
+  assertValidIds(req.params.id);
+  const event = await findEventOrFail(req.params.id);
+  assertCanEdit(user, event);
+  event.inviteToken = Event.newInviteToken();
+  await event.save();
+  res.json({ inviteToken: event.inviteToken });
+};
+
+/**
+ * GET /events/:id/join — bouton « Rejoindre » d'un événement en ligne.
+ * Réservé aux inscrits (après paiement pour un événement payant), de 15 min avant le début
+ * jusqu'à la fin ; ensuite, le lien de rediffusion s'il existe. Note la présence.
+ */
+const joinOnlineEvent = async (req, res) => {
+  const user = requireAuthUser(req);
+  assertValidIds(req.params.id);
+  const event = await findEventOrFail(req.params.id, { lean: true });
+  const manage = access.canManage(user, event);
+  const registered = access.isParticipant(user, event);
+  const invitation = !registered && !manage
+    ? await Invitation.findOne({ event: event._id, user: user.id, status: "confirmed" }).lean()
+    : null;
+  if (!manage && !registered && !invitation) throw forbidden("Inscrivez-vous pour rejoindre cet événement.");
+
+  // L'organisateur peut tester son lien à tout moment
+  const result = manage && event.onlineLink ? { url: event.onlineLink, kind: "live" } : access.resolveJoinUrl(event);
+  if (result.kind === "live" && registered) await access.recordInscriptionJoin(event._id, user.id);
+  if (result.kind === "live" && invitation) await access.recordJoin(Invitation, { _id: invitation._id });
+  res.json(result);
 };
 
 /** DELETE /events/:id */
@@ -222,6 +362,12 @@ const deleteEvent = async (req, res) => {
 
   const event = await findEventOrFail(eventId);
   assertCanDelete(user, event);
+
+  // Des billets ont été payés : supprimer l'événement effacerait la trace des acheteurs.
+  const paidTickets = await Payment.countDocuments({ event: eventId, status: "ACCEPTED" });
+  if (paidTickets > 0) {
+    throw conflict(`Impossible de supprimer : ${paidTickets} billet(s) déjà payé(s). Contactez le support pour organiser les remboursements.`);
+  }
 
   // Notifications envoyées avant la suppression : les participants sont lus maintenant.
   const participants = (event.participants || []).map((participantId) => ({ _id: participantId }));
@@ -245,31 +391,6 @@ const deleteEvent = async (req, res) => {
 
 // --- Inscriptions et billets ------------------------------------------------------
 
-const sendRegistrationConfirmations = async (io, { event, participant, hasQrCode }) => {
-  const email = buildRegistrationEmail({ participantName: participant.nom, event, hasQrCode });
-  try {
-    await sendEmail(participant.email, email.subject, email.text, email.html);
-  } catch (e) {
-    logger.warn("Échec envoi e-mail confirmation :", e.message);
-  }
-
-  await notifyUser(io, {
-    recipient: participant._id,
-    sender: event.organizer,
-    message: hasQrCode ? `Inscription confirmée à "${event.name}". QR disponible.` : `Inscription confirmée à "${event.name}".`,
-    link: hasQrCode ? "/my-qrcodes" : `/events/${event._id}`,
-  });
-
-  if (event.organizer.toString() !== participant._id.toString()) {
-    await notifyUser(io, {
-      recipient: event.organizer,
-      sender: participant._id,
-      message: `${participant.nom} s'est inscrit à "${event.name}".`,
-      link: "/dashboard",
-    });
-  }
-};
-
 /** POST /events/:id/register */
 const registerToEvent = async (req, res) => {
   const { id: userId } = requireAuthUser(req);
@@ -280,15 +401,16 @@ const registerToEvent = async (req, res) => {
   if (!event) throw notFound(MSG.EVENT_NOT_FOUND);
   if (!participant) throw notFound(MSG.USER_NOT_FOUND);
   if (inscriptionService.isParticipant(event, participant._id)) throw badRequest("Vous êtes déjà inscrit.");
+  await access.assertCanRegisterDirectly(event, participant, req.body?.k || req.query.k);
 
-  await inscriptionService.addParticipantToEvent(event, participant);
-  const qrCode = event.qrOption ? await inscriptionService.createQrTicket(event, participant, req.body) : null;
+  // Un événement payant ne s'obtient que par le paiement (POST /api/payments/checkout/:eventId) :
+  // sinon n'importe qui pourrait obtenir un billet gratuitement en appelant cette route.
+  if (Number(event.price) > 0) {
+    throw new HttpError(402, "Cet événement est payant : le billet s'obtient après paiement.");
+  }
 
+  const qrCode = await completeRegistration(req.app.get("io"), { event, participant, formData: req.body });
   res.status(201).json({ message: "Inscription réussie", qrCode });
-
-  runInBackground("confirmations inscription", () =>
-    sendRegistrationConfirmations(req.app.get("io"), { event, participant, hasQrCode: Boolean(qrCode) })
-  );
 };
 
 /** DELETE /events/:id/register */
@@ -313,7 +435,7 @@ const addParticipant = async (req, res) => {
   if (inscriptionService.isParticipant(event, participant._id)) throw badRequest("Utilisateur déjà inscrit.");
 
   await inscriptionService.addParticipantToEvent(event, participant);
-  if (event.qrOption) await inscriptionService.createQrTicket(event, participant);
+  await inscriptionService.createQrTicket(event, participant, {}, { withQr: hasVenue(event) && event.qrOption });
 
   const populatedEvent = await findEventOrFail(eventId, {
     populate: [POPULATE.participants, POPULATE.organizer, ["category", "name emoji"]],
@@ -347,7 +469,7 @@ const validateQRCodeWithEventName = async (req, res) => {
   const inscription = await Inscription.findOne({ qrCodeToken })
     .populate("participant", "nom email profession")
     .populate("event", "name organizer");
-  if (!inscription) throw notFound("QR Code/inscription introuvable.");
+  if (!inscription) return validateGuestTicket(req, res, controller);
   if (inscription.event.name !== eventName) throw badRequest("QR code pour un autre événement.");
 
   const isEventOwner = inscription.event.organizer.toString() === controller._id.toString();
@@ -362,6 +484,30 @@ const validateQRCodeWithEventName = async (req, res) => {
     message: "QR code validé",
     participant: { id: participant._id, nom: participant.nom, email: participant.email, profession: participant.profession },
     event: { id: event._id, name: event.name },
+  });
+};
+
+/** Billet d'un invité (liste d'invités / demande acceptée) ou de son accompagnant, sans compte. */
+const validateGuestTicket = async (req, res, controller) => {
+  const { qrCodeToken, eventName } = req.body;
+  const invitation = await Invitation.findOne({ $or: [{ qrCodeToken }, { "companions.qrCodeToken": qrCodeToken }] }).populate("event", "name organizer");
+  if (!invitation || !invitation.event) throw notFound("QR Code/inscription introuvable.");
+  if (invitation.event.name !== eventName) throw badRequest("QR code pour un autre événement.");
+  const isEventOwner = invitation.event.organizer.toString() === controller._id.toString();
+  if (!isEventOwner && !isAdmin(controller)) throw forbidden("Non autorisé à valider pour cet événement.");
+  if (invitation.status !== "confirmed") throw badRequest("Cette invitation n'est pas confirmée.");
+
+  const companion = (invitation.companions || []).find((c) => c.qrCodeToken && c.qrCodeToken === qrCodeToken);
+  const ticket = companion || invitation;
+  if (ticket.checkedInAt) throw conflict("QR code déjà utilisé.");
+  Object.assign(ticket, { checkedInAt: new Date(), checkedInBy: controller._id });
+  await invitation.save();
+
+  const nom = companion ? companion.name || `Accompagnant de ${invitation.name}` : invitation.name;
+  res.json({
+    message: "QR code validé",
+    participant: { id: invitation._id, nom, email: invitation.email, profession: companion ? `Accompagnant de ${invitation.name}` : "Invité" },
+    event: { id: invitation.event._id, name: invitation.event.name },
   });
 };
 
@@ -387,9 +533,27 @@ const generateEventReport = async (req, res) => {
   const event = await findEventOrFail(req.params.id, { populate: [["category", "name"]], lean: true });
   assertCanEdit(user, event);
 
-  const inscriptions = await Inscription.find({ event: req.params.id })
+  const registered = await Inscription.find({ event: req.params.id })
     .populate("participant", "nom email sexe profession phone")
     .lean();
+  const guests = await Invitation.find({ event: req.params.id, status: "confirmed" }).lean();
+  const online = event.format === "En ligne";
+  // Présence : scan à l'entrée, ou clic sur « Rejoindre » pour un événement uniquement en ligne
+  const inscriptions = [
+    ...(registered || []).map((i) => (online ? { ...i, isValidated: Boolean(i.joinedAt), validatedAt: i.joinedAt } : i)),
+    ...(guests || []).map((g) => ({
+      participant: { nom: g.name, email: g.email || "", phone: g.phone || "", profession: "Invité" },
+      isValidated: Boolean(online ? g.joinedAt : g.checkedInAt),
+      validatedAt: online ? g.joinedAt : g.checkedInAt,
+    })),
+    ...(guests || []).flatMap((g) =>
+      (g.companions || []).map((c) => ({
+        participant: { nom: c.name || `Accompagnant de ${g.name}`, email: "", phone: "", profession: `Accompagnant de ${g.name}` },
+        isValidated: Boolean(online ? g.joinedAt : c.checkedInAt),
+        validatedAt: online ? g.joinedAt : c.checkedInAt,
+      }))
+    ),
+  ];
 
   if (req.query.format === "csv") {
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -432,6 +596,9 @@ module.exports = {
   generateEventReport,
   toggleLikeEvent,
   getCities,
+  getPastEvents,
+  regenerateInviteToken,
+  joinOnlineEvent,
   // exportés pour les tests unitaires
   canEditEvent,
   hoursSince,

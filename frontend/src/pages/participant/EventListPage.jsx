@@ -60,7 +60,7 @@ const EventListPage = () => {
   const title = categoryName || (filters.query ? `« ${filters.query} »` : "Explorer");
 
   return (
-    <MainLayout noPadding>
+    <MainLayout noPadding title="Explorer">
       {/* Barre de recherche collante */}
       <div className="sticky top-14 z-30 border-b border-ink-100/70 bg-[#FAFAFB]/85 backdrop-blur-xl md:top-[68px]">
         <div className="page space-y-3 py-3">

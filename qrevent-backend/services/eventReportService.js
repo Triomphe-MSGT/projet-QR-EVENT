@@ -71,7 +71,8 @@ const STATUS_COLUMN = { x: 525, width: 45 };
 const NO_WRAP = { lineBreak: false };
 
 const formatPrice = (price) => (price > 0 ? `${price} FCFA` : "Gratuit");
-const formatPlace = (event) => `${event.city || "N/A"}${event.neighborhood ? ", " + event.neighborhood : ""}`;
+const formatPlace = (event) =>
+  event.format === "En ligne" ? "En ligne" : `${event.city || "N/A"}${event.neighborhood ? ", " + event.neighborhood : ""}`;
 
 const drawSectionTitle = (doc, title, x, y) => {
   doc.font(FONT_BOLD).fontSize(14).fillColor(BRAND.dark).text(title, x, y);

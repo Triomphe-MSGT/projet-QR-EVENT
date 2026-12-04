@@ -36,6 +36,11 @@ const HelpPage = lazy(() => import("../pages/public/HelpPage"));
 const AccountSettingsPage = lazy(() => import("../pages/user/AccountSettingsPage"));
 const ForgotPasswordPage = lazy(() => import("../pages/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("../pages/auth/ResetPasswordPage"));
+const LegalPage = lazy(() => import("../pages/public/LegalPage"));
+const NotFoundPage = lazy(() => import("../pages/public/NotFoundPage"));
+const PaymentReturnPage = lazy(() => import("../pages/participant/PaymentReturnPage"));
+const InvitationPage = lazy(() => import("../pages/public/InvitationPage"));
+const GuestsPage = lazy(() => import("../pages/organizer/GuestsPage"));
 
 const AppRouter = () => {
   return (
@@ -54,6 +59,13 @@ const AppRouter = () => {
         <Route path="/filters" element={<AdvancedFilterPage />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
         <Route path="/qrevent_help" element={<HelpPage />} />
+        <Route path="/aide" element={<HelpPage />} />
+        <Route path="/mentions-legales" element={<LegalPage page="mentions-legales" />} />
+        <Route path="/cgu" element={<LegalPage page="cgu" />} />
+        <Route path="/confidentialite" element={<LegalPage page="confidentialite" />} />
+        <Route path="/contact" element={<LegalPage page="contact" />} />
+        {/* Invitation personnelle : aucun compte requis */}
+        <Route path="/i/:token" element={<InvitationPage />} />
 
         {/* Routes protégées */}
         <Route
@@ -63,6 +75,24 @@ const AppRouter = () => {
               allowedRoles={["Participant", "Organisateur", "Administrateur"]}
             >
               <UserQrCodesPage />
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/dashboard/events/:id/invites"
+          element={
+            <PrivateRoute allowedRoles={["Organisateur", "Administrateur"]}>
+              <GuestsPage />
+            </PrivateRoute>
+          }
+        />
+
+        <Route
+          path="/paiement/retour"
+          element={
+            <PrivateRoute allowedRoles={["Participant", "Organisateur", "Administrateur"]}>
+              <PaymentReturnPage />
             </PrivateRoute>
           }
         />
@@ -123,6 +153,9 @@ const AppRouter = () => {
             </PrivateRoute>
           }
         />
+
+        {/* Toute autre adresse : page 404 (avant : page blanche) */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
     </Router>

@@ -24,12 +24,13 @@ const ScanQrPage = () => {
   const mine = useMyOrganizedEvents({ enabled: !isAdmin && !!user });
   const all = useEvents({ enabled: isAdmin && !!user });
   const source = isAdmin ? all : mine;
-  const events = (source.data || []).filter((e) => !isEventPast(e) || isAdmin);
+  // Pas de scan pour un événement uniquement en ligne (pas de QR code)
+  const events = (source.data || []).filter((e) => e.format !== "En ligne" && (!isEventPast(e) || isAdmin));
   const isLoading = loadingUser || source.isLoading;
   const isError = userError || source.isError;
 
   return (
-    <MainLayout>
+    <MainLayout title="Scanner">
       <div className="mx-auto max-w-lg">
         {scanning ? (
           <>

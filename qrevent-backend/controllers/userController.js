@@ -1,10 +1,14 @@
 const User = require("../models/user");
+const { PASSWORD_POLICY_MESSAGE, isValidPassword } = require("../utils/password");
 const HIDDEN_FIELDS = "-passwordHash";
 const MSG_USER_NOT_FOUND = "Utilisateur non trouvé";
 const MSG_USER_NOT_FOUND_DOT = "Utilisateur non trouvé.";
 const bcrypt = require("bcrypt");
 const Event = require("../models/event");
 const Inscription = require("../models/inscription");
+const Invitation = require("../models/invitation");
+const { detectPlatform } = require("../utils/contact");
+const { eventStart, eventEnd } = require("../utils/eventTime");
 
 // -----------------------------------------------------
 // GET : tous les utilisateurs (admin uniquement)
@@ -219,21 +223,62 @@ const getMyEvents = async (req, res, next) => {
       })
       .lean();
 
+    // Champs utiles au billet : dates, format (bouton « Rejoindre » en ligne), lieu
+    const ticketFields = (e) => ({
+      id: e._id,
+      name: e.name,
+      startDate: e.startDate,
+      endDate: e.endDate,
+      time: e.time,
+      endTime: e.endTime,
+      format: e.format,
+      visibility: e.visibility,
+      city: e.city,
+      neighborhood: e.neighborhood,
+      location: e.location,
+      imageUrl: e.imageUrl,
+      category: e.category,
+      onlinePlatform: detectPlatform(e.onlineLink),
+      hasOnlineLink: Boolean(e.onlineLink),
+      hasReplay: Boolean(e.replayUrl),
+      startsAt: eventStart(e),
+      endsAt: eventEnd(e),
+      ticketImageUrl: e.ticketImageUrl,
+      ticketColor: e.ticketColor,
+      ticketNote: e.ticketNote,
+    });
+
     const participatedEvents = inscriptions
       .filter((i) => i.event)
       .map((i) => ({
-        id: i.event._id,
-        name: i.event.name,
-        startDate: i.event.startDate,
-        city: i.event.city,
-        location: i.event.location,
-        imageUrl: i.event.imageUrl,
-        category: i.event.category,
+        ...ticketFields(i.event),
+        kind: "inscription",
         qrCodeToken: i.qrCodeToken,
         qrCodeImage: i.qrCodeImage,
       }));
 
-    console.log(`getMyEvents: Found ${organizedEvents.length} organized events and ${participatedEvents.length} participated events for user ${userId}`);
+    // Billets d'invitation (événements privés) rattachés au compte
+    const invitations = await Invitation.find({ user: userId, status: "confirmed" })
+      .select("event token qrCodeToken qrCodeImage companions name")
+      .populate({ path: "event", populate: { path: "category", select: "name emoji" } })
+      .lean();
+    const known = new Set(participatedEvents.map((e) => String(e.id)));
+    invitations
+      .filter((i) => i.event && !known.has(String(i.event._id)))
+      .forEach((i) =>
+        participatedEvents.push({
+          ...ticketFields(i.event),
+          kind: "invitation",
+          invitationToken: i.token,
+          holderName: i.name,
+          companionsCount: (i.companions || []).length,
+          qrCodeToken: i.qrCodeToken,
+          qrCodeImage: i.qrCodeImage,
+        })
+      );
+
+    // Les données des inscrits ne sont pas utiles ici et ne doivent pas circuler
+    organizedEvents.forEach((e) => delete e.onlineLink);
 
     res.json({
       organized: organizedEvents,
@@ -295,10 +340,8 @@ const changeMyPassword = async (req, res, next) => {
         error: "L'ancien et le nouveau mot de passe sont requis.",
       });
 
-    if (newPassword.length < 6) {
-      return res
-        .status(400)
-        .json({ error: "Le nouveau mot de passe doit faire au moins 6 caractères." });
+    if (!isValidPassword(newPassword)) {
+      return res.status(400).json({ error: PASSWORD_POLICY_MESSAGE });
     }
 
     const user = await User.findById(req.user.id);

@@ -72,7 +72,18 @@ const unknownEndpoint = (req, res) => {
 // Middleware global de gestion des erreurs
 // eslint-disable-next-line no-unused-vars -- Express identifie un gestionnaire d'erreurs par ses 4 paramètres
 const errorHandler = (err, req, res, next) => {
-  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, ...(err.details || {}) });
+
+  // Envoi d'image : messages compréhensibles au lieu de « Erreur serveur interne »
+  if (err.name === "MulterError") {
+    const message = err.code === "LIMIT_FILE_SIZE" ? "Image trop lourde (5 Mo maximum)." : "Envoi du fichier invalide.";
+    return res.status(400).json({ error: message });
+  }
+  if (err.code === "UNSUPPORTED_IMAGE") return res.status(400).json({ error: err.message });
+  if (err.http_code || /cloudinary/i.test(err.message || "")) {
+    logger.error("Échec de l'envoi de l'image (Cloudinary) :", err.message || err);
+    return res.status(502).json({ error: "L'envoi de l'image a échoué. Réessayez, ou publiez sans image et ajoutez-la ensuite." });
+  }
 
   logger.error("Erreur attrapée :", err);
 

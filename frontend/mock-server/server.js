@@ -54,9 +54,13 @@ const populate = (e, { participants = false } = {}) => withId({
 });
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const lastDay = (e) => new Date(e.endDate && new Date(e.endDate) > new Date(e.startDate) ? e.endDate : e.startDate);
 const upcomingPublic = () => db.events
-  .filter((e) => e.visibility !== "private" && new Date(e.startDate) >= startOfToday())
+  .filter((e) => e.visibility !== "private" && lastDay(e) >= startOfToday())
   .sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+const pastPublic = () => db.events
+  .filter((e) => e.visibility !== "private" && lastDay(e) < startOfToday())
+  .sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
 
 const qrImage = (token) => QRCode.toDataURL(JSON.stringify({ token }));
 
@@ -136,7 +140,8 @@ route("GET", "/api/users/me/events", async (req, res, { user }) => {
 
 // Événements
 route("GET", "/api/events", (req, res) => send(res, 200, upcomingPublic().map((e) => populate(e))));
-route("GET", "/api/events/cities", (req, res) => send(res, 200, [...new Set(db.events.map((e) => e.city).filter(Boolean))]));
+route("GET", "/api/events/past", (req, res) => send(res, 200, pastPublic().map((e) => populate(e))));
+route("GET", "/api/events/cities", (req, res) => send(res, 200, [...new Set(upcomingPublic().map((e) => e.city?.trim()).filter(Boolean))].sort()));
 route("GET", "/api/events/organizer/me", (req, res, { user }) =>
   send(res, 200, db.events.filter((e) => e.organizer === user._id).map((e) => populate(e, { participants: true }))), { auth: true });
 route("GET", "/api/events/:id", (req, res, { params }) => {
@@ -147,6 +152,7 @@ route("POST", "/api/events/:id/register", async (req, res, { params, user }) => 
   const e = byId(db.events, params.id);
   if (!e) return send(res, 404, { error: "Événement non trouvé." });
   if (e.participants.includes(user._id)) return send(res, 400, { error: "Vous êtes déjà inscrit." });
+  if (e.price > 0) return send(res, 402, { error: "Cet événement est payant : le billet s'obtient après paiement." });
   e.participants.push(user._id);
   let qrCode = null;
   if (e.qrOption) {
@@ -155,6 +161,30 @@ route("POST", "/api/events/:id/register", async (req, res, { params, user }) => 
     qrCode = await qrImage(token);
   }
   send(res, 201, { message: "Inscription réussie", qrCode });
+}, { auth: true });
+// --- Paiement simulé (aucun argent réel) : le guichet renvoie directement sur la page de retour.
+const mockPayments = new Map();
+route("POST", "/api/payments/checkout/:eventId", async (req, res, { params, user }) => {
+  const e = byId(db.events, params.eventId);
+  if (!e) return send(res, 404, { error: "Événement introuvable." });
+  if (!(e.price > 0)) return send(res, 400, { error: "Cet événement est gratuit : inscrivez-vous directement." });
+  if (e.participants.includes(user._id)) return send(res, 409, { error: "Vous avez déjà un billet pour cet événement." });
+  const tx = `MOCK${Date.now()}`;
+  const token = randomBytes(16).toString("hex");
+  e.participants.push(user._id);
+  db.inscriptions.push({ _id: `i-${token.slice(0, 6)}`, event: e._id, participant: user._id, qrCodeToken: token, isValidated: false });
+  mockPayments.set(tx, { user: user._id, event: e, token });
+  send(res, 201, { transactionId: tx, paymentUrl: `/paiement/retour?tx=${tx}`, amount: e.price, currency: "XAF" });
+}, { auth: true });
+route("GET", "/api/payments/event/:eventId/revenue", (req, res, { params }) => {
+  const sold = [...mockPayments.values()].filter((p) => p.event._id === params.eventId);
+  send(res, 200, { ticketsSold: sold.length, total: sold.reduce((t, p) => t + p.event.price, 0), currency: "XAF" });
+}, { auth: true });
+route("GET", "/api/payments/:tx", async (req, res, { params, user }) => {
+  const p = mockPayments.get(params.tx);
+  if (!p || p.user !== user._id) return send(res, 404, { error: "Paiement introuvable." });
+  send(res, 200, { transactionId: params.tx, status: "ACCEPTED", ticketIssued: true, amount: p.event.price, currency: "XAF",
+    eventId: p.event._id, eventName: p.event.name, qrCode: await qrImage(p.token) });
 }, { auth: true });
 route("DELETE", "/api/events/:id/register", (req, res, { params, user }) => {
   const e = byId(db.events, params.id);

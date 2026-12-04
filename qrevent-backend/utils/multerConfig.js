@@ -32,7 +32,9 @@ const fileFilter = (req, file, cb) => {
   if (allowedTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error("Format d'image non supporté. Utilisez jpg, png ou webp."), false);
+    const err = new Error("Format d'image non supporté. Utilisez une image JPG, PNG ou WebP.");
+    err.code = "UNSUPPORTED_IMAGE";
+    cb(err, false);
   }
 };
 

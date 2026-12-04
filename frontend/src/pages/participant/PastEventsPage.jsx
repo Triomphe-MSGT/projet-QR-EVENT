@@ -4,7 +4,7 @@ import { ArrowLeft, History } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import EventTile from "../../components/ui/EventTile";
 import { EmptyState, Loading } from "../../components/ui/States";
-import { useEvents } from "../../hooks/useEvents";
+import { usePastEvents } from "../../hooks/useEvents";
 import { getEventDate } from "../../features/events/utils/eventFilters";
 import { getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 /** Événements passés, regroupés par mois (du plus récent au plus ancien). */
 const PastEventsPage = () => {
   const navigate = useNavigate();
-  const { data: events, isLoading } = useEvents();
+  const { data: events, isLoading } = usePastEvents();
 
   const groups = useMemo(() => {
     const past = (events || []).filter((e) => isEventPast(e)).sort((a, b) => getEventDate(b) - getEventDate(a));
@@ -25,7 +25,7 @@ const PastEventsPage = () => {
   }, [events]);
 
   return (
-    <MainLayout>
+    <MainLayout title="Événements passés">
       <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-2">
         <ArrowLeft className="h-4 w-4" /> Retour
       </Button>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, CircleAlert, Globe2, ImagePlus, Loader2, Lock, MonitorPlay, MapPin, Plus, QrCode } from "lucide-react";
+import { ArrowLeft, CircleAlert, Clapperboard, Globe2, ImagePlus, Info, Link2, ListChecks, Loader2, Lock, MonitorPlay, MapPin, Plus, QrCode, Shuffle, UserCheck, Users } from "lucide-react";
 import MainLayout from "@/components/layout/MainLayout";
 import { Loading } from "@/components/ui/States";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,21 @@ import NewCategorySheet from "@/features/organizer/NewCategorySheet";
 import EventSavedDialog from "@/features/organizer/EventSavedDialog";
 import CategoryIcon from "@/features/categories/CategoryIcon";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
+import { compressImage } from "../../utils/compressImage";
+import TicketVisual, { DEFAULT_TICKET_COLOR, TICKET_COLORS } from "@/features/tickets/TicketVisual";
+
+/** QR d'exemple pour l'aperçu du billet (motif décoratif, non scannable). */
+const SAMPLE_QR =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/>${Array.from({ length: 21 * 21 }, (_, i) => {
+      const x = i % 21;
+      const y = Math.floor(i / 21);
+      const finder = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+      const on = finder ? x % 6 === 0 || y % 6 === 0 || (x % 7 > 1 && x % 7 < 5 && y % 7 > 1 && y % 7 < 5) : (x * 7 + y * 11 + x * y) % 3 === 0;
+      return on ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : "";
+    }).join("")}</svg>`
+  );
 
 const CAMEROON_CITIES = [
   "Akonolinga", "Bafang", "Bafia", "Bafoussam", "Bamenda", "Bertoua", "Buea", "Douala", "Dschang", "Ebolowa", "Edéa",
@@ -28,12 +43,24 @@ const CAMEROON_CITIES = [
 
 const VISIBILITY_OPTIONS = [
   { value: "public", icon: Globe2, title: "Public", text: "Visible par tous sur l'accueil et dans Explorer." },
-  { value: "private", icon: Lock, title: "Privé", text: "Invisible dans les listes. Seules les personnes qui ont le lien peuvent s'inscrire." },
+  { value: "private", icon: Lock, title: "Privé (sur invitation)", text: "Invisible dans les listes et la recherche. Vous choisissez qui peut venir." },
+];
+const PRIVATE_ACCESS_OPTIONS = [
+  { value: "link", icon: Link2, title: "Lien d'invitation", text: "Un lien secret à partager (WhatsApp…). Toute personne qui l'a peut s'inscrire. Vous pouvez le changer s'il circule trop." },
+  { value: "approval", icon: UserCheck, title: "Avec validation", text: "Les personnes qui ont le lien demandent à venir ; vous acceptez ou refusez chaque demande." },
+  { value: "guestlist", icon: ListChecks, title: "Liste d'invités", text: "Mariage, gala, séminaire : vous importez vos invités, chacun reçoit son lien personnel. Pas de compte requis pour eux." },
 ];
 const FORMAT_OPTIONS = [
   { value: "Présentiel", icon: MapPin, title: "Sur place" },
   { value: "En ligne", icon: MonitorPlay, title: "En ligne" },
+  { value: "Hybride", icon: Shuffle, title: "Les deux" },
 ];
+const PLATFORM_RULES = [
+  [/zoom\.(us|com)/i, "Zoom"], [/meet\.google/i, "Google Meet"], [/teams\.(microsoft|live)/i, "Microsoft Teams"],
+  [/youtu\.?be/i, "YouTube"], [/facebook\.com|fb\.watch/i, "Facebook"], [/whatsapp\.com|wa\.me/i, "WhatsApp"],
+  [/t\.me|telegram/i, "Telegram"], [/jit\.si/i, "Jitsi"], [/webex/i, "Webex"],
+];
+const detectPlatform = (url) => PLATFORM_RULES.find(([re]) => re.test(url || ""))?.[1] || null;
 
 /** Champ de formulaire : libellé, contrôle, message d'erreur ou d'aide (reliés par aria-describedby). */
 const Field = ({ name, label, error, hint, action, children }) => (
@@ -90,19 +117,24 @@ const useImagePreview = (file, existing) => {
 /** Création et modification d'un événement public ou privé. */
 const CreateEventPage = () => {
   const navigate = useNavigate();
+  const [compressing, setCompressing] = useState(false);
   const params = new URLSearchParams(useLocation().search);
   const editId = params.get("edit");
-  const { form, errors, set, submit, saved, existingImage, isEdit, isLoading, isSubmitting } = useEventForm({ editId, visibility: params.get("visibility") });
+  const { form, errors, set, submit, saved, existingImage, existingTicketImage, isEdit, isLoading, isSubmitting } = useEventForm({ editId, visibility: params.get("visibility") });
   const { data: categories } = useCategories();
   const { data: dbCities } = useCities();
   const [catOpen, setCatOpen] = useState(false);
   const preview = useImagePreview(form.image, existingImage);
+  const ticketPreview = useImagePreview(form.ticketImage, form.removeTicketImage ? null : existingTicketImage);
+  const [compressingTicket, setCompressingTicket] = useState(false);
   const online = form.format === "En ligne";
+  const hasOnline = form.format === "En ligne" || form.format === "Hybride";
+  const platform = detectPlatform(form.onlineLink);
   const cities = useMemo(() => [...new Set([...CAMEROON_CITIES, ...(dbCities || [])])].sort((a, b) => a.localeCompare(b, "fr")), [dbCities]);
   const onText = (e) => set(e.target.name, e.target.value);
 
   return (
-    <MainLayout hideTabs>
+    <MainLayout hideTabs title="Créer un événement">
       <div className="mx-auto max-w-2xl">
         <Button variant="ghost" className="-ml-3 mb-2" onClick={() => navigate(-1)}>
           <ArrowLeft /> Retour
@@ -130,6 +162,16 @@ const CreateEventPage = () => {
                     <ChoiceCard key={o.value} {...o} checked={form.visibility === o.value} />
                   ))}
                 </RadioGroup>
+                {form.visibility === "private" && (
+                  <div className="mt-5 space-y-3">
+                    <p className="text-sm font-semibold">Comment inviter ?</p>
+                    <RadioGroup value={form.privateAccess} onValueChange={(v) => set("privateAccess", v)} aria-label="Mode d'invitation">
+                      {PRIVATE_ACCESS_OPTIONS.map((o) => (
+                        <ChoiceCard key={o.value} {...o} checked={form.privateAccess === o.value} />
+                      ))}
+                    </RadioGroup>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -151,10 +193,29 @@ const CreateEventPage = () => {
                   <>
                     <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-coral"><ImagePlus className="h-6 w-6" /></span>
                     <span className="mt-3 text-sm font-semibold text-foreground">Ajouter une affiche</span>
-                    <span className="text-xs">Paysage (16/9), 5 Mo maximum</span>
+                    <span className="text-xs">Paysage (16/9) · JPG, PNG ou WebP · réduite automatiquement</span>
                   </>
                 )}
-                <input id="field-image" type="file" accept="image/*" onChange={(e) => set("image", e.target.files?.[0] || null)} className="sr-only" />
+                <input
+                  id="field-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0] || null;
+                    if (!file) return set("image", null);
+                    setCompressing(true);
+                    try {
+                      set("image", await compressImage(file));
+                    } finally {
+                      setCompressing(false);
+                    }
+                    return undefined;
+                  }}
+                  className="sr-only"
+                />
+                {compressing && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm font-medium text-ink-700">Préparation de l'image…</span>
+                )}
               </label>
               {errors.image && <p className="mt-2 flex items-center gap-1 text-xs text-destructive"><CircleAlert className="h-3.5 w-3.5" /> {errors.image}</p>}
             </div>
@@ -199,7 +260,8 @@ const CreateEventPage = () => {
             <Card>
               <CardHeader><CardTitle>Date et lieu</CardTitle></CardHeader>
               <CardContent className="space-y-5">
-                <RadioGroup value={form.format} onValueChange={(v) => set("format", v)} aria-label="Format" className="grid-cols-2">
+                <p className="text-sm font-semibold">Où ?</p>
+                <RadioGroup value={form.format} onValueChange={(v) => set("format", v)} aria-label="Format" className="grid-cols-3">
                   {FORMAT_OPTIONS.map((o) => (
                     <ChoiceCard key={o.value} {...o} checked={form.format === o.value} />
                   ))}
@@ -208,18 +270,20 @@ const CreateEventPage = () => {
                   <Field name="startDate" label="Date *" error={errors.startDate}>
                     <Input {...aria("startDate", errors.startDate)} type="date" value={form.startDate} onChange={onText} />
                   </Field>
-                  <Field name="time" label="Heure">
-                    <Input {...aria("time")} type="time" value={form.time} onChange={onText} />
+                  <Field name="time" label={hasOnline ? "Heure de début *" : "Heure de début"} error={errors.time}>
+                    <Input {...aria("time", errors.time)} type="time" value={form.time} onChange={onText} />
                   </Field>
                 </div>
-                <Field name="endDate" label="Date de fin (événement sur plusieurs jours)" error={errors.endDate}>
-                  <Input {...aria("endDate", errors.endDate)} type="date" min={form.startDate || undefined} value={form.endDate} onChange={onText} />
-                </Field>
-                {online ? (
-                  <p className="rounded-2xl bg-secondary p-4 text-sm text-muted-foreground">
-                    Le lien de connexion (Meet, Zoom…) est à envoyer aux inscrits depuis la liste des participants.
-                  </p>
-                ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field name="endDate" label="Date de fin (plusieurs jours)" error={errors.endDate}>
+                    <Input {...aria("endDate", errors.endDate)} type="date" min={form.startDate || undefined} value={form.endDate} onChange={onText} />
+                  </Field>
+                  <Field name="endTime" label="Heure de fin" error={errors.endTime} hint={hasOnline ? "Le bouton « Rejoindre » reste actif jusqu'à cette heure." : undefined}>
+                    <Input {...aria("endTime", errors.endTime)} type="time" value={form.endTime} onChange={onText} />
+                  </Field>
+                </div>
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Info className="h-3.5 w-3.5" /> Heures du Cameroun. Les participants à l'étranger voient aussi leur heure locale.</p>
+                {online ? null : (
                   <div className="grid grid-cols-2 gap-3">
                     <Field name="city" label="Ville *" error={errors.city}>
                       <Input {...aria("city", errors.city)} list="cities" value={form.city} onChange={onText} placeholder="Douala" autoComplete="off" />
@@ -233,13 +297,71 @@ const CreateEventPage = () => {
               </CardContent>
             </Card>
 
+            {/* En ligne */}
+            {hasOnline && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><MonitorPlay className="h-5 w-5 text-coral" /> Connexion en ligne</CardTitle>
+                  <CardDescription>Le lien n'est jamais public : seuls les inscrits le reçoivent, 15 minutes avant le début.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  <Field
+                    name="onlineLink"
+                    label="Lien de connexion (Zoom, Meet, Teams, YouTube, WhatsApp…)"
+                    error={errors.onlineLink}
+                    hint={platform ? `Plateforme reconnue : ${platform}` : undefined}
+                  >
+                    <Input
+                      {...aria("onlineLink", errors.onlineLink)}
+                      type="url"
+                      inputMode="url"
+                      value={form.onlineLink}
+                      onChange={onText}
+                      disabled={form.linkLater}
+                      placeholder="https://zoom.us/j/…"
+                    />
+                  </Field>
+                  <label className="flex cursor-pointer items-center gap-3 text-sm">
+                    <input type="checkbox" checked={form.linkLater} onChange={(e) => set("linkLater", e.target.checked)} className="h-4 w-4 accent-coral" />
+                    Je l'ajouterai plus tard (vous recevrez un rappel la veille ; les inscrits seront prévenus dès qu'il sera ajouté)
+                  </label>
+                  <Field name="onlineInstructions" label="Instructions (facultatif)" hint="Ex. « Code d'accès : 4521 » ou « Ayez Excel ouvert ». Visible seulement par les inscrits.">
+                    <Textarea {...aria("onlineInstructions")} rows={2} value={form.onlineInstructions} onChange={onText} maxLength={1000} />
+                  </Field>
+                  {isEdit && (
+                    <Field name="replayUrl" label="Lien de rediffusion (après l'événement)" error={errors.replayUrl} hint="Les inscrits sont prévenus automatiquement dès que vous l'ajoutez.">
+                      <div className="relative">
+                        <Clapperboard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input {...aria("replayUrl", errors.replayUrl)} className="pl-9" type="url" value={form.replayUrl} onChange={onText} placeholder="https://youtube.com/…" />
+                      </div>
+                    </Field>
+                  )}
+                  <p className="rounded-2xl bg-secondary p-4 text-xs leading-relaxed text-muted-foreground">
+                    Conseil : un inscrit peut transférer le lien. Activez la <strong>salle d'attente</strong> ou un <strong>mot de passe</strong> dans Zoom ou Meet.
+                    Zoom gratuit est limité à 100 participants : fixez un nombre de places ci-dessous si besoin.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Billetterie */}
             <Card>
               <CardHeader><CardTitle>Billetterie</CardTitle></CardHeader>
               <CardContent className="space-y-5">
-                <Field name="price" label="Prix (F CFA)" error={errors.price} hint="0 pour un événement gratuit.">
+                <Field name="price" label="Prix (F CFA)" error={errors.price} hint="0 pour un événement gratuit. Payant : billets vendus par Orange Money, MTN MoMo ou carte.">
                   <Input {...aria("price", errors.price)} type="number" min="0" step="500" inputMode="numeric" value={form.price} onChange={onText} />
                 </Field>
+                <Field name="capacity" label="Nombre de places" error={errors.capacity} hint="Laissez vide pour un nombre illimité. Une fois plein, l'événement affiche « Complet ».">
+                  <div className="relative">
+                    <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input {...aria("capacity", errors.capacity)} className="pl-9" type="number" min="1" step="1" inputMode="numeric" value={form.capacity} onChange={onText} placeholder="Illimité" />
+                  </div>
+                </Field>
+                {online ? (
+                  <p className="rounded-2xl border border-input p-4 text-sm text-muted-foreground">
+                    Pas de QR code pour un événement en ligne : chaque inscrit reçoit un bouton « Rejoindre ».
+                  </p>
+                ) : (
                 <div className="flex items-center justify-between gap-4 rounded-2xl border border-input p-4">
                   <Label htmlFor="field-qrOption" className="flex cursor-pointer items-start gap-3">
                     <QrCode className="mt-0.5 h-5 w-5 text-coral" />
@@ -249,6 +371,81 @@ const CreateEventPage = () => {
                     </span>
                   </Label>
                   <Switch id="field-qrOption" checked={form.qrOption} onCheckedChange={(v) => set("qrOption", v)} />
+                </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Apparence du billet (facultatif) */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Apparence du billet (facultatif)</CardTitle>
+                <CardDescription>Par défaut, le billet reprend l'affiche de l'événement. Vous pouvez choisir une autre image, une couleur et une courte mention.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-6 sm:grid-cols-[1fr_auto]">
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <Label htmlFor="field-ticketImage">Image du billet</Label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById("field-ticketImage")?.click()} disabled={compressingTicket}>
+                        {compressingTicket ? <Loader2 className="animate-spin" /> : <ImagePlus />} {ticketPreview ? "Changer l'image" : "Choisir une image"}
+                      </Button>
+                      {ticketPreview && (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => { set("ticketImage", null); set("removeTicketImage", true); }}>
+                          Revenir à l'affiche
+                        </Button>
+                      )}
+                    </div>
+                    <input
+                      id="field-ticketImage"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setCompressingTicket(true);
+                        try {
+                          set("ticketImage", await compressImage(file));
+                          set("removeTicketImage", false);
+                        } finally {
+                          setCompressingTicket(false);
+                        }
+                      }}
+                    />
+                    <p className="text-xs text-muted-foreground">Ex. photo des mariés, logo de l'entreprise, visuel du concert.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Couleur</Label>
+                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Couleur du billet">
+                      {TICKET_COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          role="radio"
+                          aria-checked={(form.ticketColor || DEFAULT_TICKET_COLOR) === c}
+                          aria-label={`Couleur ${c}`}
+                          onClick={() => set("ticketColor", c)}
+                          className={cn("h-9 w-9 rounded-full ring-offset-2 transition", (form.ticketColor || DEFAULT_TICKET_COLOR) === c ? "ring-2 ring-ink-900" : "hover:scale-110")}
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <Field name="ticketNote" label="Mention sur le billet" hint="Ex. « Tenue : blanc et or », « Table 4 », « Entrée côté jardin » (80 caractères).">
+                    <Input {...aria("ticketNote")} value={form.ticketNote} onChange={onText} maxLength={80} placeholder="Tenue : blanc et or" />
+                  </Field>
+                </div>
+                <div className="flex flex-col items-center">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Aperçu</p>
+                  <TicketVisual
+                    className="max-w-[260px]"
+                    event={{ ...form, name: form.name || "Nom de l'événement", city: online ? "" : form.city }}
+                    design={{ background: ticketPreview || preview || null }}
+                    qrImage={online ? null : SAMPLE_QR}
+                    holder="Nom de l'invité"
+                    label="Invité"
+                  />
                 </div>
               </CardContent>
             </Card>
@@ -261,7 +458,7 @@ const CreateEventPage = () => {
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <span className="hidden items-center gap-1.5 text-sm text-muted-foreground sm:flex">
             {form.visibility === "private" ? <Lock className="h-4 w-4" /> : <Globe2 className="h-4 w-4" />}
-            {form.visibility === "private" ? "Privé : accessible par lien" : "Public : visible par tous"}
+            {form.visibility === "private" ? "Sur invitation" : "Public : visible par tous"}
           </span>
           <div className="ml-auto flex gap-2">
             <Button type="button" variant="ghost" onClick={() => navigate(-1)}>Annuler</Button>

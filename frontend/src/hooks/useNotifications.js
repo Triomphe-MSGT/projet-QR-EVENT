@@ -64,11 +64,15 @@ export const useMarkSingleAsRead = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: markOneAsRead,
-    onSuccess: (updatedNotif) => {
+    // Mise à jour immédiate de l'affichage (le point orange disparaît tout de suite).
+    // Avant, la comparaison se faisait sur « _id » alors que le serveur renvoyait « id » :
+    // la notification restait affichée comme non lue jusqu'au rafraîchissement suivant.
+    onMutate: (id) => {
       queryClient.setQueryData(["notifications"], (oldData) =>
-        oldData ? oldData.map((n) => n._id === updatedNotif._id ? updatedNotif : n) : []
+        oldData ? oldData.map((n) => ((n.id || n._id) === id ? { ...n, isRead: true } : n)) : []
       );
     },
+    onError: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 };
 
@@ -79,12 +83,12 @@ export const useDeleteNotification = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteNotification,
-    onSuccess: (_, id) => {
+    onMutate: (id) => {
       queryClient.setQueryData(["notifications"], (oldData) =>
         oldData ? oldData.filter((n) => n._id !== id && n.id !== id) : []
       );
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 };
 

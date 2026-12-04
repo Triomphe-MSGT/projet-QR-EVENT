@@ -6,5 +6,6 @@ export const validateParticipation = (data) => {
   if (!data.email.trim()) errors.email = "L'email est requis.";
   else if (!/\S+@\S+\.\S+/.test(data.email)) errors.email = "L'adresse email est invalide.";
   if (!data.gender) errors.gender = "Veuillez sélectionner votre sexe.";
+  if (data.phone && !/^\+?[\d\s.-]{8,20}$/.test(data.phone.trim())) errors.phone = "Numéro de téléphone invalide.";
   return errors;
 };

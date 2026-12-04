@@ -33,7 +33,7 @@ const EventManagement = () => {
               leading={<button type="button" onClick={() => navigate(`/events/${id}`)} aria-label={`Voir ${event.name}`}><EventCover event={event} className="h-12 w-12 rounded-xl" /></button>}
               title={event.name}
               subtitle={`${formatDate(event.startDate)} · ${event.city || "En ligne"} · ${event.organizer?.nom || event.organizer?.name || "Organisateur"}`}
-              meta={<span className="text-xs text-ink-500">{event.participants?.length || 0} inscrits</span>}
+              meta={<span className="text-xs text-ink-500">{event.participantsCount ?? event.participants?.length ?? 0} inscrits</span>}
               onEdit={() => handleEdit(id)}
               onDelete={() => handleDelete(id, event.name)}
               deleting={deleteEventMutation.isPending}

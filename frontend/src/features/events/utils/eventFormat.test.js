@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { formatPrice, getDateBadge, isEventPast, formatEventWhen } from "./eventFormat";
+import { formatPrice, getDateBadge, isEventPast, formatEventWhen, formatEventLongDate } from "./eventFormat";
 import { validateParticipation } from "./participation";
 import { canDelete } from "../../dashboard/utils/eventPermissions";
 import { isStrongPassword } from "../../auth/password";
@@ -43,6 +43,25 @@ describe("Règles métier", () => {
   });
   test("mot de passe robuste", () => {
     expect(isStrongPassword("Demo1234!")).toBe(true);
-    expect(isStrongPassword("demo1234")).toBe(false);
+    expect(isStrongPassword("demo1234")).toBe(true);
+    expect(isStrongPassword("12345678")).toBe(false);
+    expect(isStrongPassword("motdepasse")).toBe(false);
+    expect(isStrongPassword("abc123")).toBe(false);
+  });
+});
+
+describe("Événements sur plusieurs jours", () => {
+  const festival = { startDate: new Date(2026, 11, 20).toISOString(), endDate: new Date(2026, 11, 28).toISOString(), time: "11:30" };
+  test("plage de dates courte et longue", () => {
+    expect(formatEventWhen(festival)).toBe("20 – 28 déc.");
+    expect(formatEventLongDate(festival)).toBe("Du dimanche 20 décembre au lundi 28 décembre 2026");
+  });
+  test("reste ouvert jusqu'au dernier jour", () => {
+    expect(isEventPast(festival, new Date(2026, 11, 22, 18, 0))).toBe(false);
+    expect(isEventPast(festival, new Date(2026, 11, 29, 0, 1))).toBe(true);
+  });
+  test("une date de fin identique au début reste un événement d'un jour", () => {
+    const oneDay = { ...festival, endDate: festival.startDate };
+    expect(formatEventWhen(oneDay)).toMatch(/^Dim\. 20 déc\. · 11:30$/);
   });
 });

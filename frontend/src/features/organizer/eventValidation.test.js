@@ -51,16 +51,46 @@ describe("Validation du formulaire d'événement", () => {
   });
 });
 
+describe("Événements en ligne, places et privé", () => {
+  test("en ligne : lien obligatoire, sauf « Je l'ajouterai plus tard », et heure de début", () => {
+    const online = { format: "En ligne", city: "", time: "10:00" };
+    expect(check(online).onlineLink).toBeDefined();
+    expect(check({ ...online, onlineLink: "pas un lien" }).onlineLink).toBeDefined();
+    expect(check({ ...online, onlineLink: "zoom.us/j/123" }).onlineLink).toBeUndefined();
+    expect(check({ ...online, linkLater: true }).onlineLink).toBeUndefined();
+    expect(check({ ...online, time: "", linkLater: true }).time).toBeDefined();
+  });
+  test("hybride : ville ET lien", () => {
+    const errors = check({ format: "Hybride", city: "", time: "10:00" });
+    expect(errors.city).toBeDefined();
+    expect(errors.onlineLink).toBeDefined();
+  });
+  test("nombre de places : entier positif ou vide", () => {
+    expect(check({ capacity: "0" }).capacity).toBeDefined();
+    expect(check({ capacity: "2.5" }).capacity).toBeDefined();
+    expect(check({ capacity: "150" }).capacity).toBeUndefined();
+    expect(check({ capacity: "" }).capacity).toBeUndefined();
+  });
+});
+
 describe("Envoi à l'API", () => {
-  test("les champs vides ne sont pas envoyés et un événement en ligne n'a pas d'adresse", () => {
-    const data = toFormData({ ...valid, format: "En ligne", endDate: "", neighborhood: "Akwa" });
+  test("un événement en ligne n'a ni adresse ni QR ; les champs effaçables sont envoyés vides", () => {
+    const data = toFormData({ ...valid, format: "En ligne", endDate: "", neighborhood: "Akwa", onlineLink: "https://zoom.us/j/1" });
     expect(data.get("city")).toBeNull();
-    expect(data.get("neighborhood")).toBeNull();
-    expect(data.get("endDate")).toBeNull();
+    expect(data.get("neighborhood")).toBe("");
+    expect(data.get("endDate")).toBe("");
+    expect(data.get("qrOption")).toBe("false");
+    expect(data.get("onlineLink")).toBe("https://zoom.us/j/1");
+    expect(data.get("linkLater")).toBeNull();
     expect(data.get("visibility")).toBe("public");
     expect(data.get("category")).toBe("c-culture");
   });
-  test("lien de partage", () => {
+  test("sur place : aucun lien de connexion envoyé", () => {
+    const data = toFormData({ ...valid, onlineLink: "https://zoom.us/j/1" });
+    expect(data.get("onlineLink")).toBe("");
+  });
+  test("lien de partage : public, puis privé avec son code secret", () => {
     expect(eventShareUrl("e-9", "https://qrevent.cm")).toBe("https://qrevent.cm/events/e-9");
+    expect(eventShareUrl({ id: "e-9", visibility: "private", inviteToken: "Ab_9" }, "https://qrevent.cm")).toBe("https://qrevent.cm/events/e-9?k=Ab_9");
   });
 });

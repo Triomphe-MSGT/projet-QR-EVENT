@@ -1,8 +1,11 @@
 const jwt = require("jsonwebtoken");
 const config = require("../utils/config");
 
-// Stockage des utilisateurs connectés : { userId -> socketId }
-const userSocketMap = new Map();
+// Chaque utilisateur rejoint son propre « salon » Socket.IO : toutes ses connexions
+// (téléphone + ordinateur, plusieurs onglets) reçoivent ses notifications.
+// Avant, une seule connexion par utilisateur était gardée : ouvrir un 2e onglet
+// puis le fermer coupait les notifications en temps réel du premier.
+const roomOf = (userId) => `user:${userId}`;
 
 /**
  * Émettre un événement à un utilisateur connecté
@@ -14,13 +17,9 @@ const userSocketMap = new Map();
 const emitToUser = (io, userId, event, data) => {
   if (!userId) return;
 
-  const socketId = userSocketMap.get(userId.toString());
-  if (socketId) {
-    io.to(socketId).emit(event, data);
-    console.log(`[Socket] Événement '${event}' émis à l'utilisateur ${userId}`);
-  } else {
-    console.log(`[Socket] Utilisateur ${userId} non connecté, émission manquée.`);
-  }
+  if (!io) return;
+  // Sans connexion ouverte, rien n'est perdu : la notification est en base et s'affiche au prochain chargement.
+  io.to(roomOf(userId.toString())).emit(event, data);
 };
 
 /**
@@ -48,11 +47,10 @@ const socketHandler = (io) => {
     const userId = socket.user.id.toString();
     console.log(`[Socket] ✅ Utilisateur connecté: ${userId} (Socket ID: ${socket.id})`);
 
-    userSocketMap.set(userId, socket.id);
+    socket.join(roomOf(userId));
 
     socket.on("disconnect", () => {
       console.log(`[Socket] ❌ Utilisateur déconnecté: ${userId}`);
-      userSocketMap.delete(userId);
     });
   });
 };

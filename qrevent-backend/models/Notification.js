@@ -29,6 +29,10 @@ const notificationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Les notifications de plus de 90 jours sont supprimées automatiquement par MongoDB.
+notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
+notificationSchema.index({ user: 1, createdAt: -1 });
+
 notificationSchema.set("toJSON", {
   transform: (document, returnedObject) => {
     returnedObject.id = returnedObject._id.toString();

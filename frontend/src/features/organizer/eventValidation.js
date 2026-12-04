@@ -2,6 +2,11 @@
  * Règles de validation du formulaire d'événement (fonctions pures, testées).
  */
 export const VISIBILITIES = ["public", "private"];
+export const FORMATS = ["Présentiel", "En ligne", "Hybride"];
+export const PRIVATE_ACCESS = ["link", "approval", "guestlist"];
+const TIME_RE = /^\d{2}:\d{2}$/;
+/** Lien http(s) ou adresse du type « zoom.us/j/123 ». */
+export const looksLikeUrl = (value) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+([/?#][^\s]*)?$/i.test(String(value || "").trim());
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_PRICE = 10_000_000;
 
@@ -35,6 +40,22 @@ export const validateEvent = (f, { now = new Date(), originalStartDate = "" } = 
   if (f.endDate && f.startDate && f.endDate < f.startDate) errors.endDate = "La fin doit être après le début.";
 
   if (f.format !== "En ligne" && !f.city.trim()) errors.city = "Indiquez la ville.";
+  if (f.endTime && !TIME_RE.test(f.endTime)) errors.endTime = "Heure invalide.";
+  if (f.endTime && f.time && !f.endDate && f.endTime === f.time) errors.endTime = "L'heure de fin doit être différente de l'heure de début.";
+
+  const online = f.format === "En ligne" || f.format === "Hybride";
+  if (online) {
+    if (!f.linkLater && !String(f.onlineLink || "").trim()) errors.onlineLink = "Collez le lien de connexion, ou cochez « Je l'ajouterai plus tard ».";
+    else if (!f.linkLater && !looksLikeUrl(f.onlineLink)) errors.onlineLink = "Ce lien ne semble pas valide (exemple : https://zoom.us/j/123…).";
+    if (f.replayUrl && !looksLikeUrl(f.replayUrl)) errors.replayUrl = "Ce lien ne semble pas valide.";
+    if (!f.time) errors.time = "Indiquez l'heure de début : elle sert à ouvrir le bouton « Rejoindre ».";
+  }
+
+  if (f.capacity !== "" && f.capacity != null) {
+    const capacity = Number(f.capacity);
+    if (!Number.isInteger(capacity) || capacity < 1) errors.capacity = "Nombre de places : un entier positif, ou laissez vide pour illimité.";
+  }
+  if (f.visibility === "private" && f.privateAccess && !PRIVATE_ACCESS.includes(f.privateAccess)) errors.privateAccess = "Choisissez comment inviter.";
 
   const price = Number(f.price);
   if (f.price === "" || Number.isNaN(price) || price < 0 || !Number.isInteger(price)) errors.price = "Entrez un prix entier positif (0 = gratuit).";
@@ -44,10 +65,18 @@ export const validateEvent = (f, { now = new Date(), originalStartDate = "" } = 
 
   if (f.image) {
     if (!String(f.image.type || "").startsWith("image/")) errors.image = "Le fichier doit être une image.";
+    else if (!/^image\/(jpe?g|png|webp)$/i.test(f.image.type)) errors.image = "Format non accepté : choisissez une image JPG, PNG ou WebP (les photos HEIC d'iPhone doivent être converties).";
     else if (f.image.size > MAX_IMAGE_BYTES) errors.image = "Image trop lourde (5 Mo maximum).";
   }
   return errors;
 };
 
-/** Lien public de l'événement, à partager (indispensable pour un événement privé). */
-export const eventShareUrl = (id, origin = window.location.origin) => `${origin}/events/${id}`;
+/**
+ * Lien de l'événement à partager. Événement privé : lien d'invitation avec son code secret.
+ * @param {object|string} event  l'événement (ou son id, pour un événement public)
+ */
+export const eventShareUrl = (event, origin = window.location.origin) => {
+  const id = typeof event === "object" ? event?.id || event?._id : event;
+  const k = typeof event === "object" && event?.visibility === "private" ? event.inviteToken : null;
+  return `${origin}/events/${id}${k ? `?k=${encodeURIComponent(k)}` : ""}`;
+};

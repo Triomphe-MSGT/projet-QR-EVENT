@@ -8,7 +8,7 @@ const mongoose = require("mongoose");
 jest.spyOn(mongoose, "connect").mockResolvedValue(mongoose);
 
 jest.mock("../models/user", () => require("./helpers/mockModels").createMockModel());
-jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next() }));
+jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next(), fields: () => (req, res, next) => next() }));
 jest.mock("../services/emailService", () => ({ sendEmail: jest.fn().mockResolvedValue() }));
 jest.mock("google-auth-library", () => {
   const verifyIdToken = jest.fn();

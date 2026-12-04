@@ -3,9 +3,9 @@ import { Eye, EyeOff, Loader2, QrCode, ScanLine, Ticket } from "lucide-react";
 import Logo from "../../../components/ui/Logo";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDispatch } from "react-redux";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import authService from "../../../services/authService";
-import { isStrongPassword } from "../password";
+import { isStrongPassword, PASSWORD_HINT } from "../password";
 import { login } from "../../../slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,13 @@ const AuthFormRegisterConnection = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const location = useLocation();
+
+  // Page d'où vient l'utilisateur (ex. l'événement où il a touché « S'inscrire ») :
+  // on l'y ramène après connexion au lieu de l'envoyer sur l'accueil.
+  const from = location.state?.from;
+  const returnTo = from ? `${from.pathname || ""}${from.search || ""}` : null;
+  const reason = location.state?.reason;
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,6 +39,13 @@ const AuthFormRegisterConnection = () => {
   
   const [showPassword, setShowPassword] = useState(false);
 
+  const goAfterAuth = (role) => {
+    if (returnTo && returnTo !== "/login") return navigate(returnTo, { replace: true });
+    if (role === "Organisateur") return navigate("/dashboard");
+    if (role === "Administrateur") return navigate("/admin");
+    return navigate("/home");
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
@@ -42,10 +56,7 @@ const AuthFormRegisterConnection = () => {
       await queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       await queryClient.invalidateQueries({ queryKey: ["userEvents"] });
 
-      const role = data.user.role;
-      if (role === "Organisateur") navigate("/dashboard");
-      else if (role === "Administrateur") navigate("/admin");
-      else navigate("/home");
+      goAfterAuth(data.user.role);
     } catch (err) {
       setError(err.message || "Erreur lors de la connexion");
     } finally {
@@ -63,7 +74,7 @@ const AuthFormRegisterConnection = () => {
     }
 
     if (!isStrongPassword(registerPassword)) {
-      setError("Le mot de passe doit contenir au moins 8 caractères, une majuscule, un chiffre et un caractère spécial.");
+      setError(PASSWORD_HINT);
       return;
     }
 
@@ -79,7 +90,7 @@ const AuthFormRegisterConnection = () => {
       dispatch(login(data));
       await queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       await queryClient.invalidateQueries({ queryKey: ["userEvents"] });
-      navigate("/home");
+      goAfterAuth(data.user?.role);
     } catch (err) {
       setError(err.message || "Erreur lors de l'inscription");
     } finally {
@@ -99,10 +110,7 @@ const AuthFormRegisterConnection = () => {
       await queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       await queryClient.invalidateQueries({ queryKey: ["userEvents"] });
 
-      const roleUser = data.user.role;
-      if (roleUser === "Organisateur") navigate("/dashboard");
-      else if (roleUser === "Administrateur") navigate("/admin");
-      else navigate("/home");
+      goAfterAuth(data.user.role);
     } catch (err) {
       console.error(err);
       const errorMessage = err.response?.data?.message || err.message;
@@ -152,6 +160,13 @@ const AuthFormRegisterConnection = () => {
           <Link to="/home" className="mb-10 inline-block lg:hidden"><Logo size={36} /></Link>
           <h1 className="text-[32px] font-extrabold leading-tight">{isLogin ? "Bon retour parmi nous" : "Créer un compte"}</h1>
           <p className="mt-1 text-sm text-ink-500">{isLogin ? "Connectez-vous pour retrouver vos billets." : "Gratuit, en moins d'une minute."}</p>
+          {returnTo && (
+            <p className="mt-4 rounded-xl bg-orange-50 p-3 text-sm text-ink-700">
+              {reason === "register"
+                ? "Connectez-vous ou créez un compte gratuit pour recevoir votre billet QR. Vous reviendrez ensuite directement sur l'événement."
+                : "Connectez-vous pour continuer. Vous reviendrez ensuite sur la page demandée."}
+            </p>
+          )}
 
           <Tabs value={activeTab} onValueChange={switchTab} className="mt-6">
             <TabsList className="grid w-full grid-cols-2">
@@ -198,7 +213,7 @@ const AuthFormRegisterConnection = () => {
                   <Input id="reg-password" type={pwType} className="pr-11" value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} autoComplete="new-password" required />
                   {passwordToggle}
                 </div>
-                <p className="mt-1 text-xs text-ink-500">8 caractères minimum, une majuscule, un chiffre et un caractère spécial.</p>
+                <p className="mt-1 text-xs text-ink-500">{PASSWORD_HINT}</p>
               </div>
               <div>
                 <Label htmlFor="reg-confirm">Confirmer le mot de passe</Label>
@@ -214,11 +229,11 @@ const AuthFormRegisterConnection = () => {
             <span className="h-px flex-1 bg-ink-200" /> ou <span className="h-px flex-1 bg-ink-200" />
           </div>
           <div className="flex justify-center">
-            <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Connexion Google impossible")} shape="pill" width="320" text={isLogin ? "signin_with" : "signup_with"} />
+            <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Connexion Google impossible")} shape="pill" width="320" locale="fr" text={isLogin ? "signin_with" : "signup_with"} />
           </div>
 
           <p className="mt-8 text-center text-sm text-ink-500">
-            <Link to="/home" className="font-medium text-ink-700 hover:underline">Continuer sans compte</Link>
+            <Link to={returnTo || "/home"} className="font-medium text-ink-700 hover:underline">{returnTo ? "Revenir sans me connecter" : "Continuer sans compte"}</Link>
           </p>
         </div>
       </main>

@@ -9,6 +9,7 @@ export const EMPTY_EVENT = {
   startDate: "",
   endDate: "",
   time: "",
+  endTime: "",
   city: "",
   neighborhood: "",
   country: "Cameroun",
@@ -17,17 +18,50 @@ export const EMPTY_EVENT = {
   category: "",
   qrOption: true,
   image: null,
+  // Places (vide = illimité)
+  capacity: "",
+  // En ligne / hybride
+  onlineLink: "",
+  linkLater: false, // case « Je l'ajouterai plus tard » (non envoyée)
+  onlineInstructions: "",
+  replayUrl: "",
+  // Privé : "link" (lien d'invitation), "approval" (avec validation), "guestlist" (liste d'invités)
+  privateAccess: "link",
+  // Apparence du billet (facultatif)
+  ticketImage: null, // nouveau fichier
+  removeTicketImage: false,
+  ticketColor: "",
+  ticketNote: "",
 };
+
+/** Champs qu'on peut vider en modification : envoyés même vides (le serveur les efface). */
+const CLEARABLE = ["endDate", "endTime", "capacity", "onlineLink", "onlineInstructions", "replayUrl", "neighborhood", "ticketColor", "ticketNote"];
+const UI_ONLY = ["linkLater"];
 
 const toDay = (d) => (d ? new Date(d).toISOString().split("T")[0] : "");
 const idOf = (x) => x?._id || x?.id || x || "";
 
-/** Convertit le formulaire en FormData pour l'API (sans valeurs vides ; ville vidée pour un événement en ligne). */
+/**
+ * Convertit le formulaire en FormData pour l'API.
+ * - valeurs vides ignorées, sauf les champs effaçables (envoyés vides pour les effacer) ;
+ * - événement uniquement en ligne : pas de ville ni de QR code ;
+ * - sur place : pas de lien de connexion.
+ */
 export const toFormData = (f) => {
   const data = new FormData();
-  const payload = f.format === "En ligne" ? { ...f, city: "", neighborhood: "" } : f;
+  const online = f.format === "En ligne" || f.format === "Hybride";
+  const payload = { ...f };
+  if (f.format === "En ligne") Object.assign(payload, { city: "", neighborhood: "", qrOption: false });
+  if (!online) Object.assign(payload, { onlineLink: "", onlineInstructions: "", replayUrl: "" });
+  if (online && f.linkLater) payload.onlineLink = "";
+  if (f.visibility !== "private") payload.privateAccess = "link";
+  if (!payload.removeTicketImage) delete payload.removeTicketImage;
   Object.entries(payload).forEach(([key, value]) => {
-    if (value === null || value === undefined || value === "") return;
+    if (UI_ONLY.includes(key)) return;
+    if (value === null || value === undefined || value === "") {
+      if (CLEARABLE.includes(key)) data.append(key, "");
+      return;
+    }
     data.append(key, key === "category" ? idOf(value) : value);
   });
   return data;
@@ -54,8 +88,12 @@ export const useEventForm = ({ editId, visibility }) => {
       startDate: toDay(existing.startDate),
       endDate: toDay(existing.endDate),
       price: String(existing.price ?? 0),
+      capacity: existing.capacity ? String(existing.capacity) : "",
+      linkLater: (existing.format === "En ligne" || existing.format === "Hybride") && !existing.onlineLink,
       category: idOf(existing.category),
       image: null,
+      ticketImage: null,
+      removeTicketImage: false,
     });
   }, [editId, existing]);
 
@@ -78,7 +116,7 @@ export const useEventForm = ({ editId, visibility }) => {
       return;
     }
     const callbacks = {
-      onSuccess: (event) => setSaved({ ...event, id: idOf(event) || editId, visibility: form.visibility, name: form.name }),
+      onSuccess: (event) => setSaved({ ...event, id: idOf(event) || editId, visibility: form.visibility, name: form.name, privateAccess: form.privateAccess }),
       onError: (err) => setErrors({ form: err.response?.data?.error || err.response?.data?.message || err.message }),
     };
     if (editId) update.mutate({ id: editId, formData: toFormData(form) }, callbacks);
@@ -92,6 +130,8 @@ export const useEventForm = ({ editId, visibility }) => {
     submit,
     saved,
     existingImage: existing?.imageUrl,
+    existingTicketImage: existing?.ticketImageUrl,
+    existing,
     isEdit: !!editId,
     isLoading: !!editId && isLoading,
     isSubmitting: create.isPending || update.isPending,

@@ -22,8 +22,10 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    // Handle 401 or 403 errors
-    if (error.response && [401, 403].includes(error.response.status)) {
+    // Session expirée ou invalide (401) : déconnexion.
+    // Un 403 signifie seulement « action non autorisée » : on ne déconnecte pas l'utilisateur
+    // (avant, le moindre refus d'action le renvoyait sur la page de connexion).
+    if (error.response && error.response.status === 401 && localStorage.getItem("token")) {
       console.log("Session expired or invalid. Logging out...");
       localStorage.removeItem("token");
       window.location.href = "/login";

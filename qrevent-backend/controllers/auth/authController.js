@@ -1,6 +1,8 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../../models/user");
+const Invitation = require("../../models/invitation");
 const { OAuth2Client } = require("google-auth-library");
 const config = require("../../utils/config");
 const crypto = require("crypto");
@@ -11,18 +13,24 @@ const client = new OAuth2Client(config.GOOGLE_CLIENT_ID);
 
 const TOKEN_TTL = "7d";
 const BCRYPT_ROUNDS = 10;
-const PASSWORD_POLICY_MESSAGE =
-  "Le mot de passe doit contenir au moins 8 caractères, une majuscule, un chiffre et un caractère spécial.";
-const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>]).{8,}$/;
-
-// Assistant de validation de mot de passe
-const validatePassword = (password) => PASSWORD_REGEX.test(password);
+const { PASSWORD_POLICY_MESSAGE, isValidPassword: validatePassword } = require("../../utils/password");
 
 /**
  * Réponse d'authentification commune (inscription, connexion, Google) :
  * signe le JWT et retire le hash du mot de passe de l'utilisateur renvoyé.
  */
+/**
+ * Rattache au compte les invitations envoyées à son adresse e-mail : un invité qui crée
+ * un compte (ou se connecte) retrouve ses billets d'invitation dans « Billets ».
+ */
+const linkInvitations = (user) => {
+  if (mongoose.connection.readyState !== 1 || !user?.email) return;
+  Invitation.updateMany({ email: String(user.email).toLowerCase(), user: { $exists: false } }, { $set: { user: user._id } })
+    .catch((err) => console.warn("Rattachement des invitations :", err.message));
+};
+
 const sendAuthResponse = (res, status, message, user) => {
+  linkInvitations(user);
   const token = jwt.sign({ id: user._id, role: user.role }, config.JWT_SECRET, { expiresIn: TOKEN_TTL });
   const { passwordHash: _hidden, ...safeUser } = user.toObject();
   return res.status(status).json({ message, token, user: safeUser });

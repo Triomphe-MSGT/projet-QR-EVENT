@@ -13,6 +13,7 @@ const query = (result) => {
     sort: jest.fn(() => q),
     lean: jest.fn(() => q),
     select: jest.fn(() => q),
+    limit: jest.fn(() => q),
     then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
     catch: (reject) => Promise.resolve(result).catch(reject),
   };
@@ -32,6 +33,7 @@ const createMockModel = () => {
   const statics = [
     "find", "findOne", "findById", "findByIdAndUpdate", "findByIdAndDelete",
     "findOneAndDelete", "deleteMany", "updateMany", "distinct", "countDocuments", "create",
+    "aggregate", "insertMany", "updateOne", "findOneAndUpdate",
   ];
   statics.forEach((name) => { Model[name] = jest.fn(() => query(null)); });
   Model.reset = () => {

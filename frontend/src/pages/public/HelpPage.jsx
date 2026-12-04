@@ -2,13 +2,15 @@ import { Link } from "react-router-dom";
 import { ChevronDown, Compass, FileText, PenSquare, QrCode, ScanLine, Ticket } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import { Button } from "@/components/ui/button";
+import { LEGAL_LINKS } from "../../config/site";
+import { PASSWORD_HINT } from "../../features/auth/password";
 
 const GUIDES = [
   {
     title: "Je participe",
     steps: [
       { icon: Compass, title: "Trouver", text: "Cherchez par nom, ville, date ou catégorie dans « Explorer »." },
-      { icon: Ticket, title: "S'inscrire", text: "Ouvrez l'événement et touchez « S'inscrire » ou « Réserver »." },
+      { icon: Ticket, title: "S'inscrire", text: "Ouvrez l'événement et touchez « S'inscrire » (ou « Réserver » pour un événement payant)." },
       { icon: QrCode, title: "Entrer", text: "Présentez le QR code de l'onglet « Billets » à l'entrée." },
     ],
   },
@@ -23,7 +25,7 @@ const GUIDES = [
 ];
 
 const FAQ = [
-  { q: "Faut-il un compte pour s'inscrire ?", a: "Oui : le billet QR est rattaché à votre compte pour qu'il ne puisse servir qu'une fois." },
+  { q: "Faut-il un compte pour s'inscrire ?", a: "Oui : le billet QR est rattaché à votre compte pour qu'il ne puisse servir qu'une fois. La création prend moins d'une minute, ou un clic avec Google. Mot de passe : " + PASSWORD_HINT.charAt(0).toLowerCase() + PASSWORD_HINT.slice(1) },
   { q: "Mon billet ne s'affiche pas, que faire ?", a: "Vérifiez que vous êtes connecté avec le bon compte, puis ouvrez l'onglet « Billets ». Les billets restent disponibles hors des heures de l'événement." },
   { q: "Comment devenir organisateur ?", a: "Dans « Profil », touchez « Devenir organisateur » et complétez les trois informations demandées." },
   { q: "Le scan ne fonctionne pas ?", a: "Autorisez l'accès à la caméra, augmentez la luminosité du téléphone du participant ou saisissez le code du billet à la main." },
@@ -32,7 +34,7 @@ const FAQ = [
 
 /** Aide : deux guides en trois étapes et une FAQ. */
 const HelpPage = () => (
-  <MainLayout>
+  <MainLayout title="Aide">
     <div className="mx-auto max-w-3xl">
       <h1 className="page-title">Aide</h1>
       <p className="mt-1 text-ink-500">Tout ce qu'il faut savoir pour utiliser QR-Event.</p>
@@ -73,6 +75,13 @@ const HelpPage = () => (
         <p className="font-medium">Prêt à commencer ?</p>
         <Button asChild className="mt-3"><Link to="/events">Explorer les événements</Link></Button>
       </div>
+
+      {/* Le pied de page est masqué sur mobile : les liens légaux restent accessibles ici. */}
+      <nav aria-label="Informations légales" className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-ink-500">
+        {LEGAL_LINKS.map((l) => (
+          <Link key={l.to} to={l.to} className="hover:text-ink-900">{l.label}</Link>
+        ))}
+      </nav>
     </div>
   </MainLayout>
 );

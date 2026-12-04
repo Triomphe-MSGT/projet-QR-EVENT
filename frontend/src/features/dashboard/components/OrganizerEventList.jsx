@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { CalendarPlus, Check, Download, Eye, Globe2, Link2, Lock, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
+import { CalendarPlus, Check, Download, Eye, Globe2, Link2, ListChecks, Lock, MonitorPlay, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
 import EventCover from "@/components/ui/EventCover";
 import { EmptyState } from "@/components/ui/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import ParticipantManagementModal from "./ParticipantManagementModal";
+import EventRevenue from "./EventRevenue";
 import { useDeleteEvent } from "@/hooks/useEvents";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { downloadEventReport } from "@/services/dashboardService";
@@ -37,8 +38,9 @@ const OrganizerEventList = ({ events = [], onCreate }) => {
       alert("Échec du téléchargement.");
     }
   };
-  const copyLink = async (id) => {
-    if (await copy(eventShareUrl(id))) setCopiedId(id);
+  const copyLink = async (event) => {
+    const id = getEventId(event);
+    if (await copy(eventShareUrl(event))) setCopiedId(id);
   };
 
   if (!events.length) {
@@ -66,15 +68,27 @@ const OrganizerEventList = ({ events = [], onCreate }) => {
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-muted-foreground">{formatEventWhen(event)}</p>
                   <p className="truncate font-semibold">{event.name}</p>
-                  <div className="mt-1 flex items-center gap-2">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Badge variant={isPrivate ? "default" : "secondary"}>
                       {isPrivate ? <Lock /> : <Globe2 />} {isPrivate ? "Privé" : "Public"}
                     </Badge>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" /> {count} inscrit{count > 1 ? "s" : ""}</span>
+                    {Number(event.price) > 0 && <EventRevenue eventId={id} />}
+                    {(event.format === "En ligne" || event.format === "Hybride") && (
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground"><MonitorPlay className="h-3.5 w-3.5" /> {event.joinedCount || 0} ont rejoint</span>
+                    )}
+                    {isPrivate && event.guestStats?.requested > 0 && (
+                      <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">
+                        {event.guestStats.requested} demande{event.guestStats.requested > 1 ? "s" : ""} à traiter
+                      </span>
+                    )}
+                    {isPrivate && event.guestStats?.confirmed > 0 && (
+                      <span className="text-xs text-muted-foreground">{event.guestStats.confirmed} invité{event.guestStats.confirmed > 1 ? "s" : ""} confirmé{event.guestStats.confirmed > 1 ? "s" : ""}</span>
+                    )}
                   </div>
                 </div>
               </button>
-              <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => copyLink(id)}>
+              <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => copyLink(event)}>
                 {copied && copiedId === id ? <Check /> : <Link2 />} {copied && copiedId === id ? "Lien copié" : "Copier le lien"}
               </Button>
               <DropdownMenu>
@@ -83,8 +97,9 @@ const OrganizerEventList = ({ events = [], onCreate }) => {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => navigate(`/events/${id}`)}><Eye /> Voir la page</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => copyLink(id)}><Link2 /> {isPrivate ? "Copier le lien d'invitation" : "Copier le lien"}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => copyLink(event)}><Link2 /> {isPrivate ? "Copier le lien d'invitation" : "Copier le lien"}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setManaging(event)}><Users /> Gérer les inscrits</DropdownMenuItem>
+                  {isPrivate && <DropdownMenuItem onSelect={() => navigate(`/dashboard/events/${id}/invites`)}><ListChecks /> Invités et demandes</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => navigate(`/createevent?edit=${id}`)}><Pencil /> Modifier</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => report(event, "pdf")}><Download /> Rapport PDF</DropdownMenuItem>

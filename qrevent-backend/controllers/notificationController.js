@@ -15,7 +15,8 @@ const getMyNotifications = async (req, res, next) => {
       .limit(20)
       .lean(); // Plus performant, pas d'objets Mongoose
 
-    return res.json(notifications);
+    // Même forme que les autres réponses (champ « id ») : le frontend s'appuie dessus.
+    return res.json(notifications.map(({ _id, __v, ...n }) => ({ ...n, id: String(_id), _id: String(_id) })));
   } catch (error) {
     next(error);
   }
@@ -85,7 +86,8 @@ const markOneAsRead = async (req, res, next) => {
       return res.status(404).json({ error: "Notification non trouvée" });
     }
 
-    return res.status(200).json(notification);
+    const json = notification.toJSON();
+    return res.status(200).json({ ...json, _id: json.id });
   } catch (error) {
     next(error);
   }

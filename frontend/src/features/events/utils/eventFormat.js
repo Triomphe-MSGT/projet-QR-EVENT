@@ -1,25 +1,47 @@
 /**
  * Mise en forme des événements pour l'affichage (fonctions pures).
  */
-import { getEventDate } from "./eventFilters";
+import { getEventDate, getEventEndDate } from "./eventFilters";
+import { eventEnd, isOnline } from "./eventTime";
 
 const fr = (date, options) => date.toLocaleDateString("fr-FR", options);
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-/** « Sam. 14 déc. · 20:00 » */
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+
+/** Vrai si l'événement se déroule sur plusieurs jours. */
+export const isMultiDay = (event) => {
+  if (!(event.startDate || event.date) || !event.endDate) return false;
+  return !sameDay(getEventDate(event), getEventEndDate(event));
+};
+
+/** « Sam. 14 déc. · 20:00 », ou « 20 – 28 déc. » pour un événement sur plusieurs jours. */
 export const formatEventWhen = (event) => {
   const raw = event.startDate || event.date;
   if (!raw) return "Date à confirmer";
   const date = getEventDate(event);
+  if (isMultiDay(event)) {
+    const end = getEventEndDate(event);
+    const sameMonth = date.getMonth() === end.getMonth() && date.getFullYear() === end.getFullYear();
+    const from = sameMonth ? String(date.getDate()) : fr(date, { day: "numeric", month: "short" });
+    return `${from} – ${fr(end, { day: "numeric", month: "short" })}`;
+  }
   const day = capitalize(fr(date, { weekday: "short", day: "numeric", month: "short" }));
   return event.time ? `${day} · ${event.time}` : day;
 };
 
-/** « samedi 14 décembre 2026 » */
+/** « Samedi 14 décembre 2026 », ou « Du dimanche 20 au lundi 28 décembre 2026 ». */
 export const formatEventLongDate = (event) => {
   const raw = event.startDate || event.date;
   if (!raw) return "Date à confirmer";
-  return capitalize(fr(getEventDate(event), { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+  const date = getEventDate(event);
+  if (isMultiDay(event)) {
+    const end = getEventEndDate(event);
+    const sameYear = date.getFullYear() === end.getFullYear();
+    const from = fr(date, sameYear ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return `Du ${from} au ${fr(end, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`;
+  }
+  return capitalize(fr(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 };
 
 /** Jour et mois abrégé pour la pastille de date : { day: "14", month: "DÉC." } */
@@ -36,10 +58,21 @@ export const formatPrice = (price) => {
   return `${Number(price).toLocaleString("fr-FR").replace(/\s/g, " ")} F`;
 };
 
-/** Vrai si l'heure de début est dépassée (fin de journée si l'heure est absente). */
+/**
+ * Vrai si l'heure de début est dépassée (fin de journée si l'heure est absente).
+ * Un événement sur plusieurs jours n'est terminé qu'après son dernier jour :
+ * il reste ouvert aux inscriptions et au scan pendant toute sa durée.
+ */
 export const isEventPast = (event, now = new Date()) => {
   const raw = event.startDate || event.date;
   if (!raw) return false;
+  // En ligne / hybride : on peut s'inscrire et rejoindre jusqu'à la fin
+  if (isOnline(event)) return now > eventEnd(event);
+  if (isMultiDay(event)) {
+    const end = getEventEndDate(event);
+    end.setHours(23, 59, 59, 999);
+    return now > end;
+  }
   const start = new Date(raw);
   if (event.time) {
     const [h, m] = event.time.split(":");

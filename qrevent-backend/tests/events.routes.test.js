@@ -16,7 +16,9 @@ jest.mock("../models/user", () => require("./helpers/mockModels").createMockMode
 jest.mock("../models/category", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/inscription", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/Notification", () => require("./helpers/mockModels").createMockModel());
-jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next() }));
+jest.mock("../models/invitation", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/payment", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next(), fields: () => (req, res, next) => next() }));
 jest.mock("../services/emailService", () => ({ sendEmail: jest.fn().mockResolvedValue() }));
 jest.mock("../socket/socketHandler", () => {
   const fn = jest.fn();
@@ -101,13 +103,30 @@ describe("GET /api/events", () => {
     expect(res.body).toHaveLength(2);
     const filter = Event.find.mock.calls[0][0];
     expect(filter.visibility).toEqual({ $ne: "private" });
-    expect(filter.startDate.$gte).toBeInstanceOf(Date);
+    // À venir OU en cours (événement sur plusieurs jours déjà commencé)
+    expect(filter.$or[0].startDate.$gte).toBeInstanceOf(Date);
+    expect(filter.$or[1].endDate.$gte).toBeInstanceOf(Date);
   });
 
   test("GET /api/events/cities renvoie les villes non vides", async () => {
     Event.distinct.mockResolvedValue(["Douala", "", null, "Yaoundé"]);
     const res = await api.get("/api/events/cities").expect(200);
     expect(res.body).toEqual(["Douala", "Yaoundé"]);
+  });
+
+  test("GET /api/events/cities fusionne les doublons (espaces, casse)", async () => {
+    Event.distinct.mockResolvedValue(["Dschang", "Dschang ", "dschang", "Bafia"]);
+    const res = await api.get("/api/events/cities").expect(200);
+    expect(res.body).toEqual(["Bafia", "Dschang"]);
+  });
+
+  test("GET /api/events/past renvoie les événements terminés, du plus récent au plus ancien", async () => {
+    Event.find.mockReturnValue(query([{ name: "Ancien" }]));
+    const res = await api.get("/api/events/past").expect(200);
+    expect(res.body).toHaveLength(1);
+    const filter = Event.find.mock.calls.at(-1)[0];
+    expect(filter.visibility).toEqual({ $ne: "private" });
+    expect(filter.startDate.$lt).toBeInstanceOf(Date);
   });
 });
 
@@ -244,11 +263,12 @@ describe("POST /api/events/:id/register", () => {
     expect(Notification.instances).toHaveLength(2); // participant + organisateur
   });
 
-  test("201 sans billet si l'option QR est désactivée", async () => {
+  test("201 sans billet si l'option QR est désactivée (l'inscription est quand même enregistrée)", async () => {
     Event.findById.mockReturnValue(query(makeEvent({ qrOption: false })));
     const res = await api.post(`/api/events/${IDS.event}/register`).set("Authorization", tokenFor(IDS.participant)).expect(201);
     expect(res.body.qrCode).toBeNull();
-    expect(Inscription.instances).toHaveLength(0);
+    expect(Inscription.instances).toHaveLength(1);
+    expect(Inscription.instances[0].qrCodeToken).toBeUndefined();
   });
 
   test("204 : désinscription", async () => {

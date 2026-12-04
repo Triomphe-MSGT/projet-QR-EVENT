@@ -12,7 +12,13 @@ import { eventShareUrl } from "./eventValidation";
 const EventSavedDialog = ({ event, isEdit, onClose }) => {
   if (!event) return null;
   const isPrivate = event.visibility === "private";
-  const url = eventShareUrl(event.id);
+  const mode = isPrivate ? event.privateAccess || "link" : null;
+  const url = eventShareUrl(event);
+  const PRIVATE_TEXT = {
+    link: "Il n'apparaît ni sur l'accueil ni dans Explorer. Envoyez ce lien aux personnes invitées : elles pourront s'inscrire et recevoir leur billet.",
+    approval: "Les personnes qui ont ce lien demandent à venir ; vous acceptez ou refusez chaque demande depuis « Invités et demandes ».",
+    guestlist: "Ajoutez maintenant vos invités (contacts, Excel, PDF ou saisie) : chacun reçoit son lien personnel. Ce lien général permet seulement de demander une invitation.",
+  };
   return (
     <Modal
       open
@@ -21,7 +27,11 @@ const EventSavedDialog = ({ event, isEdit, onClose }) => {
       footer={
         <div className="grid grid-cols-2 gap-2">
           <Button asChild variant="outline"><Link to="/dashboard">Tableau de bord</Link></Button>
-          <Button asChild><Link to={`/events/${event.id}`}>Voir la page</Link></Button>
+          {mode === "guestlist" || mode === "approval" ? (
+            <Button asChild><Link to={`/dashboard/events/${event.id}/invites`}>{mode === "guestlist" ? "Ajouter mes invités" : "Voir les demandes"}</Link></Button>
+          ) : (
+            <Button asChild><Link to={`/events/${event.id}`}>Voir la page</Link></Button>
+          )}
         </div>
       }
     >
@@ -35,12 +45,14 @@ const EventSavedDialog = ({ event, isEdit, onClose }) => {
           </p>
           <p className="mt-0.5 text-muted-foreground">
             {isPrivate
-              ? "Il n'apparaît ni sur l'accueil ni dans Explorer. Envoyez ce lien aux personnes invitées : elles pourront s'inscrire et recevoir leur billet QR."
+              ? PRIVATE_TEXT[mode]
               : "Il est visible par tous dans Explorer et sur l'accueil. Partagez le lien pour attirer plus de participants."}
           </p>
         </div>
       </div>
-      <p className="mb-2 mt-5 text-sm font-medium">{isPrivate ? "Lien d'invitation" : "Lien de l'événement"}</p>
+      <p className="mb-2 mt-5 text-sm font-medium">
+        {isPrivate ? (mode === "link" ? "Lien d'invitation" : "Lien pour demander une invitation") : "Lien de l'événement"}
+      </p>
       <ShareLink url={url} title={event.name} />
     </Modal>
   );

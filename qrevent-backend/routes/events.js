@@ -1,10 +1,16 @@
 const express = require("express");
 const eventsController = require("../controllers/events");
+const invitationsController = require("../controllers/invitations");
 const { userExtractor, authorize } = require("../utils/middleware");
 const createUpload = require("../utils/multerConfig");
 
 // Middleware Multer pour l'upload d'images des événements
 const upload = createUpload("events");
+// Affiche de l'événement + image de fond du billet (facultative)
+const eventImages = upload.fields([
+  { name: "image", maxCount: 1 },
+  { name: "ticketImage", maxCount: 1 },
+]);
 
 // Création du routeur Express
 const router = express.Router();
@@ -48,6 +54,12 @@ router.post(
 router.get("/cities", eventsController.getCities);
 
 /**
+ * GET /api/events/past
+ * Événements publics terminés (page « Événements passés »)
+ */
+router.get("/past", eventsController.getPastEvents);
+
+/**
  * GET /api/events/
  * Récupère tous les événements
  * Peut être utilisé par tout utilisateur connecté
@@ -68,7 +80,7 @@ router.post(
   "/",
   userExtractor,
   authorize(["Administrateur", "Organisateur"]),
-  upload.single("image"),
+  eventImages,
   eventsController.createEvent
 );
 
@@ -105,6 +117,26 @@ router.get(
  * Permet à un utilisateur de s'inscrire à un événement
  */
 router.post("/:id/register", userExtractor, eventsController.registerToEvent);
+
+/* =========================================================
+   Événements en ligne et privés
+   ========================================================= */
+
+// Bouton « Rejoindre » (inscrits, de 15 min avant le début à la fin ; replay ensuite)
+router.get("/:id/join", userExtractor, eventsController.joinOnlineEvent);
+// Nouveau lien d'invitation (l'ancien ne fonctionne plus)
+router.post("/:id/invite-token", userExtractor, eventsController.regenerateInviteToken);
+
+// Liste d'invités (organisateur / administrateur)
+router.get("/:id/invitations", userExtractor, invitationsController.listInvitations);
+router.post("/:id/invitations", userExtractor, invitationsController.addInvitations);
+router.post("/:id/invitations/remind", userExtractor, invitationsController.remindInvitations);
+router.get("/:id/invitations/:invId", userExtractor, invitationsController.getInvitation);
+router.patch("/:id/invitations/:invId", userExtractor, invitationsController.updateInvitation);
+router.delete("/:id/invitations/:invId", userExtractor, invitationsController.deleteInvitation);
+
+// « Demander une invitation » (visiteur avec le lien de l'événement)
+router.post("/:id/requests", userExtractor, invitationsController.requestInvitation);
 
 /**
  * POST /api/events/:id/like
@@ -165,7 +197,7 @@ router.put(
   "/:id",
   userExtractor,
   authorize(["Administrateur", "Organisateur"]),
-  upload.single("image"),
+  eventImages,
   eventsController.updateEvent
 );
 

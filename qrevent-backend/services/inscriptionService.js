@@ -15,10 +15,16 @@ const addParticipantToEvent = async (event, user) => {
 };
 
 /**
- * Génère le billet (token + image QR) et enregistre l'inscription.
- * @returns {Promise<string>} l'image du QR Code (data URL)
+ * Enregistre l'inscription et, si demandé, génère le billet (token + image QR).
+ * Sans QR (événement uniquement en ligne), l'inscription sert au bouton « Rejoindre »
+ * et au suivi de présence.
+ * @returns {Promise<string|null>} l'image du QR Code (data URL) ou null
  */
-const createQrTicket = async (event, participant, formData = {}) => {
+const createQrTicket = async (event, participant, formData = {}, { withQr = true } = {}) => {
+  if (!withQr) {
+    await new Inscription({ event: event._id, participant: participant._id }).save();
+    return null;
+  }
   const ticketHolder = {
     nom: formData.nom || participant.nom,
     email: formData.email || participant.email,

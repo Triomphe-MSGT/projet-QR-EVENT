@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { HomeLogo } from "./Navbar";
+import { LEGAL_LINKS } from "../../config/site";
 
 /** Pied de page sobre, affiché sur ordinateur uniquement. */
 const Footer = () => (
@@ -16,6 +17,11 @@ const Footer = () => (
       </nav>
       <p className="text-sm text-ink-400">© {new Date().getFullYear()} QR-Event</p>
     </div>
+    <nav aria-label="Informations légales" className="page flex flex-wrap gap-x-5 gap-y-2 pb-8 text-xs text-ink-400">
+      {LEGAL_LINKS.map((l) => (
+        <Link key={l.to} to={l.to} className="hover:text-ink-700">{l.label}</Link>
+      ))}
+    </nav>
   </footer>
 );
 

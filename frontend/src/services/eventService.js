@@ -9,12 +9,39 @@ export const getEvents = async () => {
 };
 
 /**
+ * Événements publics terminés (du plus récent au plus ancien).
+ */
+export const getPastEvents = async () => {
+  const { data } = await api.get("/events/past");
+  return data;
+};
+
+/**
  * Fetch event by ID.
  * @param {string} id
  */
-export const getEventById = async (id) => {
+export const getEventById = async (id, k) => {
   if (!id) throw new Error("Event ID missing");
-  const { data } = await api.get(`/events/${id}`);
+  // k : code du lien d'invitation d'un événement privé
+  const { data } = await api.get(`/events/${id}`, { params: k ? { k } : undefined });
+  return data;
+};
+
+/** Bouton « Rejoindre » : { url, kind: "live" | "replay" } (inscrits uniquement). */
+export const joinEvent = async (id) => {
+  const { data } = await api.get(`/events/${id}/join`);
+  return data;
+};
+
+/** Nouveau lien d'invitation (l'ancien cesse de fonctionner). */
+export const regenerateInviteToken = async (id) => {
+  const { data } = await api.post(`/events/${id}/invite-token`);
+  return data;
+};
+
+/** « Demander une invitation » : { name, phone, email, message, k } */
+export const requestInvitation = async (id, payload) => {
+  const { data } = await api.post(`/events/${id}/requests`, payload);
   return data;
 };
 
@@ -120,6 +147,7 @@ export const getCities = async () => {
 
 const eventService = {
   getEvents,
+  getPastEvents,
   getEventById,
   registerToEvent,
   unregisterFromEvent,

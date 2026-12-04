@@ -30,7 +30,7 @@ const DashboardPage = () => {
   const create = () => navigate("/createevent");
 
   return (
-    <MainLayout>
+    <MainLayout title="Tableau de bord">
       <p className="text-sm text-muted-foreground">Bonjour {(user?.nom || user?.name || "").split(" ")[0]}</p>
       <h1 className="page-title">Tableau de bord</h1>
 

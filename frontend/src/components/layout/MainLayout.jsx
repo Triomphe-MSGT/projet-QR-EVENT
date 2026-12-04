@@ -1,14 +1,17 @@
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import BottomTabBar from "./BottomTabBar";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 /**
  * Gabarit commun.
  *  - noPadding : la page gère elle-même ses marges (pleine largeur)
  *  - immersive : sur mobile, pas de barre du haut (la page affiche sa propre en-tête)
  *  - hideTabs  : pas de barre d'onglets (ex. page avec barre d'action fixe)
+ *  - title     : titre de l'onglet du navigateur (« <title> · QR-Event »)
  */
-const MainLayout = ({ children, noPadding = false, immersive = false, hideTabs = false }) => {
+const MainLayout = ({ children, noPadding = false, immersive = false, hideTabs = false, title }) => {
+  useDocumentTitle(title);
   const top = noPadding ? (immersive ? "md:pt-16" : "pt-14 md:pt-16") : "pt-20 md:pt-24";
   return (
   <div className="flex min-h-screen flex-col">

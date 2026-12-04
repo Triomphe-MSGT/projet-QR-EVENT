@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { CalendarDays, ChevronRight, MapPin, QrCode, Sun, Ticket } from "lucide-react";
+import { CalendarDays, ChevronRight, MailOpen, MapPin, QrCode, Sun, Ticket, Video } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import EventCover from "../../components/ui/EventCover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,12 +9,26 @@ import { LogoMark } from "../../components/ui/Logo";
 import CategoryIcon from "../../features/categories/CategoryIcon";
 import Modal from "../../components/ui/modal";
 import { EmptyState, Loading } from "../../components/ui/States";
-import QrCodeDisplay from "../../features/events/components/QrCodeDisplay";
 import { useUserEvents } from "../../hooks/useUserProfile";
 import { useUnregisterFromEvent } from "../../hooks/useEvents";
 import { getEventTitle } from "../../features/events/utils/eventFilters";
 import { formatEventWhen, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
+import JoinPanel from "../../features/online/JoinPanel";
+import TicketVisual, { TicketActions } from "../../features/tickets/TicketVisual";
+import { useUserProfile } from "../../hooks/useUserProfile";
+import { isOnline, isOnlineOnly } from "../../features/events/utils/eventTime";
+import { joinEvent } from "../../services/eventService";
+import { joinFromInvitation } from "../../services/invitationService";
+
+const placeOf = (event) =>
+  isOnlineOnly(event) ? `En ligne${event.onlinePlatform ? ` · ${event.onlinePlatform}` : ""}` : event.city || event.location || "Lieu à confirmer";
+
+const footerOf = (event, past) => {
+  if (isOnlineOnly(event)) return { icon: Video, text: past ? "Voir l'accès" : "Rejoindre en ligne" };
+  if (!event.qrCodeImage && event.kind === "invitation") return { icon: MailOpen, text: "Ouvrir mon invitation" };
+  return { icon: QrCode, text: past ? "Voir le billet" : "Afficher le QR code" };
+};
 
 const TABS = [
   { key: "upcoming", label: "À venir" },
@@ -38,7 +52,7 @@ const TicketCard = ({ event, onOpen, past }) => (
       <p className="mt-10 font-display text-2xl font-extrabold leading-tight">{getEventTitle(event)}</p>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/80">
         <span className="flex items-center gap-1.5"><CalendarDays className="h-4 w-4" /> {formatEventWhen(event)}</span>
-        <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" /> {event.city || event.location || "Lieu à confirmer"}</span>
+        <span className="flex items-center gap-1.5">{isOnlineOnly(event) ? <Video className="h-4 w-4" /> : <MapPin className="h-4 w-4" />} {placeOf(event)}</span>
       </div>
     </div>
     {/* Perforation */}
@@ -48,10 +62,15 @@ const TicketCard = ({ event, onOpen, past }) => (
       <span className="-mr-3 h-6 w-6 rounded-full bg-[#FAFAFB]" />
     </div>
     <div className="relative flex items-center justify-between px-5 py-4">
-      <span className="flex items-center gap-2 text-sm font-semibold">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-ink-950"><QrCode className="h-5 w-5" /></span>
-        {past ? "Voir le billet" : "Afficher le QR code"}
-      </span>
+      {(() => {
+        const { icon: Icon, text } = footerOf(event, past);
+        return (
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-ink-950"><Icon className="h-5 w-5" /></span>
+            {text}
+          </span>
+        );
+      })()}
       <ChevronRight className="h-5 w-5 text-white/60 transition group-hover:translate-x-0.5" />
     </div>
   </button>
@@ -62,12 +81,14 @@ const UserQrCodesPage = () => {
   const navigate = useNavigate();
   const { token } = useSelector((state) => state.auth);
   const { data, isLoading } = useUserEvents({ enabled: !!token });
+  const { data: me } = useUserProfile();
   const unregister = useUnregisterFromEvent();
   const [tab, setTab] = useState("upcoming");
   const [selected, setSelected] = useState(null);
 
   const { upcoming, past } = useMemo(() => {
-    const tickets = (data?.participated || []).filter((e) => e.qrCodeImage);
+    // Billets QR, accès en ligne et invitations (avant : seuls les billets QR apparaissaient)
+    const tickets = data?.participated || [];
     const byDate = (a, b) => new Date(a.startDate) - new Date(b.startDate);
     return {
       upcoming: tickets.filter((e) => !isEventPast(e)).sort(byDate),
@@ -82,7 +103,7 @@ const UserQrCodesPage = () => {
   };
 
   return (
-    <MainLayout>
+    <MainLayout title="Mes billets">
       <h1 className="page-title">Billets</h1>
       <Tabs value={tab} onValueChange={setTab} className="mt-4">
         <TabsList>
@@ -100,7 +121,7 @@ const UserQrCodesPage = () => {
         <EmptyState
           icon={Ticket}
           title={tab === "upcoming" ? "Aucun billet à venir" : "Aucun billet passé"}
-          text={tab === "upcoming" ? "Inscrivez-vous à un événement : votre billet QR apparaîtra ici." : "Vos anciens billets apparaîtront ici."}
+          text={tab === "upcoming" ? "Inscrivez-vous à un événement : votre billet ou votre accès en ligne apparaîtra ici." : "Vos anciens billets apparaîtront ici."}
           action={tab === "upcoming" && <Button asChild><Link to="/events">Trouver un événement</Link></Button>}
         />
       ) : (
@@ -114,19 +135,51 @@ const UserQrCodesPage = () => {
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? getEventTitle(selected) : ""} size="sm">
         {selected && (
           <div className="flex flex-col items-center text-center">
-            <p className="text-sm text-ink-500">{formatEventWhen(selected)} · {selected.city}</p>
-            <div className="mt-5 rounded-[1.75rem] bg-sunset p-1.5 shadow-glow"><div className="rounded-3xl bg-white p-4">
-              <QrCodeDisplay value={selected.qrCodeImage} size={232} />
-            </div></div>
-            {selected.qrCodeToken && <p className="mt-3 font-mono text-xs tracking-wider text-ink-400">{String(selected.qrCodeToken).slice(0, 18)}</p>}
-            <p className="mt-4 flex items-center gap-2 rounded-2xl bg-orange-50 px-3 py-2 text-xs text-orange-900">
-              <Sun className="h-4 w-4 shrink-0" /> Augmentez la luminosité de l'écran pour faciliter le scan.
-            </p>
+            <p className="text-sm text-ink-500">{formatEventWhen(selected)} · {placeOf(selected)}</p>
+            {selected.qrCodeImage && (
+              <>
+                {(() => {
+                  const ticket = {
+                    event: selected,
+                    qrImage: selected.qrCodeImage,
+                    holder: selected.holderName || me?.nom || me?.name || "",
+                    label: selected.kind === "invitation" ? "Invité(e)" : "Participant",
+                  };
+                  return (
+                    <div className="mt-5 flex w-full flex-col items-center">
+                      <TicketVisual {...ticket} />
+                      <TicketActions ticket={ticket} shareLabel="Partager" />
+                    </div>
+                  );
+                })()}
+                {selected.companionsCount > 0 && (
+                  <p className="mt-3 text-sm text-ink-600">
+                    + {selected.companionsCount} billet{selected.companionsCount > 1 ? "s" : ""} d'accompagnant : ouvrez « Mon invitation ».
+                  </p>
+                )}
+                <p className="mt-4 flex items-center gap-2 rounded-2xl bg-orange-50 px-3 py-2 text-xs text-orange-900">
+                  <Sun className="h-4 w-4 shrink-0" /> Augmentez la luminosité de l'écran pour faciliter le scan.
+                </p>
+              </>
+            )}
+            {isOnline(selected) && (
+              <div className="mt-5 w-full text-left">
+                <JoinPanel
+                  compact
+                  event={selected}
+                  onJoin={() => (selected.kind === "invitation" ? joinFromInvitation(selected.invitationToken) : joinEvent(getEventId(selected)))}
+                />
+              </div>
+            )}
             <div className="mt-5 grid w-full grid-cols-2 gap-2">
               <Button type="button" onClick={() => navigate(`/events/${getEventId(selected)}`)} variant="outline">
                 Voir l'événement
               </Button>
-              {!isEventPast(selected) ? (
+              {selected.kind === "invitation" ? (
+                <Button type="button" variant="ghost" onClick={() => navigate(`/i/${selected.invitationToken}`)}>
+                  Mon invitation
+                </Button>
+              ) : !isEventPast(selected) ? (
                 <Button type="button" disabled={unregister.isPending} onClick={cancel} variant="ghost" className="text-red-600 hover:bg-red-50">
                   Annuler
                 </Button>
