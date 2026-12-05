@@ -10,7 +10,8 @@ const server = http.createServer(app);
 // 4. Initialisation de Socket.IO et l'attacher au serveur http
 const io = new Server(server, {
   cors: {
-    origin: [process.env.FRONTEND_URL, "http://localhost:5173"],
+    // https://localhost et capacitor://localhost = l'application mobile (Capacitor Android / iOS)
+    origin: [process.env.FRONTEND_URL, "http://localhost:5173", "https://localhost", "capacitor://localhost"].filter(Boolean),
     methods: ["GET", "POST"],
     credentials: true,
   },
