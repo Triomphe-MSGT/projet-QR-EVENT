@@ -41,6 +41,15 @@ export const getFavoriteEvents = async () => {
 };
 
 /**
+ * Événement relayé : « Je suis intéressé ». Compté une fois par personne ; l'organisateur est prévenu.
+ * @returns {Promise<{ url: string, counted: boolean, interestCount: number }>}
+ */
+export const recordInterest = async (id) => {
+  const { data } = await api.post(`/events/${id}/interest`);
+  return data;
+};
+
+/**
  * Fetch event by ID.
  * @param {string} id
  */

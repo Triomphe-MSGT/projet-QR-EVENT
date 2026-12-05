@@ -86,6 +86,9 @@ const assertPlacesLeft = async (event, needed = 1) => {
  * @param {string} key  code du lien secret (?k=), pour un événement privé « lien d'invitation »
  */
 const assertCanRegisterDirectly = async (event, user, key) => {
+  if (event.relayed) {
+    throw badRequest("Cet événement est relayé par QR-Event : les billets et inscriptions se font sur le site de l'organisateur.");
+  }
   if (isPrivate(event) && !canManage(user, event)) {
     if (event.privateAccess === "approval" || event.privateAccess === "guestlist") {
       throw forbidden("Cet événement est sur invitation : demandez une invitation à l'organisateur.");
@@ -122,6 +125,7 @@ const serializeEvent = async (event, { user, access, withPlaces = true } = {}) =
     if (out.organizer && typeof out.organizer === "object") out.organizer = { _id: out.organizer._id, nom: out.organizer.nom };
   }
   delete out.reminders;
+  if (!isAdmin(user)) publicRelay(out);
 
   if (withPlaces && plain.capacity) out.placesLeft = await placesLeft(plain);
 
@@ -144,6 +148,21 @@ const serializeEvent = async (event, { user, access, withPlaces = true } = {}) =
   return out;
 };
 
+/** Événement relayé : retire ce qui ne doit pas être public (e-mail de l'organisateur, jeton, file d'envoi). */
+const publicRelay = (out) => {
+  if (!out.relayed) {
+    delete out.relayToken;
+    delete out.interest;
+    return out;
+  }
+  out.interestCount = out.interest?.total || 0;
+  delete out.interest;
+  delete out.relayToken;
+  delete out.contactOptOut;
+  if (out.externalOrganizer) out.externalOrganizer = { name: out.externalOrganizer.name || null, whatsapp: out.externalOrganizer.whatsapp || null };
+  return out;
+};
+
 /** Liste publique : sans données des inscrits, avec un simple compteur. */
 const serializeList = (events, user = null) =>
   events.map((e) => {
@@ -151,7 +170,7 @@ const serializeList = (events, user = null) =>
     out.likedByMe = Boolean(user) && (e.likes || []).some((l) => idOf(l) === userIdOf(user));
     PRIVATE_FIELDS.forEach((f) => delete out[f]);
     if (out.organizer && typeof out.organizer === "object") out.organizer = { _id: out.organizer._id, nom: out.organizer.nom };
-    return out;
+    return publicRelay(out);
   });
 
 /**
@@ -185,6 +204,7 @@ const recordJoin = async (Model, filter) => {
 const recordInscriptionJoin = (eventId, userId) => recordJoin(Inscription, { event: eventId, participant: userId });
 
 module.exports = {
+  publicRelay,
   isAdmin,
   isOrganizer,
   canManage,

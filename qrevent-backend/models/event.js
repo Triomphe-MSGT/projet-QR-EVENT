@@ -41,6 +41,26 @@ const eventSchema = new mongoose.Schema({
       message: "Le prix doit être un nombre entier de F CFA.",
     },
   },
+  // --- Événement relayé : trouvé en ligne et publié par QR-Event, l'organisateur n'est pas (encore) inscrit ---
+  // Pas d'inscription ni de billet : le bouton « Je suis intéressé » ouvre l'annonce d'origine
+  // et l'organisateur est prévenu par e-mail (au plus une fois par jour).
+  relayed: { type: Boolean, default: false, index: true },
+  externalUrl: String, // annonce / billetterie de l'organisateur
+  sourceUrl: String, // page où les informations ont été trouvées
+  externalOrganizer: {
+    name: String,
+    email: String, // jamais public
+    whatsapp: String, // 237XXXXXXXXX, publié par l'organisateur
+  },
+  contactVerified: { type: Boolean, default: false }, // coordonnées publiées par l'organisateur lui-même
+  priceInfo: String, // prix tel qu'annoncé (« 5 000 à 15 000 F », « Voir l'annonce »), événement relayé
+  relayToken: { type: String, index: true, sparse: true }, // lien « ne plus recevoir / retirer » envoyé à l'organisateur
+  contactOptOut: { type: Boolean, default: false },
+  interest: {
+    total: { type: Number, default: 0 },
+    pending: { type: Number, default: 0 }, // pas encore signalés à l'organisateur
+    lastNotifiedAt: Date,
+  },
   // Comment les participants paient un événement payant :
   //  - "whatsapp" : l'acheteur envoie une demande, discute avec l'organisateur sur WhatsApp,
   //    paie directement (MoMo, OM, espèces…), puis l'organisateur valide et le billet est émis ;

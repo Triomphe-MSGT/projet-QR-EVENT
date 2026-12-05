@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Clock, Heart, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
+  ArrowLeft, BadgeCheck, CalendarDays, Clock, ExternalLink, Megaphone, MessageCircle, Heart, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
 } from "lucide-react";
 import CategoryIcon from "../../categories/CategoryIcon";
 import EventCover from "../../../components/ui/EventCover";
@@ -19,12 +19,12 @@ import { useEventsPage, useRegisterToEvent, useToggleLikeEvent } from "../../../
 import { useUserProfile } from "../../../hooks/useUserProfile";
 import { useEventLocation } from "../../../hooks/useEventLocation";
 import { getEventTitle } from "../utils/eventFilters";
-import { formatEventLongDate, formatEventWhen, formatPrice, getEventId, isEventPast, isMultiDay } from "../utils/eventFormat";
+import { formatEventLongDate, formatEventWhen, formatPrice, getEventId, isEventPast, isMultiDay, priceLabelOf } from "../utils/eventFormat";
 import { eventStart, formatTimes, isHybrid, isOnline, isOnlineOnly } from "../utils/eventTime";
 import { eventShareUrl } from "../../organizer/eventValidation";
 import { Button } from "@/components/ui/button";
 import { startCheckout } from "../../../services/paymentService";
-import { joinEvent, regenerateInviteToken } from "../../../services/eventService";
+import { joinEvent, recordInterest, regenerateInviteToken } from "../../../services/eventService";
 import { useQueryClient } from "@tanstack/react-query";
 
 // La carte (Leaflet) est chargée seulement quand elle s'affiche
@@ -93,7 +93,17 @@ const EventDetails = ({ event, inviteKey }) => {
   const categoryOfEvent = idOf(event.category);
   const organizerOfEvent = idOf(event.organizer);
   const { data: sameCategory } = useEventsPage({ categories: categoryOfEvent, limit: 4 }, { enabled: Boolean(categoryOfEvent) });
-  const { data: byOrganizer } = useEventsPage({ organizer: organizerOfEvent, limit: 1 }, { enabled: Boolean(organizerOfEvent) });
+  const { data: byOrganizer } = useEventsPage({ organizer: organizerOfEvent, limit: 1 }, { enabled: Boolean(organizerOfEvent) && !event.relayed });
+  const [interestCount, setInterestCount] = useState(event.interestCount || 0);
+  const [interested, setInterested] = useState(false);
+  // « Je suis intéressé » : le lien s'ouvre tout de suite (pas de blocage de fenêtre), l'intérêt est compté en parallèle
+  const markInterest = () => {
+    if (interested) return;
+    setInterested(true);
+    recordInterest(getEventId(event))
+      .then((r) => setInterestCount(r.interestCount))
+      .catch(() => {});
+  };
   const register = useRegisterToEvent();
   const toggleLike = useToggleLikeEvent();
   const venue = !isOnlineOnly(event);
@@ -104,13 +114,17 @@ const EventDetails = ({ event, inviteKey }) => {
   const [ticketQr, setTicketQr] = useState(null);
   const [paying, setPaying] = useState(false);
   const isPaid = Number(event.price) > 0;
-  const viaWhatsapp = isPaid && event.paymentMode !== "online";
+  const viaWhatsapp = isPaid && !event.relayed && event.paymentMode !== "online";
   const ticket = ticketStateOf(event, !!ticketQr);
   const viewer = event.viewer || {};
   const online = isOnline(event);
 
   const title = getEventTitle(event);
-  const organizerName = event.organizer?.name || event.organizer?.nom || "Organisateur";
+  // Événement relayé : trouvé en ligne, l'organisateur n'est pas (encore) sur QR-Event
+  const relayed = Boolean(event.relayed);
+  const organizerName = relayed
+    ? event.externalOrganizer?.name || "Organisateur"
+    : event.organizer?.name || event.organizer?.nom || "Organisateur";
   const liked = !!event.likedByMe;
   const shareUrl = viewer.isOrganizer ? eventShareUrl(event) : window.location.href;
   const pageUrl = window.location.href;
@@ -118,7 +132,7 @@ const EventDetails = ({ event, inviteKey }) => {
   const { similar, organizerCount } = useMemo(
     () => ({
       similar: (sameCategory?.items || []).filter((e) => getEventId(e) !== getEventId(event)).slice(0, 3),
-      organizerCount: byOrganizer?.total || 0,
+      organizerCount: event.relayed ? 0 : byOrganizer?.total || 0,
     }),
     [sameCategory, byOrganizer, event]
   );
@@ -199,7 +213,14 @@ const EventDetails = ({ event, inviteKey }) => {
   };
 
   const disabled = ["past", "full", "pending", "organizer"].includes(ticket.kind) || register.isPending || paying;
-  const mainButton = (extra = "") => (
+  const mainButton = (extra = "") =>
+    relayed ? (
+      <Button asChild size="lg" className={extra}>
+        <a href={event.externalUrl} target="_blank" rel="noopener noreferrer" onClick={markInterest}>
+          <ExternalLink /> Je suis intéressé(e)
+        </a>
+      </Button>
+    ) : (
     <Button
       type="button"
       size="lg"
@@ -212,7 +233,7 @@ const EventDetails = ({ event, inviteKey }) => {
       {ticket.kind === "invite" && <UserPlus />}
       {ticket.label}
     </Button>
-  );
+    );
 
   const placesNote =
     event.placesLeft === 0 ? "Complet" : event.placesLeft != null && event.placesLeft <= FEW_PLACES ? `Plus que ${event.placesLeft} place${event.placesLeft > 1 ? "s" : ""}` : null;
@@ -262,6 +283,7 @@ const EventDetails = ({ event, inviteKey }) => {
                   {event.visibility === "private" && (
                     <span className="badge badge-glass"><Lock className="h-3.5 w-3.5" /> Sur invitation</span>
                   )}
+                  {relayed && <span className="badge badge-glass"><Megaphone className="h-3.5 w-3.5" /> Relayé par QR-Event</span>}
                 </div>
                 <h1 className="mt-3 text-[32px] font-extrabold leading-[1.05] text-white sm:text-5xl">{title}</h1>
                 <p className="mt-2 text-white/80">{formatEventLongDate(event)}{event.time ? ` · ${event.time}` : ""}</p>
@@ -336,6 +358,42 @@ const EventDetails = ({ event, inviteKey }) => {
                 </section>
               )}
 
+              {/* Événement relayé : explication, contact WhatsApp, source */}
+              {relayed && (
+                <section className="mt-6 rounded-3xl border border-ink-100 bg-white p-5 shadow-card">
+                  <p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-coral" /> Événement relayé par QR-Event</p>
+                  <p className="mt-1 text-sm text-ink-600">
+                    {organizerName} n'est pas encore sur QR-Event. Les billets et inscriptions se font sur son annonce ;
+                    en touchant « Je suis intéressé(e) », vous l'ouvrez et l'organisateur est informé de votre intérêt.
+                  </p>
+                  {interestCount > 0 && (
+                    <p className="mt-2 text-sm font-semibold text-coral">{interestCount} personne{interestCount > 1 ? "s" : ""} intéressée{interestCount > 1 ? "s" : ""}</p>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {mainButton()}
+                    {event.externalOrganizer?.whatsapp && (
+                      <Button asChild variant="outline" size="lg">
+                        <a
+                          href={`https://wa.me/${event.externalOrganizer.whatsapp}?text=${encodeURIComponent(
+                            `Bonjour, j'ai vu votre événement « ${title} » sur QR-Event (${pageUrl}). J'aimerais avoir plus d'informations.`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={markInterest}
+                        >
+                          <MessageCircle className="text-[#25D366]" /> WhatsApp
+                        </a>
+                      </Button>
+                    )}
+                  </div>
+                  {event.sourceUrl && event.sourceUrl !== event.externalUrl && (
+                    <p className="mt-3 text-xs text-ink-400">
+                      Source : <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{(() => { try { return new URL(event.sourceUrl).hostname; } catch { return event.sourceUrl; } })()}</a>
+                    </p>
+                  )}
+                </section>
+              )}
+
               {/* Organisateur */}
               <div className="card mt-6 flex items-center gap-3 p-4">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sunset font-display text-lg font-bold text-white">
@@ -392,7 +450,7 @@ const EventDetails = ({ event, inviteKey }) => {
             <div className="card sticky top-24 space-y-5 p-6 shadow-lift">
               <div>
                 <p className="text-sm text-ink-500">Prix</p>
-                <p className="font-display text-3xl font-extrabold">{formatPrice(event.price)}</p>
+                <p className="font-display text-3xl font-extrabold">{priceLabelOf(event)}</p>
                 {placesNote && <p className={`mt-1 text-sm font-semibold ${event.placesLeft === 0 ? "text-red-600" : "text-coral"}`}>{placesNote}</p>}
               </div>
               <div className="space-y-2 text-sm text-ink-700">
@@ -405,7 +463,9 @@ const EventDetails = ({ event, inviteKey }) => {
               </div>
               {mainButton("w-full")}
               <p className="text-center text-xs text-ink-500">
-                {ticket.kind === "invite"
+                {relayed
+                  ? "Billets et inscriptions sur le site de l'organisateur. Il est informé de votre intérêt."
+                  : ticket.kind === "invite"
                   ? "Événement sur invitation : l'organisateur valide chaque demande."
                   : isOnlineOnly(event)
                     ? "Bouton « Rejoindre » disponible 15 minutes avant le début."
@@ -438,7 +498,7 @@ const EventDetails = ({ event, inviteKey }) => {
       <div className="fixed inset-x-3 z-40 rounded-full border border-white/60 bg-white/85 py-2 pl-5 pr-2 shadow-float backdrop-blur-xl md:hidden" style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="font-display text-lg font-extrabold leading-tight">{placesNote === "Complet" ? "Complet" : formatPrice(event.price)}</p>
+            <p className="font-display text-lg font-extrabold leading-tight">{placesNote === "Complet" ? "Complet" : priceLabelOf(event)}</p>
             <p className="text-xs text-ink-500">{formatEventWhen(event)}</p>
           </div>
           {mainButton("min-w-[150px]")}

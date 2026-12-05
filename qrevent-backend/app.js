@@ -34,7 +34,7 @@ app.set("trust proxy", 1);
 
 app.use(cors());
 // On garde le corps brut : nécessaire pour vérifier la signature des webhooks de paiement.
-app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
+app.use(express.json({ limit: "1mb", verify: (req, res, buf) => { req.rawBody = buf; } }));
 // Vérification de disponibilité (ping anti-mise en veille, supervision). Ne touche pas la base.
 app.get("/api/health", (req, res) =>
   res.json({ status: "ok", uptime: Math.round(process.uptime()), email: require("./services/emailService").getEmailStatus?.() ?? null })
@@ -53,6 +53,7 @@ app.use("/api/geocode", geocodeRoutes);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/payments", paymentsRouter);
 app.use("/api/invitations", invitationsRouter);
+app.use("/api/relay", require("./routes/relay"));
 
 // Retour du guichet de paiement : un fournisseur peut y revenir en POST ; la page React
 // ne se charge qu'en GET, on redirige donc vers la même adresse en GET.

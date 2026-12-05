@@ -2,7 +2,7 @@ import { Heart, MapPin } from "lucide-react";
 import EventCover from "./EventCover";
 import CategoryIcon from "../../features/categories/CategoryIcon";
 import { getEventTitle, getEventPlace } from "../../features/events/utils/eventFilters";
-import { formatEventWhen, formatPrice, getCategoryName, getDateBadge } from "../../features/events/utils/eventFormat";
+import { formatEventWhen, getCategoryName, getDateBadge, priceLabelOf } from "../../features/events/utils/eventFormat";
 
 /** Pastille de date en verre dépoli (jour + mois). */
 export const DateBadge = ({ event, className = "" }) => {
@@ -52,7 +52,7 @@ const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice =
             {getEventPlace(event)}
           </p>
         </div>
-        {showPrice && <span className="whitespace-nowrap rounded-full bg-ink-100 px-2.5 py-1 text-xs font-semibold text-ink-900">{formatPrice(event.price)}</span>}
+        {showPrice && <span className="whitespace-nowrap rounded-full bg-ink-100 px-2.5 py-1 text-xs font-semibold text-ink-900">{priceLabelOf(event)}</span>}
       </article>
     );
   }
@@ -64,7 +64,7 @@ const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice =
         <div className="absolute inset-0 bg-fade-b" />
         <div className="absolute left-4 right-4 top-4 flex items-start justify-between">
           <DateBadge event={event} />
-          <span className="badge badge-glass">{formatPrice(event.price)}</span>
+          <span className="badge badge-glass">{priceLabelOf(event)}</span>
         </div>
         <div className="absolute inset-x-0 bottom-0 p-5">
           {category && <span className="badge badge-glass mb-2"><CategoryIcon category={event.category} className="h-3.5 w-3.5" /> {category}</span>}
@@ -87,7 +87,7 @@ const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice =
         <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-card backdrop-blur">
           <Heart className={`h-4 w-4 ${(liked ?? event?.likedByMe) ? "fill-coral text-coral" : "text-ink-700"}`} />
         </span>
-        {showPrice && <span className="badge absolute bottom-3 left-3 bg-ink-950/80 text-white backdrop-blur">{formatPrice(event.price)}</span>}
+        {showPrice && <span className="badge absolute bottom-3 left-3 bg-ink-950/80 text-white backdrop-blur">{priceLabelOf(event)}</span>}
       </div>
       <div className="mt-3 space-y-1 px-1">
         <h3 className="line-clamp-2 font-sans text-[17px] font-semibold leading-snug text-ink-950">{title}</h3>

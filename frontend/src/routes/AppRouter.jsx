@@ -39,6 +39,8 @@ const AccountSettingsPage = lazy(() => import("../pages/user/AccountSettingsPage
 const ForgotPasswordPage = lazy(() => import("../pages/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("../pages/auth/ResetPasswordPage"));
 const LegalPage = lazy(() => import("../pages/public/LegalPage"));
+const RelayEventsPage = lazy(() => import("../pages/admin/RelayEventsPage"));
+const RelayLinkPage = lazy(() => import("../pages/public/RelayLinkPage"));
 const NotFoundPage = lazy(() => import("../pages/public/NotFoundPage"));
 const PaymentReturnPage = lazy(() => import("../pages/participant/PaymentReturnPage"));
 const InvitationPage = lazy(() => import("../pages/public/InvitationPage"));
@@ -161,6 +163,16 @@ const AppRouter = () => {
             </PrivateRoute>
           }
         />
+        <Route
+          path="/admin/relais"
+          element={
+            <PrivateRoute allowedRoles={["Administrateur"]}>
+              <RelayEventsPage />
+            </PrivateRoute>
+          }
+        />
+        {/* Lien envoyé à l'organisateur d'un événement relayé (sans compte) */}
+        <Route path="/relais/:token" element={<RelayLinkPage />} />
         <Route
           path="/account-settings"
           element={

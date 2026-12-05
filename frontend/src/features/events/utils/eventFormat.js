@@ -58,6 +58,15 @@ export const formatPrice = (price) => {
   return `${Number(price).toLocaleString("fr-FR").replace(/\s/g, " ")} F`;
 };
 
+/** Prix à afficher : pour un événement relayé, le prix tel qu'annoncé par l'organisateur. */
+export const priceLabelOf = (event) => {
+  if (event?.relayed) {
+    if (event.priceInfo) return event.priceInfo;
+    return event.price != null ? formatPrice(event.price) : "Voir l'annonce";
+  }
+  return formatPrice(event?.price);
+};
+
 /**
  * Vrai si l'heure de début est dépassée (fin de journée si l'heure est absente).
  * Un événement sur plusieurs jours n'est terminé qu'après son dernier jour :

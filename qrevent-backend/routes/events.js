@@ -194,6 +194,12 @@ router.delete(
 router.get("/:id", userExtractor, eventsController.getEventById);
 
 /**
+ * POST /api/events/:id/interest
+ * Événement relayé : « Je suis intéressé » (compté une fois par personne) → lien de l'annonce d'origine
+ */
+router.post("/:id/interest", userExtractor, require("../controllers/relay").interest);
+
+/**
  * PUT /api/events/:id
  * Met à jour un événement spécifique
  * Accessible uniquement par les administrateurs et organisateurs

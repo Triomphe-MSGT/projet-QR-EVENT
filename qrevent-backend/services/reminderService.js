@@ -102,6 +102,12 @@ const runReminderCycle = async (io, now = new Date()) => {
       }
     }
   }
+  // Événements relayés : e-mails d'intérêt en attente (au plus un par jour et par organisateur)
+  try {
+    sent += await require("./relayService").flushDue(now);
+  } catch (err) {
+    logger.error("E-mails d'intérêt :", err.message);
+  }
   return sent;
 };
 

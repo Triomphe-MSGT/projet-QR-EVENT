@@ -128,3 +128,11 @@
   L'accueil ne charge que les 60 prochains événements ; la page d'un événement ne charge plus tout le catalogue.
   Sans `page` ni `limit`, l'ancienne réponse (liste complète) reste disponible pour les anciennes versions de l'appli.
 - `GET /api/health` indique l'état de l'envoi des e-mails (Brevo configuré ou non, dernière erreur).
+
+## Événements relayés (voir `RELAIS.md`)
+- Page administrateur `/admin/relais` : **recherche en ligne** (Brave Search + Claude) ou **import Excel/CSV/PDF**,
+  liste à vérifier et cocher, publication en un clic ; doublons et événements passés écartés.
+- Fiche événement : vrai nom de l'organisateur, « Relayé par QR-Event », bouton **« Je suis intéressé(e) »** qui
+  ouvre l'annonce d'origine, bouton WhatsApp avec message prêt ; pas d'inscription ni de billet.
+- L'organisateur reçoit un **e-mail** (au plus un par jour) avec le nombre d'intéressés et un lien pour arrêter
+  les e-mails ou retirer l'événement (`/relais/:code`).

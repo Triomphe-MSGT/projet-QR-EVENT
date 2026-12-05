@@ -57,6 +57,7 @@ const startCheckout = async ({ eventId, userId, body, notifyUrl, returnUrl, io }
   if (!user) throw notFound("Utilisateur non trouvé.");
 
   const amount = Number(event.price);
+  if (event.relayed) throw badRequest("Cet événement est relayé par QR-Event : les billets se prennent sur le site de l'organisateur.");
   if (!(amount > 0)) throw badRequest("Cet événement est gratuit : inscrivez-vous directement.");
   if (lastDayOf(event) < new Date()) throw badRequest("Cet événement est terminé.");
   if (inscriptionService.isParticipant(event, user._id)) throw conflict("Vous avez déjà un billet pour cet événement.");

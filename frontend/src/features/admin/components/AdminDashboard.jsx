@@ -5,7 +5,8 @@ import UserManagement from "./UserManagement";
 import EventManagement from "./EventManagement";
 import CategoryManagement from "./CategoryManagement";
 import { useAdminStats } from "../../../hooks/useAdmin";
-import { BarChart3, Calendar, Download, Grid, Loader2, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, Calendar, Download, Grid, Loader2, Megaphone, ShieldCheck, Users } from "lucide-react";
+import { Link } from "react-router-dom";
 import UserCards from "./UserCards";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadAdminReport } from "../../../services/dashboardService";
@@ -51,7 +52,8 @@ const AdminDashboard = () => {
           <p className="text-sm text-ink-500">Administration</p>
           <h1 className="page-title">Vue d'ensemble</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm"><Link to="/admin/relais"><Megaphone className="h-4 w-4" /> Événements relayés</Link></Button>
           {["pdf", "csv"].map((format) => (
             <Button key={format} type="button" disabled={isDownloading} onClick={() => handleDownload(format)} variant="outline" size="sm">
               {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Rapport {format.toUpperCase()}
