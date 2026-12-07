@@ -1,35 +1,42 @@
 import { Search, MapPin, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Recherche « quoi + où » : pilule flottante sur ordinateur, carte compacte sur mobile. */
+/**
+ * Recherche « quoi + où ».
+ * Téléphone : une seule ligne compacte (mot-clé, ville, bouton loupe), comme un champ de recherche d'application.
+ * Ordinateur : pilule flottante avec bouton « Rechercher ».
+ */
 const SearchBar = ({ query, setQuery, city, setCity, onSubmit }) => (
   <form
     role="search"
     onSubmit={onSubmit}
-    className="flex flex-col gap-1 rounded-3xl border border-white bg-white/90 p-2 shadow-float backdrop-blur-xl sm:flex-row sm:items-center sm:rounded-full sm:p-2"
+    className="flex items-center gap-1 rounded-full border border-ink-100 bg-white p-1 shadow-card sm:border-white sm:bg-white/90 sm:p-2 sm:shadow-float sm:backdrop-blur-xl"
   >
-    <label className="flex flex-1 items-center gap-3 rounded-2xl px-3 py-2.5 sm:py-2">
-      <Search className="h-5 w-5 shrink-0 text-coral" />
+    <label className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 sm:gap-3 sm:py-2">
+      <Search className="h-[18px] w-[18px] shrink-0 text-coral sm:h-5 sm:w-5" />
       <span className="sr-only">Événement</span>
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Rechercher un événement"
-        className="w-full bg-transparent text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-ink-400"
+        placeholder="Rechercher"
+        className="w-full min-w-0 bg-transparent text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-ink-400"
       />
     </label>
-    <span className="mx-3 h-px bg-ink-100 sm:mx-0 sm:h-7 sm:w-px" />
-    <label className="flex flex-1 items-center gap-3 rounded-2xl px-3 py-2.5 sm:py-2">
-      <MapPin className="h-5 w-5 shrink-0 text-coral" />
+    <span className="h-6 w-px shrink-0 bg-ink-100 sm:h-7" />
+    <label className="flex w-[34%] min-w-0 items-center gap-1.5 px-2 py-1.5 sm:w-auto sm:flex-1 sm:gap-3 sm:px-3 sm:py-2">
+      <MapPin className="h-[18px] w-[18px] shrink-0 text-coral sm:h-5 sm:w-5" />
       <span className="sr-only">Ville</span>
       <input
         value={city}
         onChange={(e) => setCity(e.target.value)}
         placeholder="Ville"
-        className="w-full bg-transparent text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-ink-400"
+        className="w-full min-w-0 bg-transparent text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-ink-400"
       />
     </label>
-    <Button type="submit" size="lg" className="mt-1 sm:mt-0">
+    <Button type="submit" size="icon" aria-label="Lancer la recherche" className="h-10 w-10 shrink-0 rounded-full sm:hidden">
+      <Search className="h-[18px] w-[18px]" />
+    </Button>
+    <Button type="submit" size="lg" className="hidden sm:inline-flex">
       Rechercher <ArrowRight className="h-4 w-4" />
     </Button>
   </form>

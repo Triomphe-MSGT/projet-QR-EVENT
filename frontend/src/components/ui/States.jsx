@@ -50,7 +50,7 @@ export const CardSkeleton = ({ count = 3, layout = "card" }) => (
 
 /** Titre de section avec lien « Tout voir » facultatif. */
 export const SectionHeader = ({ title, subtitle, action }) => (
-  <div className="mb-5 flex items-end justify-between gap-4">
+  <div className="mb-3 flex items-end justify-between gap-4 sm:mb-5">
     <div>
       <h2 className="section-title">{title}</h2>
       {subtitle && <p className="mt-0.5 text-sm text-ink-500">{subtitle}</p>}

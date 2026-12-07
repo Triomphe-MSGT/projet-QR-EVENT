@@ -64,7 +64,7 @@ const EventListPage = () => {
   return (
     <MainLayout noPadding title="Explorer">
       {/* Barre de recherche collante */}
-      <div className="sticky top-14 z-30 border-b border-ink-100/70 bg-[#FAFAFB]/85 backdrop-blur-xl md:top-[68px]">
+      <div className="stick-under-appbar sticky z-30 border-b border-ink-100/70 bg-[#FAFAFB] md:bg-[#FAFAFB]/85 md:backdrop-blur-xl">
         <div className="page space-y-3 py-3">
           <div className="flex items-center gap-2">
             {categoryName && (

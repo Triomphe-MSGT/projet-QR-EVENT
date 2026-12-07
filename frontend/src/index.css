@@ -54,8 +54,41 @@
   }
 }
 
+/* ------------------------------------------------------------------
+   Barres de l'application (mobile) : la page ne passe jamais sous
+   la barre d'état du téléphone (heure, réseau) ni sous la barre de gestes.
+   ------------------------------------------------------------------ */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --appbar: 3.5rem;   /* barre du haut */
+  --tabbar: 4rem;     /* barre d'onglets du bas */
+}
+@media (min-width: 768px) {
+  :root { --appbar: 68px; --tabbar: 0px; }
+}
+
 @layer components {
   .page { @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8; }
+
+  /* Décalages sous la barre du haut (hauteur de la barre + barre d'état) */
+  .offset-appbar { padding-top: calc(var(--appbar) + var(--sat)); }
+  .offset-appbar-page { padding-top: calc(var(--appbar) + var(--sat) + 1.5rem); }
+  .offset-immersive { padding-top: 0; }
+  @media (min-width: 768px) {
+    .offset-appbar-page { padding-top: calc(var(--appbar) + 1.75rem); }
+    .offset-immersive { padding-top: var(--appbar); }
+  }
+  /* Espace sous le contenu pour la barre d'onglets */
+  .offset-tabbar { padding-bottom: calc(var(--tabbar) + var(--sab) + 1.5rem); }
+  @media (min-width: 768px) { .offset-tabbar { padding-bottom: 0; } }
+  /* Section dont le fond remonte sous la barre du haut */
+  .under-appbar { margin-top: calc(-1 * (var(--appbar) + var(--sat))); padding-top: calc(var(--appbar) + var(--sat)); }
+  /* Élément collant juste au-dessus de la barre d'onglets */
+  .stick-above-tabbar { bottom: calc(var(--tabbar) + var(--sab) + 0.75rem); }
+  @media (min-width: 768px) { .stick-above-tabbar { bottom: 1rem; } }
+  /* Élément collant juste sous la barre du haut */
+  .stick-under-appbar { top: calc(var(--appbar) + var(--sat)); }
   .page-title { @apply font-display text-[28px] font-extrabold leading-tight sm:text-4xl; }
   .section-title { @apply font-display text-xl font-bold sm:text-2xl; }
   .eyebrow { @apply text-xs font-semibold uppercase tracking-[.14em] text-coral; }

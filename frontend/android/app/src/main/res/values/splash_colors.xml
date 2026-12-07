@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Couleur de fond de l'écran de démarrage (identique à l'écran de chargement de l'app) -->
+    <color name="splash_background">#1D0B19</color>
+</resources>

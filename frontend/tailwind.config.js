@@ -61,6 +61,10 @@ export default {
           "0%": { transform: "translateY(100%)" },
           "100%": { transform: "translateY(0)" },
         },
+        "splash-bar": {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(300%)" },
+        },
       },
       backgroundImage: {
         sunset: "linear-gradient(135deg, #FF8A1F 0%, #FF4D3D 55%, #E6246E 100%)",
@@ -70,6 +74,7 @@ export default {
         "scan-laser": "scan-laser 2.5s linear infinite alternate",
         "fade-up": "fade-up .25s ease-out both",
         "sheet-up": "sheet-up .3s cubic-bezier(.2,.8,.2,1) both",
+        "splash-bar": "splash-bar 1.1s ease-in-out infinite",
       },
     },
   },

@@ -17,6 +17,7 @@ import OrganizerBanner from "../../features/home/components/OrganizerBanner";
 import CategoryRail from "../../features/home/components/CategoryRail";
 import HeroTicket from "../../features/home/components/HeroTicket";
 import { PERIODS } from "../../features/home/periods";
+import { firstNameOf, salutationFor, todayLabel } from "../../features/home/greeting";
 import { Button } from "@/components/ui/button";
 
 const FEATURED_COUNT = 3;
@@ -24,7 +25,6 @@ const UPCOMING_COUNT = 8;
 // L'accueil ne télécharge que les 60 prochains événements (et non plus tout le catalogue)
 const HOME_LIMIT = 60;
 
-const firstName = (user) => (user?.name || user?.nom || "").split(" ")[0];
 
 /**
  * Accueil : recherche, catégories, filtre de période,
@@ -56,21 +56,25 @@ const HomePage = () => {
     navigate(`/events?${params.toString()}`);
   };
 
-  const name = firstName(user);
+  const name = firstNameOf(user);
   const isCreator = user?.role === "Organisateur" || user?.role === "Administrateur";
 
   return (
     <MainLayout noPadding>
       {/* En-tête : halo dégradé, titre, recherche */}
-      <section className="aurora -mt-14 pt-14 md:-mt-[68px] md:pt-[68px]">
-        <div className="page grid items-center gap-10 pb-8 pt-6 md:pb-14 md:pt-14 lg:grid-cols-[1fr_340px]">
+      <section className="aurora under-appbar">
+        <div className="page grid items-center gap-10 pb-5 pt-4 md:pb-14 md:pt-14 lg:grid-cols-[1fr_340px]">
           <div>
-            {name && <p className="text-sm font-medium text-ink-500">Bonjour {name}</p>}
-            <h1 className="mt-1 max-w-3xl text-[34px] font-extrabold leading-[1.05] sm:text-6xl">
+            <p className="text-[15px] font-semibold text-ink-900">
+              {salutationFor()}
+              {name && `, ${name}`}
+            </p>
+            <p className="text-xs text-ink-500">{todayLabel()}</p>
+            <h1 className="mt-3 max-w-3xl text-[26px] font-extrabold leading-[1.1] sm:text-6xl sm:leading-[1.05]">
               Vivez les meilleurs moments <span className="text-gradient">près de chez vous</span>
             </h1>
-            <p className="mt-3 max-w-xl text-ink-500 sm:text-lg">Concerts, ateliers, salons, festivals : réservez en un geste et entrez avec votre billet QR.</p>
-            <div className="mt-6 max-w-3xl">
+            <p className="mt-2 hidden max-w-xl text-ink-500 sm:mt-3 sm:block sm:text-lg">Concerts, ateliers, salons, festivals : réservez en un geste et entrez avec votre billet QR.</p>
+            <div className="mt-4 max-w-3xl sm:mt-6">
               <SearchBar query={query} setQuery={setQuery} city={city} setCity={setCity} onSubmit={submitSearch} />
             </div>
           </div>
@@ -78,7 +82,7 @@ const HomePage = () => {
         </div>
       </section>
 
-      <div className="page space-y-12 pb-6 md:space-y-16">
+      <div className="page space-y-8 pb-6 md:space-y-16">
         {(categories || []).length > 0 && (
           <section>
             <CategoryRail categories={categories} onSelect={(id) => navigate(`/events?categories=${id}`)} />
@@ -95,7 +99,7 @@ const HomePage = () => {
               </Link>
             }
           />
-          <div className="mb-5">
+          <div className="mb-4 sm:mb-5">
             <ChipRow label="Période" items={PERIODS} activeKey={period} onSelect={setPeriod} />
           </div>
           {isLoading ? (
@@ -125,9 +129,9 @@ const HomePage = () => {
         {next.length > 0 && (
           <section>
             <SectionHeader title="Prochainement" subtitle="Les dates qui arrivent" />
-            <div className="card divide-y divide-ink-100 px-4 sm:hidden">
+            <div className="card divide-y divide-ink-100 px-3 sm:hidden">
               {next.map((event) => (
-                <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3.5" />
+                <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-2.5" />
               ))}
             </div>
             <div className="hidden gap-x-6 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-4">
