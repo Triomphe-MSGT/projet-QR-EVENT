@@ -49,7 +49,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("Accueil", () => {
   test("salue l'utilisateur par son prénom", () => {
     renderHome();
-    expect(screen.getByText(/Bonjour Awa/)).toBeInTheDocument();
+    expect(screen.getByText(/(Bonjour|Bonsoir), Awa/)).toBeInTheDocument();
   });
 
   test("« À la une » montre les 3 prochains événements, triés, sans les événements passés", () => {
@@ -90,7 +90,7 @@ describe("Accueil", () => {
 
   test("la recherche ouvre Explorer avec le texte et la ville", () => {
     renderHome();
-    fireEvent.change(screen.getByPlaceholderText("Rechercher un événement"), { target: { value: "jazz" } });
+    fireEvent.change(screen.getByPlaceholderText("Rechercher"), { target: { value: "jazz" } });
     fireEvent.change(screen.getByPlaceholderText("Ville"), { target: { value: "Douala" } });
     fireEvent.click(screen.getByRole("button", { name: "Rechercher" }));
     expect(screen.getByText("Page liste?query=jazz&city=Douala")).toBeInTheDocument();

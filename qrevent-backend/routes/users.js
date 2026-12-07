@@ -57,13 +57,14 @@ router.post(
   uploadUserAvatar
 );
 
-// --- Routes réservées aux administrateurs et organisateurs ---
+// --- Routes réservées aux administrateurs ---
+// (gestion des comptes : un organisateur ne doit ni lister, ni créer, ni modifier les comptes des autres)
 
 // GET /api/users/
 router.get(
   "/",
   userExtractor,
-  authorize(["administrateur", "Organisateur"]),
+  authorize(["Administrateur"]),
   getAllUsers
 );
 
@@ -71,7 +72,7 @@ router.get(
 router.get(
   "/:id",
   userExtractor,
-  authorize(["administrateur", "Organisateur"]),
+  authorize(["Administrateur"]),
   getUserById
 );
 
@@ -79,7 +80,7 @@ router.get(
 router.post(
   "/",
   userExtractor,
-  authorize(["administrateur", "Organisateur"]),
+  authorize(["Administrateur"]),
   upload.single("image"),
   createUser
 );
@@ -93,7 +94,7 @@ router.post(
 router.put(
   "/:id",
   userExtractor,
-  authorize(["administrateur", "Organisateur"]),
+  authorize(["Administrateur"]),
   upload.single("image"),
   updateUser
 );

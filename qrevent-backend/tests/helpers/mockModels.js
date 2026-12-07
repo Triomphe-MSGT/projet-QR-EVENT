@@ -13,6 +13,7 @@ const query = (result) => {
     sort: jest.fn(() => q),
     lean: jest.fn(() => q),
     select: jest.fn(() => q),
+    collation: jest.fn(() => q),
     limit: jest.fn(() => q),
     skip: jest.fn(() => q),
     then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),

@@ -1,54 +1,41 @@
 const qrcode = require("qrcode");
 const crypto = require("crypto");
+const { sealTicket } = require("./ticketCrypto");
 
-// Génère un token unique pour l'inscription
-const generateUniqueToken = () => {
-  return crypto.randomBytes(32).toString("hex"); // 64 caractères hexadécimaux
-};
+/** Jeton unique et non devinable d'un billet (64 caractères hexadécimaux). */
+const generateUniqueToken = () => crypto.randomBytes(32).toString("hex");
 
-// Génère une image QR code à partir d'un payload JSON
+/** Image PNG (data URL) d'un QR code. */
 const generateQRCodeImage = async (payload) => {
   try {
-    return await qrcode.toDataURL(payload);
+    return await qrcode.toDataURL(payload, { errorCorrectionLevel: "M", margin: 1 });
   } catch (err) {
     console.error("Erreur lors de la génération du QR code:", err);
     throw new Error("Impossible de générer le QR code.");
   }
 };
 
-const generateQRCodeForInscription = async (
-  participantFormData,
-  event,
-  user
-) => {
-  try {
-    const token = generateUniqueToken();
-
-    // Contenu encodé dans le QR code
-    const payload = JSON.stringify({
-      token,
-      eventId: event._id,
-      userId: user._id,
-      eventName: event.name,
-      participant: {
-        ...participantFormData, 
-      },
-    });
-
-    const qrCodeImage = await generateQRCodeImage(payload);
-
-    return { qrCodeImage, token };
-  } catch (err) {
-    console.error(
-      "Erreur lors de la génération du QR code pour l'inscription :",
-      err
-    );
-    throw new Error("Impossible de générer le QR code.");
-  }
+/**
+ * Billet d'une inscription : jeton unique + image du QR code.
+ * Le QR ne contient que des données chiffrées (jeton et événement) : aucune donnée
+ * personnelle n'y figure, et seul le serveur peut le lire (voir ticketCrypto).
+ *
+ * @param {object} _participant données du porteur (non encodées dans le QR ; gardé pour compatibilité d'appel)
+ * @param {{ _id: any }} event
+ * @returns {Promise<{ qrCodeImage: string, token: string }>}
+ */
+const generateQRCodeForInscription = async (_participant, event) => {
+  const token = generateUniqueToken();
+  const qrCodeImage = await generateQRCodeImage(sealTicket({ token, eventId: String(event._id) }));
+  return { qrCodeImage, token };
 };
+
+/** Régénère l'image d'un billet existant (même jeton), au format chiffré. */
+const buildTicketImage = (token, eventId) => generateQRCodeImage(sealTicket({ token, eventId: String(eventId) }));
 
 module.exports = {
   generateUniqueToken,
   generateQRCodeImage,
   generateQRCodeForInscription,
+  buildTicketImage,
 };

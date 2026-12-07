@@ -36,7 +36,10 @@ const Navbar = ({ hideOnMobile = false }) => {
   const desktopLinks = tabs.filter((t) => t.path !== "/user-profile" && t.path !== "/login");
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-40 border-b border-ink-100/70 bg-white/75 backdrop-blur-xl ${hideOnMobile ? "hidden md:block" : ""}`}>
+    <header
+      className={`fixed inset-x-0 top-0 z-40 border-b border-ink-100 bg-white md:border-ink-100/70 md:bg-white/75 md:backdrop-blur-xl ${hideOnMobile ? "hidden md:block" : ""}`}
+      style={{ paddingTop: "var(--sat)" }}
+    >
       <div className="page flex h-14 items-center gap-6 md:h-[68px]">
         <HomeLogo />
 

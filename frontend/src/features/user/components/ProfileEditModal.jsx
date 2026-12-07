@@ -64,7 +64,8 @@ const ProfileEditModal = ({ user, onClose, onUpdate, onUploadPhoto, isUpdating, 
         </div>
         <div>
           <Label htmlFor="pf-email">Email</Label>
-          <Input id="pf-email" name="email" type="email" value={form.email} onChange={change} autoComplete="email" />
+          <Input id="pf-email" name="email" type="email" value={form.email} readOnly disabled autoComplete="email" aria-describedby="pf-email-hint" />
+          <p id="pf-email-hint" className="mt-1 text-xs text-ink-500">Pour changer d'adresse e-mail, contactez le support.</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>

@@ -12,11 +12,12 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle";
  */
 const MainLayout = ({ children, noPadding = false, immersive = false, hideTabs = false, title }) => {
   useDocumentTitle(title);
-  const top = noPadding ? (immersive ? "md:pt-16" : "pt-14 md:pt-16") : "pt-20 md:pt-24";
+  // Hauteurs calculées en CSS (index.css) : barre du haut + barre d'état du téléphone
+  const top = noPadding ? (immersive ? "offset-immersive" : "offset-appbar") : "offset-appbar-page";
   return (
   <div className="flex min-h-screen flex-col">
     <Navbar hideOnMobile={immersive} />
-    <main className={`flex-grow ${top} ${hideTabs ? "pb-28 md:pb-24" : "pb-28 md:pb-0"} ${noPadding ? "" : "page"}`}>
+    <main className={`flex-grow ${top} ${hideTabs ? "pb-28 md:pb-24" : "offset-tabbar"} ${noPadding ? "" : "page"}`}>
       {children}
     </main>
     <Footer />

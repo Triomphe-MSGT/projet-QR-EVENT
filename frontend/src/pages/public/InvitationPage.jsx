@@ -164,7 +164,7 @@ const InvitationPage = () => {
                         const holder = c.name || `Accompagnant ${i + 1}`;
                         const label = `Accompagnant de ${invitation.name}`;
                         return (
-                          <div key={c.qrCodeToken || i} className="flex w-full flex-col items-center">
+                          <div key={i} className="flex w-full flex-col items-center">
                             <TicketVisual event={event} qrImage={c.qrCodeImage} holder={holder} label={label} />
                             {c.qrCodeImage && <TicketActions ticket={{ event, qrImage: c.qrCodeImage, holder, label }} />}
                             {c.checkedIn && <p className="mt-2 text-sm font-medium text-emerald-700">Déjà entré.</p>}

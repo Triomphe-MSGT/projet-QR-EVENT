@@ -1,46 +1,52 @@
+/**
+ * Crée ou promeut un compte administrateur.
+ *
+ * Usage : ADMIN_EMAIL=... ADMIN_PASSWORD=... ADMIN_NAME=... node scripts/createAdmin.js
+ * Aucun identifiant n'est écrit dans le code : ils viennent de l'environnement.
+ */
 require("dotenv").config();
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const User = require("../models/user");
 const config = require("../utils/config");
+const { isValidPassword, PASSWORD_POLICY_MESSAGE } = require("../utils/password");
+
+const BCRYPT_ROUNDS = 12;
 
 const createAdmin = async () => {
+  const email = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || "";
+  const nom = (process.env.ADMIN_NAME || "Administrateur").trim();
+
+  if (!email || !password) {
+    console.error("ADMIN_EMAIL et ADMIN_PASSWORD sont requis (variables d'environnement).");
+    process.exitCode = 1;
+    return;
+  }
+  if (!isValidPassword(password)) {
+    console.error(PASSWORD_POLICY_MESSAGE);
+    process.exitCode = 1;
+    return;
+  }
+
   try {
-    console.log("Connecting to MongoDB...");
     await mongoose.connect(config.MONGODB_URI);
-    console.log("Connected.");
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const existing = await User.findOne({ email }).collation({ locale: "en", strength: 2 });
 
-    const email = "triomphe1980@gmail.com";
-    const password = "password123";
-    const nom = "triomphe";
-
-    const existingUser = await User.findOne({ email });
-
-    if (existingUser) {
-      console.log("User found. Updating to Administrator...");
-      const passwordHash = await bcrypt.hash(password, 10);
-      existingUser.passwordHash = passwordHash;
-      existingUser.role = "Administrateur";
-      existingUser.nom = nom;
-      await existingUser.save();
-      console.log("User updated successfully.");
+    if (existing) {
+      Object.assign(existing, { passwordHash, role: "Administrateur", nom, emailVerified: true });
+      await existing.save();
+      console.log("Compte existant promu administrateur.");
     } else {
-      console.log("User not found. Creating new Administrator...");
-      const passwordHash = await bcrypt.hash(password, 10);
-      const newUser = new User({
-        nom,
-        email,
-        passwordHash,
-        role: "Administrateur",
-      });
-      await newUser.save();
-      console.log("Admin user created successfully.");
+      await new User({ nom, email, passwordHash, role: "Administrateur", emailVerified: true }).save();
+      console.log("Compte administrateur créé.");
     }
-
-    mongoose.connection.close();
   } catch (error) {
-    console.error("Error:", error);
-    mongoose.connection.close();
+    console.error("Erreur :", error.message);
+    process.exitCode = 1;
+  } finally {
+    await mongoose.connection.close();
   }
 };
 

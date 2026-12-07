@@ -1,24 +1,46 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const mongoose = require("mongoose");
+const { OAuth2Client } = require("google-auth-library");
 const User = require("../../models/user");
 const Invitation = require("../../models/invitation");
-const { OAuth2Client } = require("google-auth-library");
 const config = require("../../utils/config");
-const crypto = require("crypto");
 const { sendEmail } = require("../../services/emailService");
+const verification = require("../../services/emailVerificationService");
+const { PASSWORD_POLICY_MESSAGE, isValidPassword } = require("../../utils/password");
 
-// Client OAuth2 pour la connexion via Google
 const client = new OAuth2Client(config.GOOGLE_CLIENT_ID);
 
 const TOKEN_TTL = "7d";
-const BCRYPT_ROUNDS = 10;
-const { PASSWORD_POLICY_MESSAGE, isValidPassword: validatePassword } = require("../../utils/password");
+const BCRYPT_ROUNDS = 12;
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+// Recherche d'e-mail insensible à la casse (comptes créés avant la normalisation)
+const EMAIL_COLLATION = { locale: "en", strength: 2 };
 
-/**
- * Réponse d'authentification commune (inscription, connexion, Google) :
- * signe le JWT et retire le hash du mot de passe de l'utilisateur renvoyé.
- */
+const MSG = {
+  BAD_CREDENTIALS: "Email ou mot de passe incorrect.",
+  CODE_SENT: "Un code de vérification a été envoyé à votre adresse e-mail.",
+  CODE_RESENT: "Si un compte est en attente de vérification, un nouveau code a été envoyé.",
+  NOT_VERIFIED: "Confirmez votre adresse e-mail avec le code reçu par e-mail.",
+  CODE_INVALID: "Code incorrect.",
+  CODE_EXPIRED: "Ce code a expiré. Demandez un nouveau code.",
+  CODE_LOCKED: "Trop d'essais. Demandez un nouveau code.",
+  RESET_SENT: "Si un compte existe pour cette adresse, un e-mail de réinitialisation a été envoyé.",
+};
+
+// --- Outils -----------------------------------------------------------------
+
+const normalizeEmail = (email) => (typeof email === "string" ? email.trim().toLowerCase() : "");
+const isEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+const findByEmail = (email, select = "") => User.findOne({ email }).collation(EMAIL_COLLATION).select(select);
+
+const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
+
+/** Compte créé avec la vérification par code et pas encore confirmé. Les anciens comptes (champ absent) passent. */
+const isUnverified = (user) => user.emailVerified === false;
+
 /**
  * Rattache au compte les invitations envoyées à son adresse e-mail : un invité qui crée
  * un compte (ou se connecte) retrouve ses billets d'invitation dans « Billets ».
@@ -29,94 +51,117 @@ const linkInvitations = (user) => {
     .catch((err) => console.warn("Rattachement des invitations :", err.message));
 };
 
+/** Signe le JWT et renvoie l'utilisateur sans aucun champ sensible. */
 const sendAuthResponse = (res, status, message, user) => {
   linkInvitations(user);
   const token = jwt.sign({ id: user._id, role: user.role }, config.JWT_SECRET, { expiresIn: TOKEN_TTL });
-  const { passwordHash: _hidden, ...safeUser } = user.toObject();
+  const safeUser = user.toObject();
+  (User.PRIVATE_FIELDS || ["passwordHash"]).forEach((field) => delete safeUser[field]);
   return res.status(status).json({ message, token, user: safeUser });
 };
 
-/* =========================================================
-   REGISTER - Inscription d'un nouvel utilisateur
-   ========================================================= */
+/** Réponse « vérifiez votre e-mail » (inscription, ou connexion d'un compte non vérifié). */
+const sendVerificationRequired = (res, status, email, retryIn, message = MSG.NOT_VERIFIED) =>
+  res.status(status).json({ message, code: "EMAIL_NOT_VERIFIED", email, retryIn });
+
+// --- Inscription ----------------------------------------------------------------
 
 /**
- * Inscrit un nouvel utilisateur dans la base de données
- * Hash le mot de passe et génère un token JWT
- *
- * @param {import("express").Request} req - Requête HTTP
- * @param {import("express").Response} res - Réponse HTTP
- * @param {import("express").NextFunction} next - Middleware de gestion des erreurs
+ * POST /api/auth/register — crée le compte (non vérifié) et envoie un code à 6 chiffres.
+ * Aucun jeton de connexion n'est renvoyé : il faut d'abord confirmer l'adresse (verify-email).
  */
 const register = async (req, res, next) => {
   try {
-    const { nom, email, password } = req.body;
+    const nom = typeof req.body.nom === "string" ? req.body.nom.trim() : "";
+    const email = normalizeEmail(req.body.email);
+    const { password } = req.body;
 
-    // Vérification des champs obligatoires
     if (!nom || !email || !password) {
-      return res
-        .status(400)
-        .json({ message: "Nom, email et mot de passe sont requis." });
+      return res.status(400).json({ message: "Nom, email et mot de passe sont requis." });
     }
+    if (!isEmail(email)) return res.status(400).json({ message: "Adresse e-mail invalide." });
+    if (!isValidPassword(password)) return res.status(400).json({ message: PASSWORD_POLICY_MESSAGE });
 
-    // Validation du format du mot de passe
-    if (!validatePassword(password)) {
-      return res.status(400).json({ message: PASSWORD_POLICY_MESSAGE });
-    }
-
-    // Vérifie si l'utilisateur existe déjà
-    const existingUser = await User.findOne({ email });
-    if (existingUser)
+    const existing = await findByEmail(email, "+emailVerification");
+    if (existing && !isUnverified(existing)) {
       return res.status(400).json({ message: "Email déjà utilisé." });
+    }
 
-    // Hash du mot de passe
-    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-
-    // Gestion de l'image (optionnelle)
-    const image = req.file ? req.file.path : null;
-
-    // Création du nouvel utilisateur
-    const user = new User({
+    // Inscription abandonnée avant vérification : on reprend le compte en attente
+    // (sans danger : seul le propriétaire de l'adresse peut le confirmer).
+    const user = existing || new User({ email, role: "Participant" });
+    Object.assign(user, {
       nom,
-      email,
-      passwordHash,
-      image,
+      passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
+      emailVerified: false,
+      image: req.file ? req.file.path : user.image || null,
     });
+    await user.save();
 
-    const savedUser = await user.save();
-    return sendAuthResponse(res, 201, "Inscription réussie", savedUser);
+    const { retryIn } = await verification.issueCode(user);
+    return sendVerificationRequired(res, 201, user.email, retryIn, MSG.CODE_SENT);
   } catch (err) {
     next(err);
   }
 };
 
-/* =========================================================
-   LOGIN - Connexion d'un utilisateur
-   ========================================================= */
+/** POST /api/auth/verify-email — Body : { email, code }. Confirme l'adresse et connecte l'utilisateur. */
+const verifyEmail = async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    const { code } = req.body;
+    if (!email || !code) return res.status(400).json({ message: "Email et code requis." });
+
+    const user = await findByEmail(email, "+emailVerification");
+    // Compte inconnu ou déjà vérifié : même réponse qu'un mauvais code (le code ne connecte jamais un compte vérifié)
+    if (!user || !isUnverified(user)) return res.status(400).json({ message: MSG.CODE_INVALID, reason: "invalid" });
+
+    const result = await verification.verifyCode(user, code);
+    if (result === "ok") return sendAuthResponse(res, 200, "Adresse e-mail vérifiée.", user);
+    if (result === "expired" || result === "missing") return res.status(400).json({ message: MSG.CODE_EXPIRED, reason: "expired" });
+    if (result === "locked") return res.status(429).json({ message: MSG.CODE_LOCKED, reason: "locked" });
+    return res.status(400).json({ message: MSG.CODE_INVALID, reason: "invalid" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /api/auth/resend-code — Body : { email }. Réponse identique que le compte existe ou non. */
+const resendCode = async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body.email);
+    if (!email) return res.status(400).json({ message: "Email requis." });
+
+    const user = await findByEmail(email, "+emailVerification");
+    let retryIn = verification.RESEND_COOLDOWN_SECONDS;
+    if (user && isUnverified(user)) ({ retryIn } = await verification.issueCode(user));
+    return res.status(200).json({ message: MSG.CODE_RESENT, retryIn });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// --- Connexion ------------------------------------------------------------------
 
 /**
- * Connecte un utilisateur existant avec email et mot de passe
- * Vérifie le mot de passe et retourne un JWT
- *
- * @param {import("express").Request} req
- * @param {import("express").Response} res
- * @param {import("express").NextFunction} next
+ * POST /api/auth/login
+ * Message identique pour un e-mail inconnu et un mauvais mot de passe (pas d'énumération des comptes).
+ * Compte non vérifié : 403 EMAIL_NOT_VERIFIED, et un nouveau code est envoyé si le délai est écoulé.
  */
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const { password } = req.body;
+    if (!email || !password) return res.status(400).json({ message: "Email et mot de passe requis." });
 
-    if (!email || !password)
-      return res.status(400).json({ message: "Email et mot de passe requis." });
+    const user = await findByEmail(email, "+emailVerification");
+    const isValid = user ? await bcrypt.compare(password, user.passwordHash) : false;
+    if (!user || !isValid) return res.status(401).json({ message: MSG.BAD_CREDENTIALS });
 
-    const user = await User.findOne({ email });
-    if (!user)
-      return res.status(401).json({ message: "Utilisateur introuvable." });
-
-    // Vérification du mot de passe
-    const isValid = await bcrypt.compare(password, user.passwordHash);
-    if (!isValid)
-      return res.status(401).json({ message: "Mot de passe incorrect." });
+    if (isUnverified(user)) {
+      const { retryIn } = await verification.issueCode(user);
+      return sendVerificationRequired(res, 403, user.email, retryIn);
+    }
 
     return sendAuthResponse(res, 200, "Connexion réussie", user);
   } catch (err) {
@@ -124,145 +169,110 @@ const login = async (req, res, next) => {
   }
 };
 
-/* =========================================================
-   GOOGLE LOGIN - Connexion via Google OAuth2
-   ========================================================= */
-
-/**
- * Connecte un utilisateur via un token Google
- * Crée l'utilisateur s'il n'existe pas encore
- *
- * @param {import("express").Request} req
- * @param {import("express").Response} res
- * @param {import("express").NextFunction} next
- */
+/** POST /api/auth/google — connexion ou création de compte avec un jeton Google vérifié. */
 const googleLogin = async (req, res, next) => {
   try {
     const { token } = req.body;
-    if (!token)
-      return res.status(400).json({ message: "Token Google requis." });
+    if (!token) return res.status(400).json({ message: "Token Google requis." });
 
-    // Vérification du token Google
-    const ticket = await client.verifyIdToken({
-      idToken: token,
-      audience: config.GOOGLE_CLIENT_ID,
-    });
-
+    const ticket = await client.verifyIdToken({ idToken: token, audience: config.GOOGLE_CLIENT_ID });
     const payload = ticket.getPayload();
-    const { email, name, picture } = payload;
+    const email = normalizeEmail(payload.email);
+    if (!email || payload.email_verified === false) {
+      return res.status(401).json({ message: "Adresse Google non vérifiée." });
+    }
 
-    // Vérifie si l'utilisateur existe
-    let user = await User.findOne({ email });
-
-    // Création de l'utilisateur si inexistant
+    let user = await findByEmail(email);
     if (!user) {
-      // Mot de passe aléatoire non devinable (Math.random n'est pas cryptographique)
-      const randomPassword = crypto.randomBytes(24).toString("hex");
-      const passwordHash = await bcrypt.hash(randomPassword, BCRYPT_ROUNDS);
-
-      user = new User({
-        nom: name,
-        email,
-        passwordHash,
-        image: picture,
-        role: "Participant",
-      });
-
+      // Mot de passe aléatoire non devinable : le compte se connecte par Google (ou après « mot de passe oublié »)
+      const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), BCRYPT_ROUNDS);
+      user = new User({ nom: payload.name || email.split("@")[0], email, passwordHash, image: payload.picture, role: "Participant", emailVerified: true });
+      await user.save();
+    } else if (isUnverified(user)) {
+      // Google a déjà vérifié la propriété de l'adresse
+      user.emailVerified = true;
+      user.emailVerification = undefined;
       await user.save();
     }
 
     return sendAuthResponse(res, 200, "Connexion Google réussie", user);
   } catch (err) {
-    // Gestion des erreurs liées au token Google invalide
-    if (err.message.includes("Invalid token")) {
+    if (err.message?.includes("Invalid token") || err.message?.includes("Wrong number of segments")) {
       return res.status(401).json({ message: "Token Google invalide." });
     }
     next(err);
   }
 };
 
-/* =========================================================
-   FORGOT PASSWORD - Demande de réinitialisation
-   ========================================================= */
+// --- Mot de passe oublié -----------------------------------------------------------
+
+/**
+ * POST /api/auth/forgot-password
+ * Réponse identique que l'adresse existe ou non. Seule l'empreinte du lien est stockée.
+ */
 const forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
+    const email = normalizeEmail(req.body.email);
     if (!email) return res.status(400).json({ message: "Email requis." });
 
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "Utilisateur introuvable." });
+    const user = await findByEmail(email);
+    if (user) {
+      const resetToken = crypto.randomBytes(32).toString("hex");
+      user.resetPasswordToken = sha256(resetToken);
+      user.resetPasswordExpires = Date.now() + RESET_TOKEN_TTL_MS;
+      await user.save();
 
-    // Générer un token
-    const resetToken = crypto.randomBytes(32).toString("hex");
-    user.resetPasswordToken = resetToken;
-    user.resetPasswordExpires = Date.now() + 3600000; // 1 heure
+      const resetUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/reset-password/${resetToken}`;
+      const subject = "Réinitialisation de votre mot de passe QR-Event";
+      const text = `Vous avez demandé une réinitialisation de mot de passe.\n\nOuvrez ce lien pour choisir un nouveau mot de passe :\n${resetUrl}\n\nCe lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`;
+      const html = `
+        <div style="font-family: Arial, sans-serif; padding: 20px;">
+          <h2>Réinitialisation de mot de passe</h2>
+          <p>Vous avez demandé à réinitialiser votre mot de passe QR-Event.</p>
+          <p><a href="${resetUrl}" style="background:#FF4D3D;color:#fff;padding:10px 20px;text-decoration:none;border-radius:999px;display:inline-block">Choisir un nouveau mot de passe</a></p>
+          <p style="margin-top: 20px;">Ce lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>
+        </div>`;
+      await sendEmail(user.email, subject, text, html);
+    }
 
-    await user.save();
-
-    // Lien de réinitialisation (Frontend URL)
-    const resetUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/reset-password/${resetToken}`;
-
-    const subject = "Réinitialisation de votre mot de passe";
-    const text = `Vous avez demandé une réinitialisation de mot de passe.\n\nVeuillez cliquer sur le lien suivant :\n${resetUrl}\n\nCe lien expire dans 1 heure.`;
-    const html = `
-      <div style="font-family: Arial, sans-serif; padding: 20px;">
-        <h2>Réinitialisation de mot de passe</h2>
-        <p>Vous avez demandé à réinitialiser votre mot de passe.</p>
-        <p>Cliquez sur le bouton ci-dessous pour procéder :</p>
-        <a href="${resetUrl}" style="background-color: #3b82f6; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Réinitialiser mon mot de passe</a>
-        <p style="margin-top: 20px;">Ou copiez ce lien : <br> ${resetUrl}</p>
-        <p>Ce lien expire dans 1 heure.</p>
-      </div>
-    `;
-
-    await sendEmail(user.email, subject, text, html);
-
-    res.status(200).json({ message: "Email de réinitialisation envoyé." });
+    return res.status(200).json({ message: MSG.RESET_SENT });
   } catch (err) {
     next(err);
   }
 };
 
-/* =========================================================
-   RESET PASSWORD - Nouveau mot de passe
-   ========================================================= */
+/** POST /api/auth/reset-password — Body : { token, newPassword } */
 const resetPassword = async (req, res, next) => {
   try {
     const { token, newPassword } = req.body;
     if (!token || !newPassword) {
       return res.status(400).json({ message: "Token et nouveau mot de passe requis." });
     }
+    if (!isValidPassword(newPassword)) return res.status(400).json({ message: PASSWORD_POLICY_MESSAGE });
 
     const user = await User.findOne({
-      resetPasswordToken: token,
+      resetPasswordToken: sha256(String(token)),
       resetPasswordExpires: { $gt: Date.now() },
     });
+    if (!user) return res.status(400).json({ message: "Lien invalide ou expiré." });
 
-    if (!user) {
-      return res.status(400).json({ message: "Token invalide ou expiré." });
-    }
-
-    // Validation du format du nouveau mot de passe
-    if (!validatePassword(newPassword)) {
-      return res.status(400).json({ message: PASSWORD_POLICY_MESSAGE });
-    }
-
-    // Hash du nouveau mot de passe
     user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
-
+    // Le lien reçu par e-mail prouve aussi la propriété de l'adresse
+    if (isUnverified(user)) user.emailVerified = true;
     await user.save();
 
-    res.status(200).json({ message: "Mot de passe réinitialisé avec succès." });
+    return res.status(200).json({ message: "Mot de passe réinitialisé avec succès." });
   } catch (err) {
     next(err);
   }
 };
 
-// Export des fonctions du controller
 module.exports = {
   register,
+  verifyEmail,
+  resendCode,
   login,
   googleLogin,
   forgotPassword,

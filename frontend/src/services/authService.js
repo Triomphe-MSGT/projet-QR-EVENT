@@ -1,62 +1,72 @@
 import api from "../slices/axiosInstance";
 
+/** Session à enregistrer dans Redux après une connexion réussie. */
+const toSession = ({ token, user }) => ({
+  user: { nom: user.nom, email: user.email, role: user.role, id: user.id || user._id },
+  token,
+});
+
+/**
+ * Erreur lisible pour l'interface. Pour un compte non vérifié, err.code vaut
+ * "EMAIL_NOT_VERIFIED" et err.email contient l'adresse à confirmer.
+ */
+const toAuthError = (err, fallback) => {
+  const data = err.response?.data || {};
+  const error = new Error(err.response ? data.message || data.error || fallback : "Serveur injoignable. Vérifiez votre connexion.");
+  error.code = data.code;
+  error.email = data.email;
+  error.retryIn = data.retryIn;
+  error.status = err.response?.status;
+  return error;
+};
+
 const authService = {
   login: async (email, password) => {
     try {
-      const res = await api.post(`/auth/login`, {
-        email,
-        password,
-      });
-      const { token, user } = res.data;
-      return {
-        user: { nom: user.nom, email: user.email, role: user.role },
-        token,
-      };
+      const res = await api.post(`/auth/login`, { email, password });
+      return toSession(res.data);
     } catch (err) {
-      if (err.response && err.response.status === 401) {
-        throw new Error(
-          err.response.data.message || "Email ou mot de passe incorrect"
-        );
-      }
-      throw new Error("Erreur serveur");
+      throw toAuthError(err, "Email ou mot de passe incorrect");
     }
   },
 
+  /**
+   * Inscription : le serveur envoie un code à 6 chiffres par e-mail.
+   * Aucune session n'est ouverte tant que l'adresse n'est pas confirmée (voir verifyEmail).
+   * @returns {Promise<{ email: string, retryIn: number }>}
+   */
   register: async (userData) => {
     try {
       const formData = new FormData();
       formData.append("nom", userData.nom);
       formData.append("email", userData.email);
       formData.append("password", userData.password);
-      formData.append("role", userData.role);
-      
-      if (userData.sexe) formData.append("sexe", userData.sexe);
-      if (userData.phone) formData.append("phone", userData.phone);
-      if (userData.profession) formData.append("profession", userData.profession);
+      if (userData.image) formData.append("image", userData.image);
 
-      if (["Organisateur"].includes(userData.role)) {
-        if (!userData.phone) formData.append("phone", "Non renseigné");
-        if (!userData.profession) formData.append("profession", "Non renseigné");
-      }
-
-      // Si une image est fournie (supposons qu'elle soit dans userData.image)
-      if (userData.image) {
-        formData.append("image", userData.image);
-      }
-
-      await api.post(`/auth/register`, formData);
-
-      return authService.login(userData.email, userData.password);
+      const { data } = await api.post(`/auth/register`, formData);
+      return { email: data.email, retryIn: data.retryIn };
     } catch (err) {
-      console.error(
-        "Erreur complète du serveur :",
-        err.response?.data || err.message
-      );
-      throw new Error(
-        err.response?.data?.message ||
-          err.message ||
-          "Erreur lors de l'inscription"
-      );
+      throw toAuthError(err, "Erreur lors de l'inscription");
+    }
+  },
+
+  /** Confirme l'adresse avec le code reçu ; ouvre la session. */
+  verifyEmail: async (email, code) => {
+    try {
+      const res = await api.post(`/auth/verify-email`, { email, code });
+      return toSession(res.data);
+    } catch (err) {
+      throw toAuthError(err, "Code incorrect");
+    }
+  },
+
+  /** Renvoie un code (le serveur impose un délai entre deux envois). */
+  resendCode: async (email) => {
+    try {
+      const { data } = await api.post(`/auth/resend-code`, { email });
+      return { retryIn: data.retryIn ?? 60 };
+    } catch (err) {
+      throw toAuthError(err, "Impossible de renvoyer le code");
     }
   },
 
@@ -65,30 +75,10 @@ const authService = {
   // ------------------------
   googleLogin: async (googleToken) => {
     try {
-      const res = await api.post(`/auth/google`, {
-        token: googleToken,
-      });
-      const { token, user } = res.data;
-      // Renvoie un objet simple pour Redux
-      return {
-        user: {
-          nom: user.nom,
-          email: user.email,
-          role: user.role,
-          id: user.id,
-        },
-        token,
-      };
+      const res = await api.post(`/auth/google`, { token: googleToken });
+      return toSession(res.data);
     } catch (err) {
-      console.error(
-        "Erreur complète du serveur :",
-        err.response?.data || err.message
-      );
-      throw new Error(
-        err.response?.data?.error ||
-          err.message ||
-          "Erreur lors de l'inscription"
-      );
+      throw toAuthError(err, "Connexion Google impossible");
     }
   },
 };
