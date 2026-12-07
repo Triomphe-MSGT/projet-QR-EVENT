@@ -26,6 +26,7 @@ const { notifyAudience } = require("../services/audienceService");
 const { pickEventFields, assertVenue } = require("../utils/eventFields");
 const listQuery = require("../utils/eventListQuery");
 const { getProvider } = require("../services/payments");
+const { resolveScannedTicket, isForScannedEvent } = require("../services/ticketScan");
 
 /** Le paiement en ligne ne peut être choisi que si le compte Notch Pay est activé. */
 const assertPaymentMode = ({ price, paymentMode }) => {
@@ -509,22 +510,26 @@ const removeParticipant = async (req, res) => {
 
 // --- Contrôle d'accès (validation du billet) -------------------------------------
 
-/** POST /events/validate-qr — Body : { qrCodeToken, eventName } */
+/**
+ * POST /events/validate-qr
+ * Body : { qrCode, eventId } (contenu brut du QR scanné et événement contrôlé).
+ * Les anciennes versions de l'app envoient { qrCodeToken, eventName } : toujours acceptées.
+ */
 const validateQRCodeWithEventName = async (req, res) => {
   requireAuthUser(req);
-  const { qrCodeToken, eventName } = req.body;
+  const { qrCode, qrCodeToken, eventId, eventName } = req.body;
+  const scanned = resolveScannedTicket(qrCode ?? qrCodeToken);
+  const scope = { eventId, eventName };
 
   const controller = await User.findById(req.user.id);
   if (!controller) throw unauthorized(MSG.USER_NOT_FOUND);
 
-  const inscription = await Inscription.findOne({ qrCodeToken })
+  const inscription = await Inscription.findOne({ qrCodeToken: scanned.token })
     .populate("participant", "nom email profession")
     .populate("event", "name organizer");
-  if (!inscription) return validateGuestTicket(req, res, controller);
-  if (inscription.event.name !== eventName) throw badRequest("QR code pour un autre événement.");
-
-  const isEventOwner = inscription.event.organizer.toString() === controller._id.toString();
-  if (!isEventOwner && !isAdmin(controller)) throw forbidden("Non autorisé à valider pour cet événement.");
+  if (!inscription) return validateGuestTicket(req, res, controller, scanned, scope);
+  assertTicketEvent(inscription.event, scanned, scope);
+  assertCanCheckIn(controller, inscription.event);
   if (inscription.isValidated) throw conflict("QR code déjà utilisé.");
 
   Object.assign(inscription, { isValidated: true, validatedBy: controller._id, validatedAt: new Date() });
@@ -538,17 +543,27 @@ const validateQRCodeWithEventName = async (req, res) => {
   });
 };
 
-/** Billet d'un invité (liste d'invités / demande acceptée) ou de son accompagnant, sans compte. */
-const validateGuestTicket = async (req, res, controller) => {
-  const { qrCodeToken, eventName } = req.body;
-  const invitation = await Invitation.findOne({ $or: [{ qrCodeToken }, { "companions.qrCodeToken": qrCodeToken }] }).populate("event", "name organizer");
-  if (!invitation || !invitation.event) throw notFound("QR Code/inscription introuvable.");
-  if (invitation.event.name !== eventName) throw badRequest("QR code pour un autre événement.");
-  const isEventOwner = invitation.event.organizer.toString() === controller._id.toString();
+/** Le billet doit viser l'événement contrôlé (et, s'il est chiffré, l'événement inscrit dans le QR). */
+const assertTicketEvent = (event, scanned, scope) => {
+  if (scanned.eventId && String(event._id) !== scanned.eventId) throw badRequest("QR code non reconnu.");
+  if (!isForScannedEvent(event, scope)) throw badRequest("QR code pour un autre événement.");
+};
+
+const assertCanCheckIn = (controller, event) => {
+  const isEventOwner = event.organizer.toString() === controller._id.toString();
   if (!isEventOwner && !isAdmin(controller)) throw forbidden("Non autorisé à valider pour cet événement.");
+};
+
+/** Billet d'un invité (liste d'invités / demande acceptée) ou de son accompagnant, sans compte. */
+const validateGuestTicket = async (req, res, controller, scanned, scope) => {
+  const { token } = scanned;
+  const invitation = await Invitation.findOne({ $or: [{ qrCodeToken: token }, { "companions.qrCodeToken": token }] }).populate("event", "name organizer");
+  if (!invitation || !invitation.event) throw notFound("QR Code/inscription introuvable.");
+  assertTicketEvent(invitation.event, scanned, scope);
+  assertCanCheckIn(controller, invitation.event);
   if (invitation.status !== "confirmed") throw badRequest("Cette invitation n'est pas confirmée.");
 
-  const companion = (invitation.companions || []).find((c) => c.qrCodeToken && c.qrCodeToken === qrCodeToken);
+  const companion = (invitation.companions || []).find((c) => c.qrCodeToken && c.qrCodeToken === token);
   const ticket = companion || invitation;
   if (ticket.checkedInAt) throw conflict("QR code déjà utilisé.");
   Object.assign(ticket, { checkedInAt: new Date(), checkedInBy: controller._id });

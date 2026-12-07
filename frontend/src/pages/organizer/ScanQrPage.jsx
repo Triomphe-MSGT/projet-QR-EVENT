@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
  */
 const ScanQrPage = () => {
   const navigate = useNavigate();
-  const [selected, setSelected] = useState("");
+  // Événement contrôlé : identifiant (le serveur vérifie que le billet est bien pour lui) et nom affiché
+  const [selected, setSelected] = useState(null);
   const [scanning, setScanning] = useState(false);
 
   const { data: user, isLoading: loadingUser, isError: userError, error: userErr } = useUserProfile();
@@ -38,8 +39,8 @@ const ScanQrPage = () => {
               <ArrowLeft className="h-4 w-4" /> Changer d'événement
             </Button>
             <p className="text-sm text-ink-500">Contrôle des entrées</p>
-            <h1 className="mb-5 truncate text-xl font-bold">{selected}</h1>
-            <QrScanner eventName={selected} />
+            <h1 className="mb-5 truncate text-xl font-bold">{selected?.name}</h1>
+            <QrScanner eventId={selected?.id} eventName={selected?.name} />
           </>
         ) : (
           <>
@@ -61,14 +62,14 @@ const ScanQrPage = () => {
               <>
                 <ul role="radiogroup" aria-label="Événement" className="mt-6 space-y-2">
                   {events.map((event) => {
-                    const active = selected === event.name;
+                    const active = selected?.id === getEventId(event);
                     return (
                       <li key={getEventId(event)}>
                         <button
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          onClick={() => setSelected(event.name)}
+                          onClick={() => setSelected({ id: getEventId(event), name: event.name })}
                           className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${active ? "border-coral bg-orange-50/50 ring-1 ring-coral" : "border-ink-100 hover:border-ink-300"}`}
                         >
                           <EventCover event={event} className="h-12 w-12 shrink-0 rounded-xl" />
@@ -84,7 +85,7 @@ const ScanQrPage = () => {
                     );
                   })}
                 </ul>
-                <div className="sticky bottom-20 mt-6 md:bottom-4">
+                <div className="stick-above-tabbar sticky mt-6">
                   <Button type="button" disabled={!selected} onClick={() => setScanning(true)} size="lg" className="w-full shadow-lift">
                     Ouvrir la caméra
                   </Button>

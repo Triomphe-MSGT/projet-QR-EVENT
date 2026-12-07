@@ -105,7 +105,7 @@ describe('QR Code Service Tests', () => {
       expect(result.token.length).toBe(64);
     });
 
-    it('devrait inclure toutes les données du participant dans le QR code', async () => {
+    it('ne met aucune donnée personnelle en clair dans le QR code', async () => {
       const participantFormData = {
         nom: 'Jane Smith',
         email: 'jane@example.com',
@@ -130,6 +130,9 @@ describe('QR Code Service Tests', () => {
 
       expect(result.qrCodeImage).toBeDefined();
       expect(result.token).toBeDefined();
+      // L'image n'est qu'un PNG : on vérifie plutôt le contenu chiffré produit pour ce billet
+      const decoded = Buffer.from(result.qrCodeImage.split(',')[1], 'base64').toString('latin1');
+      expect(decoded).not.toContain('jane@example.com');
     });
 
     it('devrait générer des tokens uniques pour chaque inscription', async () => {

@@ -37,6 +37,7 @@ const Inscription = require("../models/inscription");
 const Notification = require("../models/Notification");
 const { sendEmail } = require("../services/emailService");
 const { query, idArray } = require("./helpers/mockModels");
+const { sealTicket } = require("../services/ticketCrypto");
 
 const api = supertest(app);
 
@@ -317,6 +318,37 @@ describe("POST /api/events/validate-qr (contrôle d'accès)", () => {
     ...extra,
   });
   const send = (who, body) => api.post("/api/events/validate-qr").set("Authorization", tokenFor(who)).send(body);
+  const sealed = (token = "t", eventId = IDS.event) => sealTicket({ token, eventId });
+
+  test("200 : QR chiffré émis par la plateforme", async () => {
+    const inscription = makeInscription();
+    Inscription.findOne.mockReturnValue(query(inscription));
+    await send(IDS.organizer, { qrCode: sealed("tok-1"), eventId: IDS.event }).expect(200);
+    expect(Inscription.findOne).toHaveBeenCalledWith({ qrCodeToken: "tok-1" });
+    expect(inscription.isValidated).toBe(true);
+  });
+
+  test("400 : QR falsifié (contenu modifié)", async () => {
+    const qr = sealed();
+    const tampered = qr.slice(0, -3) + (qr.endsWith("AAA") ? "BBB" : "AAA");
+    const res = await send(IDS.organizer, { qrCode: tampered, eventId: IDS.event }).expect(400);
+    expect(res.body.error).toMatch(/pas été émis par QR-Event/);
+    expect(Inscription.findOne).not.toHaveBeenCalled();
+  });
+
+  test("400 : QR chiffré d'un autre événement", async () => {
+    Inscription.findOne.mockReturnValue(query(makeInscription()));
+    await send(IDS.organizer, { qrCode: sealed("t", IDS.other), eventId: IDS.event }).expect(400);
+  });
+
+  test("400 : ancien QR en clair refusé quand QR_ALLOW_LEGACY est désactivé", async () => {
+    config.QR_ALLOW_LEGACY = false;
+    try {
+      await send(IDS.organizer, { qrCodeToken: "t", eventName: "Festival Ngondo" }).expect(400);
+    } finally {
+      config.QR_ALLOW_LEGACY = true;
+    }
+  });
 
   test("404 si le billet est inconnu", async () => {
     await send(IDS.organizer, { qrCodeToken: "nope", eventName: "Festival Ngondo" }).expect(404);

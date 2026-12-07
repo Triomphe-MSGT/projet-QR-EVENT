@@ -152,21 +152,24 @@ const getMe = async (req, res, next) => {
 // -----------------------------------------------------
 // PUT : mise à jour du profil connecté
 // -----------------------------------------------------
+// Champs qu'un utilisateur peut modifier lui-même. Le rôle, l'e-mail, le mot de passe
+// et l'état de vérification ne passent jamais par cette route.
+const SELF_EDITABLE_FIELDS = ["nom", "sexe", "profession", "phone"];
+
 const updateMe = async (req, res, next) => {
   try {
-    const { email } = req.body;
     const userId = req.user.id;
-
-    if (email) {
-      const exists = await User.findOne({ email });
-      if (exists && exists._id.toString() !== userId) {
-        return res.status(400).json({ error: "Cet email est déjà utilisé." });
-      }
+    const { email } = req.body;
+    if (email && String(email).trim().toLowerCase() !== String(req.user.email || "").trim().toLowerCase()) {
+      return res.status(400).json({ error: "L'adresse e-mail ne peut pas être modifiée ici. Contactez le support." });
     }
 
+    const changes = Object.fromEntries(
+      SELF_EDITABLE_FIELDS.filter((field) => req.body[field] !== undefined).map((field) => [field, req.body[field]])
+    );
     const updatedUser = await User.findByIdAndUpdate(
       userId,
-      req.body,
+      changes,
       { new: true, runValidators: true }
     ).select(HIDDEN_FIELDS);
 
@@ -216,7 +219,7 @@ const getMyEvents = async (req, res, next) => {
       .lean();
 
     const inscriptions = await Inscription.find({ participant: userId })
-      .select("event qrCodeToken qrCodeImage")
+      .select("event qrCodeImage")
       .populate({
         path: "event",
         populate: { path: "category", select: "name emoji" },
@@ -253,13 +256,12 @@ const getMyEvents = async (req, res, next) => {
       .map((i) => ({
         ...ticketFields(i.event),
         kind: "inscription",
-        qrCodeToken: i.qrCodeToken,
         qrCodeImage: i.qrCodeImage,
       }));
 
     // Billets d'invitation (événements privés) rattachés au compte
     const invitations = await Invitation.find({ user: userId, status: "confirmed" })
-      .select("event token qrCodeToken qrCodeImage companions name")
+      .select("event token qrCodeImage companions name")
       .populate({ path: "event", populate: { path: "category", select: "name emoji" } })
       .lean();
     const known = new Set(participatedEvents.map((e) => String(e.id)));
@@ -272,7 +274,6 @@ const getMyEvents = async (req, res, next) => {
           invitationToken: i.token,
           holderName: i.name,
           companionsCount: (i.companions || []).length,
-          qrCodeToken: i.qrCodeToken,
           qrCodeImage: i.qrCodeImage,
         })
       );

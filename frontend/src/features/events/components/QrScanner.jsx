@@ -5,7 +5,11 @@ import { Loader2, CheckCircle, AlertTriangle, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const QrScanner = ({ eventName }) => {
+/**
+ * Scanner de billets. Le contenu brut du QR (chiffré) est envoyé tel quel au serveur,
+ * seul capable de le lire et de vérifier qu'il vise l'événement contrôlé.
+ */
+const QrScanner = ({ eventId, eventName }) => {
   const scannerRef = useRef(null);
   const { mutate: validateQrCode } = useValidateQrCode();
 
@@ -40,15 +44,8 @@ const QrScanner = ({ eventName }) => {
       scannerRef.current?.pause(true);
       setFeedback({ status: "validating", message: "Validation du ticket..." });
 
-      let qrToken = "";
-      try {
-        const qrData = JSON.parse(decodedText);
-        qrToken = qrData.token ?? decodedText;
-      } catch {
-        qrToken = decodedText;
-      }
-
-      if (!qrToken) {
+      const qrCode = decodedText?.trim();
+      if (!qrCode) {
         setFeedback({
           status: "error",
           message: "QR code invalide ou vide.",
@@ -58,7 +55,7 @@ const QrScanner = ({ eventName }) => {
 
       // Backend validation
       validateQrCode(
-        { qrCodeToken: qrToken, eventName },
+        { qrCode, eventId, eventName },
         {
           onSuccess: (res) => {
             setFeedback({
@@ -94,7 +91,7 @@ const QrScanner = ({ eventName }) => {
         message: "Scanner un QR code pour valider le ticket...",
       });
     }, 500);
-  }, [eventName, validateQrCode]);
+  }, [eventId, eventName, validateQrCode]);
 
   // Function to stop the scanner
   const stopScanner = useCallback(() => {
@@ -128,12 +125,12 @@ const QrScanner = ({ eventName }) => {
 
   const validateManually = (e) => {
     e.preventDefault();
-    const token = new FormData(e.currentTarget).get("code")?.toString().trim();
-    if (!token) return;
+    const qrCode = new FormData(e.currentTarget).get("code")?.toString().trim();
+    if (!qrCode) return;
     scannerRef.current?.pause(true);
     setFeedback({ status: "validating", message: "Validation du billet…" });
     validateQrCode(
-      { qrCodeToken: token, eventName },
+      { qrCode, eventId, eventName },
       {
         onSuccess: (res) => setFeedback({ status: "success", message: res.participant?.nom || "Participant" }),
         onError: (err) => setFeedback({ status: "error", message: err.response?.data?.error || err.message || "Billet refusé" }),
@@ -177,7 +174,7 @@ const QrScanner = ({ eventName }) => {
       )}
 
       <form onSubmit={validateManually} className="flex gap-2">
-        <Input name="code" aria-label="Code du billet" placeholder="Ou saisir le code du billet" autoComplete="off" />
+        <Input name="code" aria-label="Contenu du QR code" placeholder="Ou coller le contenu du QR code" autoComplete="off" />
         <Button type="submit" variant="secondary" className="shrink-0">Valider</Button>
       </form>
     </div>

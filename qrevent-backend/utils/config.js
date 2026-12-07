@@ -18,6 +18,13 @@ const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME;
 const CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY;
 const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET;
 
+// --- Sécurité des billets ---
+// Clé de chiffrement des QR codes (32 octets, base64 ou hex). Voir services/ticketCrypto.js.
+const QR_ENCRYPTION_KEY = process.env.QR_ENCRYPTION_KEY;
+// Accepte encore les billets émis avant le chiffrement (QR en clair). À passer à "false"
+// une fois le script scripts/migrate-qr-encryption.js exécuté.
+const QR_ALLOW_LEGACY = process.env.QR_ALLOW_LEGACY !== "false";
+
 // --- Autres ---
 const PORT = process.env.PORT || 3001;
 const GEOAPIFY_KEY = process.env.GEOAPIFY_KEY;
@@ -52,4 +59,6 @@ module.exports = {
   CLOUDINARY_API_KEY,
   CLOUDINARY_API_SECRET,
   GEOAPIFY_KEY,
+  QR_ENCRYPTION_KEY,
+  QR_ALLOW_LEGACY,
 };

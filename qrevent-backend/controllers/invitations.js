@@ -371,14 +371,12 @@ const publicView = async (invitation, event) => {
           ? (invitation.companions || []).map((c) => ({
               name: c.name || null,
               qrCodeImage: c.qrCodeImage || null,
-              qrCodeToken: c.qrCodeToken || null,
               checkedIn: Boolean(c.checkedInAt),
             }))
           : [],
       respondedAt: invitation.respondedAt,
       checkedIn: Boolean(invitation.checkedInAt),
       qrCodeImage: invitation.status === "confirmed" ? invitation.qrCodeImage || null : null,
-      qrCodeToken: invitation.status === "confirmed" ? invitation.qrCodeToken || null : null,
     },
     event: {
       id: String(event._id),
