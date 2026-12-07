@@ -46,6 +46,10 @@ const AuthFormRegisterConnection = () => {
     return navigate("/home");
   };
 
+  /** Compte pas encore vérifié : direction l'écran de saisie du code reçu par e-mail. */
+  const goToVerification = ({ email, retryIn }) =>
+    navigate("/verify-email", { state: { email, retryIn, returnTo: returnTo && returnTo !== "/login" ? returnTo : null } });
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
@@ -58,6 +62,7 @@ const AuthFormRegisterConnection = () => {
 
       goAfterAuth(data.user.role);
     } catch (err) {
+      if (err.code === "EMAIL_NOT_VERIFIED") return goToVerification({ email: err.email || loginEmail, retryIn: err.retryIn });
       setError(err.message || "Erreur lors de la connexion");
     } finally {
       setLoading(false);
@@ -86,11 +91,8 @@ const AuthFormRegisterConnection = () => {
         password: registerPassword,
       };
 
-      const data = await authService.register(payload);
-      dispatch(login(data));
-      await queryClient.invalidateQueries({ queryKey: ["userProfile"] });
-      await queryClient.invalidateQueries({ queryKey: ["userEvents"] });
-      goAfterAuth(data.user?.role);
+      const pending = await authService.register(payload);
+      goToVerification(pending);
     } catch (err) {
       setError(err.message || "Erreur lors de l'inscription");
     } finally {

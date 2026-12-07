@@ -37,6 +37,7 @@ const ScanQrPage = lazy(() => import("../pages/organizer/ScanQrPage"));
 const HelpPage = lazy(() => import("../pages/public/HelpPage"));
 const AccountSettingsPage = lazy(() => import("../pages/user/AccountSettingsPage"));
 const ForgotPasswordPage = lazy(() => import("../pages/auth/ForgotPasswordPage"));
+const VerifyEmailPage = lazy(() => import("../pages/auth/VerifyEmailPage"));
 const ResetPasswordPage = lazy(() => import("../pages/auth/ResetPasswordPage"));
 const LegalPage = lazy(() => import("../pages/public/LegalPage"));
 const RelayEventsPage = lazy(() => import("../pages/admin/RelayEventsPage"));
@@ -55,6 +56,7 @@ const AppRouter = () => {
         <Route path="/home" element={<HomePage />} />
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<AuthFormRegisterConnection />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/user-profile" element={<ProfilePage />} />

@@ -22,7 +22,8 @@ const notificationsRouter = require("./routes/notifications");
 const paymentsRouter = require("./routes/payments");
 const invitationsRouter = require("./routes/invitations");
 
-logger.info("connecting to", config.MONGODB_URI);
+// On ne journalise pas l'adresse complète : elle contient les identifiants de la base
+logger.info("connecting to MongoDB", config.MONGODB_URI.replace(/\/\/[^@]*@/, "//***@"));
 mongoose.set("strictQuery", false);
 mongoose
   .connect(config.MONGODB_URI)
