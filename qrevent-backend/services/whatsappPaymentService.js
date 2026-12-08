@@ -117,6 +117,7 @@ const requestTicket = async ({ event, user, participationData, io, inviteKey }) 
     payment = await new Payment({
       transactionId: newTransactionId(),
       provider: PROVIDER,
+      status: "PENDING",
       reference: newReference(),
       event: event._id,
       user: user._id,
