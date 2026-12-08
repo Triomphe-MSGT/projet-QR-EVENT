@@ -15,10 +15,8 @@
     "qualite:comparer": "bash qualite/04-comparer.sh"
   },
   "dependencies": {
-    "@getbrevo/brevo": "^3.0.1",
     "axios": "^1.13.1",
     "bcrypt": "^5.1.1",
-    "chart.js": "^4.5.1",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^4.21.2",
@@ -29,11 +27,8 @@
     "mongoose": "^7.8.7",
     "multer": "^1.4.5-lts.1",
     "multer-storage-cloudinary": "^4.0.0",
-    "nodemailer": "^7.0.10",
     "pdfkit": "^0.17.2",
-    "puppeteer": "^24.27.0",
     "qrcode": "^1.5.4",
-    "sharp": "^0.34.4",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {

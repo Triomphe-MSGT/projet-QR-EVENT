@@ -1,16 +1,6 @@
 const emailService = require('../services/emailService');
 
-// Mock nodemailer
-jest.mock('nodemailer', () => ({
-  createTransport: jest.fn(() => ({
-    sendMail: jest.fn((mailOptions, callback) => {
-      if (callback) {
-        callback(null, { messageId: 'test-message-id' });
-      }
-      return Promise.resolve({ messageId: 'test-message-id' });
-    })
-  }))
-}));
+// L'envoi passe par l'API HTTP de Brevo (axios) ; sans clé, le service est en mode simulé.
 
 describe('Email Service Tests', () => {
   beforeEach(() => {

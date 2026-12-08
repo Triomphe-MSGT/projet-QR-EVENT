@@ -1,4 +1,5 @@
 const express = require("express");
+const { sanitizeInput } = require("./utils/sanitizeInput");
 require("express-async-errors");
 const app = express();
 const cors = require("cors");
@@ -36,6 +37,8 @@ app.set("trust proxy", 1);
 app.use(cors());
 // On garde le corps brut : nécessaire pour vérifier la signature des webhooks de paiement.
 app.use(express.json({ limit: "1mb", verify: (req, res, buf) => { req.rawBody = buf; } }));
+// Retire les opérateurs MongoDB ($ne, $gt…) envoyés par les clients : anti-injection
+app.use(sanitizeInput);
 // Vérification de disponibilité (ping anti-mise en veille, supervision). Ne touche pas la base.
 app.get("/api/health", (req, res) =>
   res.json({ status: "ok", uptime: Math.round(process.uptime()), email: require("./services/emailService").getEmailStatus?.() ?? null })
