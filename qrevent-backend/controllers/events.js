@@ -23,6 +23,7 @@ const { uniqueCities } = require("../utils/city");
 const Invitation = require("../models/invitation");
 const access = require("../services/accessService");
 const feedService = require("../services/feedService");
+const { purgeEvent } = require("../services/eventCleanupService");
 const { notifyAudience } = require("../services/audienceService");
 const { pickEventFields, assertVenue } = require("../utils/eventFields");
 const listQuery = require("../utils/eventListQuery");
@@ -447,12 +448,8 @@ const deleteEvent = async (req, res) => {
     })
   );
 
-  await Promise.all([
-    Inscription.deleteMany({ event: eventId }),
-    User.updateMany({ _id: { $in: event.participants } }, { $pull: { participatedEvents: eventId } }),
-    Category.findByIdAndUpdate(event.category, { $pull: { events: eventId } }),
-    Event.findByIdAndDelete(eventId),
-  ]);
+  // Événement, inscriptions, invitations, notifications et médias (les paiements restent)
+  await purgeEvent(event);
 
   res.status(204).end();
 };

@@ -1,6 +1,7 @@
 const express = require("express");
 const eventsController = require("../controllers/events");
 const invitationsController = require("../controllers/invitations");
+const historyController = require("../controllers/historyController");
 const { userExtractor, authorize } = require("../utils/middleware");
 const createUpload = require("../utils/multerConfig");
 const { checkImageSizes } = require("../utils/uploadChecks");
@@ -75,6 +76,13 @@ router.get("/favorites", userExtractor, eventsController.getFavoriteEvents);
  * Fil « Voir le fil » : catégories préférées de l'utilisateur d'abord, puis par date
  */
 router.get("/feed", userExtractor, eventsController.getFeed);
+
+/**
+ * Historique de l'organisateur (événements terminés depuis plus de 2 jours, résumés)
+ * GET /api/events/history · DELETE /api/events/history/:archiveId
+ */
+router.get("/history", userExtractor, authorize(["Organisateur", "Administrateur"]), historyController.listHistory);
+router.delete("/history/:archiveId", userExtractor, authorize(["Organisateur", "Administrateur"]), historyController.deleteHistoryItem);
 
 /**
  * GET /api/events/

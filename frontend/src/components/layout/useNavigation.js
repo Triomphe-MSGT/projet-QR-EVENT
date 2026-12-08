@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import {
-  Bookmark, Compass, HelpCircle, Home, LayoutDashboard, Plus, ScanLine, Settings, Shield, Sparkles, Ticket, UserRound,
+  Bookmark, Compass, HelpCircle, History, Home, LayoutDashboard, Plus, ScanLine, Settings, Shield, Sparkles, Ticket, UserRound,
 } from "lucide-react";
 import { useUserProfile } from "../../hooks/useUserProfile";
 
@@ -37,6 +37,7 @@ export const useNavigation = () => {
             { label: "Créer un événement", path: "/createevent", icon: Plus, group: "organizer" },
             { label: "Tableau de bord", path: "/dashboard", icon: LayoutDashboard, group: "organizer" },
             { label: "Scanner les billets", path: "/scan", icon: ScanLine, group: "organizer" },
+            { label: "Historique", path: "/historique", icon: History, group: "organizer" },
           ]
         : [{ label: "Devenir organisateur", path: "/user-profile", icon: Sparkles }]),
       ...(role === "Administrateur" ? [{ label: "Administration", path: "/admin", icon: Shield, group: "organizer" }] : []),

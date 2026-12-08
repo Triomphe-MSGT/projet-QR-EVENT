@@ -220,3 +220,15 @@ export const getAttendees = async (eventId) => {
   const { data } = await api.get(`/events/${eventId}/attendees`);
   return data;
 };
+
+/** Historique de l'organisateur : fiches des événements terminés (résumés). */
+export const getHistory = async () => {
+  const { data } = await api.get("/events/history");
+  return data;
+};
+
+/** Supprime une fiche d'historique. */
+export const deleteHistoryItem = async (archiveId) => {
+  await api.delete(`/events/history/${archiveId}`);
+  return archiveId;
+};

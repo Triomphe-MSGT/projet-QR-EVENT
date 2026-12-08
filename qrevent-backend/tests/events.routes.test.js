@@ -18,6 +18,8 @@ jest.mock("../models/inscription", () => require("./helpers/mockModels").createM
 jest.mock("../models/Notification", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/invitation", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/payment", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/relayInterest", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/eventArchive", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next(), fields: () => (req, res, next) => next() }));
 jest.mock("../services/emailService", () => ({ sendEmail: jest.fn().mockResolvedValue() }));
 jest.mock("../socket/socketHandler", () => {
@@ -35,6 +37,7 @@ const User = require("../models/user");
 const Category = require("../models/category");
 const Inscription = require("../models/inscription");
 const Notification = require("../models/Notification");
+const Invitation = require("../models/invitation");
 const { sendEmail } = require("../services/emailService");
 const { query, idArray } = require("./helpers/mockModels");
 const { sealTicket } = require("../services/ticketCrypto");
@@ -245,8 +248,9 @@ describe("DELETE /api/events/:id", () => {
   test("204 pour le propriétaire dans les 24 h", async () => {
     Event.findById.mockReturnValue(query(makeEvent()));
     await api.delete(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.organizer)).expect(204);
-    expect(Event.findByIdAndDelete).toHaveBeenCalledWith(IDS.event);
+    expect(Event.deleteOne).toHaveBeenCalledWith({ _id: IDS.event });
     expect(Inscription.deleteMany).toHaveBeenCalledWith({ event: IDS.event });
+    expect(Invitation.deleteMany).toHaveBeenCalledWith({ event: IDS.event });
   });
 
   test("403 pour le propriétaire après 24 h", async () => {

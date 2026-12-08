@@ -35,7 +35,7 @@ const createMockModel = () => {
   const statics = [
     "find", "findOne", "findById", "findByIdAndUpdate", "findByIdAndDelete",
     "findOneAndDelete", "deleteMany", "updateMany", "distinct", "countDocuments", "create",
-    "aggregate", "insertMany", "updateOne", "findOneAndUpdate",
+    "aggregate", "insertMany", "updateOne", "findOneAndUpdate", "deleteOne", "exists", "populate",
   ];
   statics.forEach((name) => { Model[name] = jest.fn(() => query(null)); });
   Model.reset = () => {

@@ -27,6 +27,10 @@ socketHandler(io);
 const { startReminders } = require("./services/reminderService");
 startReminders(io);
 
+// Événements terminés depuis 2 jours : fiche d'historique, puis suppression des données
+const { startEventArchiver } = require("./services/eventCleanupService");
+startEventArchiver();
+
 server.listen(config.PORT, () => {
   logger.info(`✅ Serveur (HTTP + Sockets) démarré sur le port ${config.PORT}`);
 });

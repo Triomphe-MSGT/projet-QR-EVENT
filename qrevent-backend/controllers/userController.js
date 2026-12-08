@@ -9,6 +9,20 @@ const Inscription = require("../models/inscription");
 const Invitation = require("../models/invitation");
 const { detectPlatform } = require("../utils/contact");
 const { eventStart, eventEnd } = require("../utils/eventTime");
+const { deleteOrganizerContent } = require("../services/eventCleanupService");
+
+/**
+ * Données liées à un compte supprimé : ses inscriptions, sa présence dans les listes
+ * (inscrits, J'aime, favoris) et, s'il organise, tous ses événements et son historique.
+ */
+const removeUserData = async (userId) => {
+  await deleteOrganizerContent(userId);
+  await Inscription.deleteMany({ participant: userId });
+  await Event.updateMany(
+    { $or: [{ participants: userId }, { likes: userId }, { savedBy: userId }] },
+    { $pull: { participants: userId, likes: userId, savedBy: userId } }
+  );
+};
 
 // -----------------------------------------------------
 // GET : tous les utilisateurs (admin uniquement)
@@ -120,11 +134,11 @@ const deleteUser = async (req, res, next) => {
       });
     }
 
-    const deletedUser = await User.findByIdAndDelete(req.params.id);
+    const target = await User.findById(req.params.id).select("_id").lean();
+    if (!target) return res.status(404).json({ error: MSG_USER_NOT_FOUND });
 
-    if (!deletedUser) {
-      return res.status(404).json({ error: MSG_USER_NOT_FOUND });
-    }
+    await removeUserData(target._id);
+    await User.deleteOne({ _id: target._id });
 
     res.status(204).end();
   } catch (error) {
@@ -368,18 +382,11 @@ const changeMyPassword = async (req, res, next) => {
 const deleteMe = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const exists = await User.exists({ _id: userId });
+    if (!exists) return res.status(404).json({ error: MSG_USER_NOT_FOUND_DOT });
 
-    await Inscription.deleteMany({ participant: userId });
-
-    await Event.updateMany(
-      { participants: userId },
-      { $pull: { participants: userId } }
-    );
-
-    const deletedUser = await User.findByIdAndDelete(userId);
-    if (!deletedUser) {
-      return res.status(404).json({ error: MSG_USER_NOT_FOUND_DOT });
-    }
+    await removeUserData(userId);
+    await User.deleteOne({ _id: userId });
 
     res.status(204).end();
   } catch (error) {
