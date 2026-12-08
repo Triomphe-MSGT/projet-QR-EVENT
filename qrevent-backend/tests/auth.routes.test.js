@@ -214,6 +214,7 @@ describe("POST /api/auth/google", () => {
     verifyIdToken.mockResolvedValue({ getPayload: () => ({ email: "g@test.cm", email_verified: true, name: "Gaby", picture: "p.png" }) });
     const res = await api.post("/api/auth/google").send({ token: "google-token" }).expect(200);
     expect(res.body.message).toBe("Connexion Google réussie");
+    expect(res.body.isNewAccount).toBe(true);
     expect(User.instances).toHaveLength(1);
     expect(User.instances[0].role).toBe("Participant");
     expect(res.body.user.passwordHash).toBeUndefined();

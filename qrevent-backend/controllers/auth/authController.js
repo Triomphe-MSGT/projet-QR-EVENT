@@ -52,12 +52,12 @@ const linkInvitations = (user) => {
 };
 
 /** Signe le JWT et renvoie l'utilisateur sans aucun champ sensible. */
-const sendAuthResponse = (res, status, message, user) => {
+const sendAuthResponse = (res, status, message, user, extra = {}) => {
   linkInvitations(user);
   const token = jwt.sign({ id: user._id, role: user.role }, config.JWT_SECRET, { expiresIn: TOKEN_TTL });
   const safeUser = user.toObject();
   (User.PRIVATE_FIELDS || ["passwordHash"]).forEach((field) => delete safeUser[field]);
-  return res.status(status).json({ message, token, user: safeUser });
+  return res.status(status).json({ message, token, user: safeUser, ...extra });
 };
 
 /** Réponse « vérifiez votre e-mail » (inscription, ou connexion d'un compte non vérifié). */
@@ -183,6 +183,7 @@ const googleLogin = async (req, res, next) => {
     }
 
     let user = await findByEmail(email);
+    const isNewAccount = !user;
     if (!user) {
       // Mot de passe aléatoire non devinable : le compte se connecte par Google (ou après « mot de passe oublié »)
       const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), BCRYPT_ROUNDS);
@@ -195,7 +196,8 @@ const googleLogin = async (req, res, next) => {
       await user.save();
     }
 
-    return sendAuthResponse(res, 200, "Connexion Google réussie", user);
+    // isNewAccount : l'application propose alors le choix des centres d'intérêt (inscription seulement)
+    return sendAuthResponse(res, 200, "Connexion Google réussie", user, { isNewAccount });
   } catch (err) {
     if (err.message?.includes("Invalid token") || err.message?.includes("Wrong number of segments")) {
       return res.status(401).json({ message: "Token Google invalide." });

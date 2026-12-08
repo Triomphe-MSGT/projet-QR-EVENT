@@ -55,7 +55,8 @@ const VerifyEmailPage = () => {
       const session = await authService.verifyEmail(email, value);
       dispatch(login(session));
       await queryClient.invalidateQueries({ queryKey: ["userProfile"] });
-      navigate(state?.returnTo || "/home", { replace: true });
+      // Fin de l'inscription : choix des centres d'intérêt (jamais demandé à une simple connexion)
+      navigate("/centres-interet", { replace: true, state: { next: state?.returnTo || "/home" } });
     } catch (err) {
       setError(err.message);
       setCode("");

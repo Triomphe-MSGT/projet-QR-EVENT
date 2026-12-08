@@ -76,7 +76,7 @@ const authService = {
   googleLogin: async (googleToken) => {
     try {
       const res = await api.post(`/auth/google`, { token: googleToken });
-      return toSession(res.data);
+      return { ...toSession(res.data), isNewAccount: Boolean(res.data.isNewAccount) };
     } catch (err) {
       throw toAuthError(err, "Connexion Google impossible");
     }

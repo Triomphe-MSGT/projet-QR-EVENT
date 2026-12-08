@@ -107,12 +107,16 @@ const AuthFormRegisterConnection = () => {
     }
     setLoading(true);
     try {
-      const data = await authService.googleLogin(credentialResponse.credential);
-      dispatch(login(data));
+      const { isNewAccount, ...session } = await authService.googleLogin(credentialResponse.credential);
+      dispatch(login(session));
       await queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       await queryClient.invalidateQueries({ queryKey: ["userEvents"] });
 
-      goAfterAuth(data.user.role);
+      // Compte créé à l'instant : choix des centres d'intérêt (seulement à l'inscription)
+      if (isNewAccount) {
+        return navigate("/centres-interet", { replace: true, state: { next: returnTo && returnTo !== "/login" ? returnTo : "/home" } });
+      }
+      goAfterAuth(session.user.role);
     } catch (err) {
       console.error(err);
       const errorMessage = err.response?.data?.message || err.message;
