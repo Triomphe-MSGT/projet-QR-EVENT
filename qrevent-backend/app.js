@@ -1,5 +1,7 @@
 const express = require("express");
 const { sanitizeInput } = require("./utils/sanitizeInput");
+const { ensureBaseCategories } = require("./utils/baseCategories");
+const Category = require("./models/category");
 require("express-async-errors");
 const app = express();
 const cors = require("cors");
@@ -28,7 +30,12 @@ logger.info("connecting to MongoDB", config.MONGODB_URI.replace(/\/\/[^@]*@/, "/
 mongoose.set("strictQuery", false);
 mongoose
   .connect(config.MONGODB_URI)
-  .then(() => logger.info("connected to MongoDB"))
+  .then(async () => {
+    logger.info("connected to MongoDB");
+    // Catégories de base : créées une fois si elles manquent (aucune modification sinon)
+    const created = await ensureBaseCategories(Category).catch((err) => logger.error("catégories de base :", err.message));
+    if (created) logger.info(`catégories de base créées : ${created}`);
+  })
   .catch((err) => logger.error("error connecting to MongoDB:", err.message));
 
 // Render (et la plupart des hébergeurs) passent par un proxy : nécessaire pour req.protocol = https

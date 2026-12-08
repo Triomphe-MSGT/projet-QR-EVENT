@@ -72,6 +72,8 @@ const eventSchema = new mongoose.Schema({
     type: String,
     required: false,
   },
+  // Courte vidéo de présentation (facultative, 60 s maximum), lue seulement à la demande
+  videoUrl: { type: String },
   organizer: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",
@@ -134,13 +136,21 @@ const eventSchema = new mongoose.Schema({
       ref: "User",
     },
   ],
+  // « J'aime » (pouce) : le nombre est public
   likes: [
     {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
     },
   ],
+  // Favoris (signet) : liste privée, jamais envoyée aux clients
+  savedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
 }, { timestamps: true });
+
+// Requêtes fréquentes : prochains événements, par catégorie, favoris d'un utilisateur
+eventSchema.index({ startDate: 1 });
+eventSchema.index({ category: 1, startDate: 1 });
+eventSchema.index({ savedBy: 1 });
 
 eventSchema.set("toJSON", {
   transform: (doc, ret) => {

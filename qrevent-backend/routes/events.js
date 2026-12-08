@@ -3,14 +3,19 @@ const eventsController = require("../controllers/events");
 const invitationsController = require("../controllers/invitations");
 const { userExtractor, authorize } = require("../utils/middleware");
 const createUpload = require("../utils/multerConfig");
+const { checkImageSizes } = require("../utils/uploadChecks");
 
 // Middleware Multer pour l'upload d'images des événements
-const upload = createUpload("events");
-// Affiche de l'événement + image de fond du billet (facultative)
-const eventImages = upload.fields([
-  { name: "image", maxCount: 1 },
-  { name: "ticketImage", maxCount: 1 },
-]);
+const upload = createUpload("events", { allowVideo: true });
+// Affiche de l'événement, image de fond du billet et courte vidéo de présentation (facultatives)
+const eventImages = [
+  upload.fields([
+    { name: "image", maxCount: 1 },
+    { name: "ticketImage", maxCount: 1 },
+    { name: "video", maxCount: 1 },
+  ]),
+  checkImageSizes,
+];
 
 // Création du routeur Express
 const router = express.Router();
@@ -64,6 +69,12 @@ router.get("/past", eventsController.getPastEvents);
  * Événements aimés par l'utilisateur connecté (page « Mes favoris »)
  */
 router.get("/favorites", userExtractor, eventsController.getFavoriteEvents);
+
+/**
+ * GET /api/events/feed?page=1&limit=10
+ * Fil « Voir le fil » : catégories préférées de l'utilisateur d'abord, puis par date
+ */
+router.get("/feed", userExtractor, eventsController.getFeed);
 
 /**
  * GET /api/events/
@@ -149,6 +160,9 @@ router.post("/:id/requests", userExtractor, invitationsController.requestInvitat
  * Permet à un utilisateur de liker/unliker un événement
  */
 router.post("/:id/like", userExtractor, eventsController.toggleLikeEvent);
+
+/** POST /api/events/:id/save — ajoute ou retire l'événement des favoris (signet) */
+router.post("/:id/save", userExtractor, eventsController.toggleSaveEvent);
 
 /**
  * DELETE /api/events/:id/register
