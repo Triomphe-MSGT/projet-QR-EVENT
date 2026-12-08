@@ -626,8 +626,20 @@ const getAttendees = async (req, res) => {
       checkedIn: Boolean(i.isValidated),
       checkedInAt: i.validatedAt || null,
       registeredAt: i.createdAt || null,
-    }))
-    .sort((a, b) => String(a.nom || "").localeCompare(String(b.nom || ""), "fr"));
+    }));
+
+  // Le compteur « N inscrits » vient de event.participants : on y prend aussi les inscrits
+  // sans fiche d'inscription (anciens comptes, ajouts manuels) pour que liste et compteur concordent.
+  const known = new Set(attendees.map((a) => a.id));
+  const missingIds = (event.participants || []).map(String).filter((id) => !known.has(id));
+  if (missingIds.length) {
+    const users = await User.find({ _id: { $in: missingIds } }).select("nom image").lean();
+    for (const u of users) {
+      attendees.push({ id: String(u._id), nom: u.nom, image: u.image || null, checkedIn: false, checkedInAt: null, registeredAt: null });
+    }
+  }
+
+  attendees.sort((a, b) => String(a.nom || "").localeCompare(String(b.nom || ""), "fr"));
   res.json(attendees);
 };
 
