@@ -141,7 +141,7 @@ const AuthFormRegisterConnection = () => {
   return (
     <div className="aurora grid min-h-screen lg:grid-cols-2">
       {/* Panneau de marque (ordinateur) */}
-      <aside className="relative m-3 hidden flex-col justify-between overflow-hidden rounded-[2rem] bg-ink-950 p-12 text-white lg:flex">
+      <aside className="relative m-3 hidden flex-col justify-between overflow-hidden rounded-[2rem] bg-night p-12 text-white lg:flex">
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-sunset opacity-50 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-berry opacity-30 blur-3xl" />
         <Link to="/home" className="relative"><Logo size={36} light /></Link>

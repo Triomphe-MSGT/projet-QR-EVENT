@@ -1,5 +1,6 @@
 // src/routes/AppRouter.jsx
 import { lazy, Suspense } from "react";
+import FirstRunGate from "../features/onboarding/FirstRunGate";
 import { Loading } from "../components/ui/States";
 import {
   BrowserRouter as Router,
@@ -46,12 +47,28 @@ const NotFoundPage = lazy(() => import("../pages/public/NotFoundPage"));
 const PaymentReturnPage = lazy(() => import("../pages/participant/PaymentReturnPage"));
 const InvitationPage = lazy(() => import("../pages/public/InvitationPage"));
 const GuestsPage = lazy(() => import("../pages/organizer/GuestsPage"));
+const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage"));
+const InterestsPage = lazy(() => import("../features/onboarding/InterestsPage"));
+const SettingsPage = lazy(() => import("../pages/user/SettingsPage"));
+const FeedPage = lazy(() => import("../pages/participant/FeedPage"));
+const HistoryPage = lazy(() => import("../pages/organizer/HistoryPage"));
 
 const AppRouter = () => {
   return (
     <Router>
+      <FirstRunGate />
       <Suspense fallback={<Loading className="min-h-screen" />}>
       <Routes>
+        {/* Premier lancement : présentation puis centres d'intérêt */}
+        <Route path="/bienvenue" element={<OnboardingPage />} />
+        <Route
+          path="/centres-interet"
+          element={
+            <PrivateRoute allowedRoles={["Participant", "Organisateur", "Administrateur"]}>
+              <InterestsPage />
+            </PrivateRoute>
+          }
+        />
         {/* Routes publiques */}
         <Route path="/home" element={<HomePage />} />
         <Route path="/" element={<HomePage />} />
@@ -61,6 +78,16 @@ const AppRouter = () => {
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/user-profile" element={<ProfilePage />} />
         <Route path="/events" element={<EventListPage />} />
+        <Route path="/fil" element={<FeedPage />} />
+        <Route path="/parametres" element={<SettingsPage />} />
+        <Route
+          path="/historique"
+          element={
+            <PrivateRoute allowedRoles={["Organisateur", "Administrateur"]}>
+              <HistoryPage />
+            </PrivateRoute>
+          }
+        />
         <Route path="/past-events" element={<PastEventsPage />} />
         <Route path="/filters" element={<AdvancedFilterPage />} />
         <Route path="/unauthorized" element={<Unauthorized />} />

@@ -35,6 +35,11 @@ const userSchema = new mongoose.Schema({
   // Réinitialisation du mot de passe : seule l'empreinte SHA-256 du lien est stockée
   resetPasswordToken: { type: String, select: false },
   resetPasswordExpires: { type: Date, select: false },
+  // Centres d'intérêt choisis au premier lancement (au moins 3), pour les suggestions
+  preferences: {
+    categories: [{ type: mongoose.Schema.Types.ObjectId, ref: "Category" }],
+    updatedAt: Date,
+  },
   // false : compte créé, e-mail pas encore confirmé (connexion refusée).
   // Absent : compte créé avant la vérification par code, considéré comme vérifié.
   emailVerified: { type: Boolean },

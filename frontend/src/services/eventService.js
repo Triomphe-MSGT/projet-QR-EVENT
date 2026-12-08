@@ -170,6 +170,22 @@ export const toggleLikeEvent = async (eventId) => {
   return data;
 };
 
+/** Ajoute ou retire l'événement des favoris (signet). → { savedByMe } */
+export const toggleSaveEvent = async (eventId) => {
+  if (!eventId) throw new Error("Event ID missing");
+  const { data } = await api.post(`/events/${eventId}/save`);
+  return data;
+};
+
+/**
+ * Une page du fil « Voir le fil » (catégories préférées d'abord, puis par date).
+ * → { items, page, limit, total, hasMore }
+ */
+export const getFeedPage = async ({ page = 1, limit = 10 } = {}) => {
+  const { data } = await api.get("/events/feed", { params: { page, limit } });
+  return data;
+};
+
 /**
  * Fetch all unique cities.
  */
@@ -193,6 +209,26 @@ const eventService = {
   addParticipant,
   removeParticipant,
   toggleLikeEvent,
+  toggleSaveEvent,
+  getFeedPage,
   getCities,
 };
 export default eventService;
+
+/** Inscrits d'un événement (organisateur) : [{ id, nom, image, checkedIn, checkedInAt }] */
+export const getAttendees = async (eventId) => {
+  const { data } = await api.get(`/events/${eventId}/attendees`);
+  return data;
+};
+
+/** Historique de l'organisateur : fiches des événements terminés (résumés). */
+export const getHistory = async () => {
+  const { data } = await api.get("/events/history");
+  return data;
+};
+
+/** Supprime une fiche d'historique. */
+export const deleteHistoryItem = async (archiveId) => {
+  await api.delete(`/events/history/${archiveId}`);
+  return archiveId;
+};

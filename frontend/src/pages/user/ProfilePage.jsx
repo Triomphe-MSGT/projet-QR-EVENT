@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Heart, HelpCircle, LayoutDashboard, LogOut, Pencil, Settings, Shield, Sparkles, Ticket, UserRound } from "lucide-react";
+import { Bookmark, ChevronRight, HelpCircle, LayoutDashboard, LogOut, Pencil, Settings, Shield, Sparkles, Ticket, UserRound } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import Avatar from "../../components/ui/Avatar";
 import EventTile from "../../components/ui/EventTile";
@@ -75,7 +75,7 @@ const ProfilePage = () => {
     <MainLayout>
       <div className="mx-auto max-w-2xl">
         {/* Identité */}
-        <section className="relative overflow-hidden rounded-[2rem] bg-ink-950 p-5 text-white sm:p-6">
+        <section className="relative overflow-hidden rounded-[2rem] bg-night p-5 text-white sm:p-6">
           <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-sunset opacity-60 blur-3xl" />
           <div className="relative flex items-center gap-4">
             <Avatar user={user} size={72} className="ring-4 ring-white/20" />
@@ -115,7 +115,7 @@ const ProfilePage = () => {
         {/* Menu */}
         <nav className="card mt-6 divide-y divide-ink-100 overflow-hidden">
           <MenuItem to="/my-qrcodes" icon={Ticket} label="Mes billets" />
-          <MenuItem to="/favoris" icon={Heart} label="Mes favoris" />
+          <MenuItem to="/favoris" icon={Bookmark} label="Favoris" />
           {isCreator && <MenuItem to="/dashboard" icon={LayoutDashboard} label="Tableau de bord" />}
           {role === "Administrateur" && <MenuItem to="/admin" icon={Shield} label="Administration" />}
           <MenuItem to="/account-settings" icon={Settings} label="Paramètres du compte" />

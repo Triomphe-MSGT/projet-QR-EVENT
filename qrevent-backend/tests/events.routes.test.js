@@ -18,6 +18,8 @@ jest.mock("../models/inscription", () => require("./helpers/mockModels").createM
 jest.mock("../models/Notification", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/invitation", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/payment", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/relayInterest", () => require("./helpers/mockModels").createMockModel());
+jest.mock("../models/eventArchive", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next(), fields: () => (req, res, next) => next() }));
 jest.mock("../services/emailService", () => ({ sendEmail: jest.fn().mockResolvedValue() }));
 jest.mock("../socket/socketHandler", () => {
@@ -35,6 +37,7 @@ const User = require("../models/user");
 const Category = require("../models/category");
 const Inscription = require("../models/inscription");
 const Notification = require("../models/Notification");
+const Invitation = require("../models/invitation");
 const { sendEmail } = require("../services/emailService");
 const { query, idArray } = require("./helpers/mockModels");
 const { sealTicket } = require("../services/ticketCrypto");
@@ -245,8 +248,9 @@ describe("DELETE /api/events/:id", () => {
   test("204 pour le propriétaire dans les 24 h", async () => {
     Event.findById.mockReturnValue(query(makeEvent()));
     await api.delete(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.organizer)).expect(204);
-    expect(Event.findByIdAndDelete).toHaveBeenCalledWith(IDS.event);
+    expect(Event.deleteOne).toHaveBeenCalledWith({ _id: IDS.event });
     expect(Inscription.deleteMany).toHaveBeenCalledWith({ event: IDS.event });
+    expect(Invitation.deleteMany).toHaveBeenCalledWith({ event: IDS.event });
   });
 
   test("403 pour le propriétaire après 24 h", async () => {
@@ -416,17 +420,17 @@ describe("Gestion manuelle des participants", () => {
 });
 
 describe("POST /api/events/:id/like", () => {
-  test("like puis unlike", async () => {
+  test("J'aime puis retrait : le total public suit", async () => {
     const event = makeEvent();
     Event.findById.mockReturnValue(query(event));
     const auth = tokenFor(IDS.participant);
     let res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", auth).expect(200);
-    expect(res.body.likes).toHaveLength(1);
+    expect(res.body).toEqual({ likesCount: 1, likedByMe: true });
     res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", auth).expect(200);
-    expect(res.body.likes).toHaveLength(0);
+    expect(res.body).toEqual({ likesCount: 0, likedByMe: false });
   });
 
-  test("retire un favori enregistré en ObjectId, même en double (ancien bug)", async () => {
+  test("retire un J'aime enregistré en ObjectId, même en double (ancien bug)", async () => {
     const event = makeEvent({
       likes: [{ toString: () => String(IDS.participant) }, { toString: () => "autre" }, { toString: () => String(IDS.participant) }],
     });
@@ -435,6 +439,30 @@ describe("POST /api/events/:id/like", () => {
     expect(res.body.likedByMe).toBe(false);
     expect(res.body.likesCount).toBe(1);
   });
+
+  test("un J'aime ne met pas l'événement en favori", async () => {
+    const event = makeEvent({ savedBy: [] });
+    Event.findById.mockReturnValue(query(event));
+    await api.post(`/api/events/${IDS.event}/like`).set("Authorization", tokenFor(IDS.participant)).expect(200);
+    expect(event.savedBy).toHaveLength(0);
+  });
+});
+
+describe("POST /api/events/:id/save", () => {
+  test("ajoute puis retire des favoris, sans toucher aux J'aime", async () => {
+    const event = makeEvent({ savedBy: [] });
+    Event.findById.mockReturnValue(query(event));
+    const auth = tokenFor(IDS.participant);
+    let res = await api.post(`/api/events/${IDS.event}/save`).set("Authorization", auth).expect(200);
+    expect(res.body).toEqual({ savedByMe: true });
+    expect(event.likes).toHaveLength(0);
+    res = await api.post(`/api/events/${IDS.event}/save`).set("Authorization", auth).expect(200);
+    expect(res.body).toEqual({ savedByMe: false });
+  });
+
+  test("401 sans connexion", async () => {
+    await api.post(`/api/events/${IDS.event}/save`).expect(401);
+  });
 });
 
 describe("GET /api/events/favorites", () => {
@@ -442,12 +470,13 @@ describe("GET /api/events/favorites", () => {
     await api.get("/api/events/favorites").expect(401);
   });
 
-  test("renvoie les événements aimés, marqués likedByMe, sans la liste des likes", async () => {
-    Event.find.mockReturnValue(query([{ name: "Concert", likes: [IDS.participant, "x"] }]));
+  test("renvoie les événements enregistrés, sans aucune liste d'utilisateurs", async () => {
+    Event.find.mockReturnValue(query([{ name: "Concert", likes: [IDS.participant, "x"], savedBy: [IDS.participant] }]));
     const res = await api.get("/api/events/favorites").set("Authorization", tokenFor(IDS.participant)).expect(200);
-    expect(Event.find.mock.calls.at(-1)[0]).toEqual({ likes: String(IDS.participant) });
-    expect(res.body[0]).toMatchObject({ name: "Concert", likedByMe: true, likesCount: 2 });
+    expect(Event.find.mock.calls.at(-1)[0]).toEqual({ savedBy: String(IDS.participant) });
+    expect(res.body[0]).toMatchObject({ name: "Concert", savedByMe: true, likedByMe: true, likesCount: 2 });
     expect(res.body[0].likes).toBeUndefined();
+    expect(res.body[0].savedBy).toBeUndefined();
   });
 });
 

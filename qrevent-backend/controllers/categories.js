@@ -10,8 +10,9 @@ const validateId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 const getAllCategories = async (req, res, next) => {
   try {
-    const categories = await Category.find().populate("events", EVENT_FIELDS);
-    res.json(categories);
+    // Liste légère : nom, icône, description et nombre d'événements (pas les événements eux-mêmes)
+    const categories = await Category.find().sort({ name: 1 }).lean();
+    res.json(categories.map(({ _id, __v, events, ...c }) => ({ ...c, id: String(_id), eventsCount: (events || []).length })));
   } catch (error) {
     next(error);
   }

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Clock, ExternalLink, Megaphone, MessageCircle, Heart, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
+  ArrowLeft, BadgeCheck, CalendarDays, Clock, ExternalLink, Megaphone, MessageCircle, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
 } from "lucide-react";
 import CategoryIcon from "../../categories/CategoryIcon";
 import EventCover from "../../../components/ui/EventCover";
@@ -15,10 +15,13 @@ import JoinPanel from "../../online/JoinPanel";
 import AddToCalendar from "../../online/AddToCalendar";
 import RequestInvitationModal from "../../invitations/RequestInvitationModal";
 import ShareLink from "../../organizer/ShareLink";
-import { useEventsPage, useRegisterToEvent, useToggleLikeEvent } from "../../../hooks/useEvents";
+import { useEventsPage, useRegisterToEvent } from "../../../hooks/useEvents";
+import { LikeButton, SaveButton } from "./EventReactions";
+import EventVideo from "./EventVideo";
 import { useUserProfile } from "../../../hooks/useUserProfile";
 import { useEventLocation } from "../../../hooks/useEventLocation";
-import { getEventTitle } from "../utils/eventFilters";
+import { getEventCover, getEventTitle } from "../utils/eventFilters";
+import { resolveMediaUrl } from "../../../utils/mediaUrl";
 import { formatEventLongDate, formatEventWhen, formatPrice, getEventId, isEventPast, isMultiDay, priceLabelOf } from "../utils/eventFormat";
 import { eventStart, formatTimes, isHybrid, isOnline, isOnlineOnly } from "../utils/eventTime";
 import { eventShareUrl } from "../../organizer/eventValidation";
@@ -36,7 +39,7 @@ const FEW_PLACES = 20;
 
 const InfoRow = ({ icon: Icon, title, text }) => (
   <div className="flex items-start gap-4">
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-coral shadow-card">
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-coral shadow-card">
       <Icon className="h-5 w-5" />
     </div>
     <div className="min-w-0 pt-0.5">
@@ -105,7 +108,6 @@ const EventDetails = ({ event, inviteKey }) => {
       .catch(() => {});
   };
   const register = useRegisterToEvent();
-  const toggleLike = useToggleLikeEvent();
   const venue = !isOnlineOnly(event);
   const location = useEventLocation(venue ? event : { ...event, city: "" });
 
@@ -125,7 +127,6 @@ const EventDetails = ({ event, inviteKey }) => {
   const organizerName = relayed
     ? event.externalOrganizer?.name || "Organisateur"
     : event.organizer?.name || event.organizer?.nom || "Organisateur";
-  const liked = !!event.likedByMe;
   const shareUrl = viewer.isOrganizer ? eventShareUrl(event) : window.location.href;
   const pageUrl = window.location.href;
 
@@ -200,7 +201,6 @@ const EventDetails = ({ event, inviteKey }) => {
       /* partage annulé */
     }
   };
-  const like = () => (user ? toggleLike.mutate(getEventId(event)) : goToLogin("like"));
 
   const renewLink = async () => {
     if (!window.confirm("Créer un nouveau lien d'invitation ? L'ancien lien ne fonctionnera plus.")) return;
@@ -251,7 +251,7 @@ const EventDetails = ({ event, inviteKey }) => {
         <div className="md:grid md:grid-cols-[1fr_360px] md:gap-10 lg:gap-14">
           <div>
             {/* Affiche : image, dégradé, titre en surimpression */}
-            <div className="relative overflow-hidden bg-ink-900 md:rounded-[2rem]">
+            <div className="relative overflow-hidden bg-night md:rounded-[2rem]">
               <EventCover event={event} alt={title} className="h-[62vh] max-h-[560px] min-h-[380px] w-full md:h-auto md:min-h-0 md:aspect-[16/9]" />
               <div className="absolute inset-0 bg-fade-b" />
               <div className="absolute inset-x-0 top-0 flex justify-between p-4 md:justify-end md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
@@ -262,9 +262,8 @@ const EventDetails = ({ event, inviteKey }) => {
                   <button type="button" aria-label="Partager" onClick={share} className="glass-icon">
                     <Share2 className="h-[18px] w-[18px]" />
                   </button>
-                  <button type="button" aria-label="J'aime" aria-pressed={liked} onClick={like} className="glass-icon">
-                    <Heart className={`h-[18px] w-[18px] ${liked ? "fill-coral text-coral" : ""}`} />
-                  </button>
+                  <LikeButton event={event} eventId={getEventId(event)} variant="glass" />
+                  <SaveButton event={event} eventId={getEventId(event)} variant="glass" className="h-10 w-10" />
                 </div>
               </div>
               <div className="absolute inset-x-0 bottom-0 p-5 pb-9 md:p-8">
@@ -291,7 +290,7 @@ const EventDetails = ({ event, inviteKey }) => {
             </div>
 
             {/* Contenu */}
-            <div className="page relative -mt-5 rounded-t-[1.75rem] bg-[#FAFAFB] pt-6 md:mt-0 md:px-0 md:pt-8">
+            <div className="page relative -mt-5 rounded-t-[1.75rem] bg-page pt-6 md:mt-0 md:px-0 md:pt-8">
               <div className="mt-6 space-y-4">
                 <InfoRow icon={CalendarDays} title={formatEventLongDate(event)} text={timeLine(event)} />
                 {venue && (
@@ -351,7 +350,7 @@ const EventDetails = ({ event, inviteKey }) => {
                 </section>
               )}
               {online && viewer.invitationToken && (
-                <section className="mt-6 rounded-3xl border border-ink-100 bg-white p-5 shadow-card">
+                <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
                   <p className="font-semibold">Vous êtes invité(e)</p>
                   <p className="mt-1 text-sm text-ink-500">Votre accès (billet et bouton « Rejoindre ») est sur votre page d'invitation.</p>
                   <Button asChild className="mt-3 w-full"><Link to={`/i/${viewer.invitationToken}`}>Ouvrir mon invitation</Link></Button>
@@ -360,7 +359,7 @@ const EventDetails = ({ event, inviteKey }) => {
 
               {/* Événement relayé : explication, contact WhatsApp, source */}
               {relayed && (
-                <section className="mt-6 rounded-3xl border border-ink-100 bg-white p-5 shadow-card">
+                <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
                   <p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-coral" /> Événement relayé par QR-Event</p>
                   <p className="mt-1 text-sm text-ink-600">
                     {organizerName} n'est pas encore sur QR-Event. Les billets et inscriptions se font sur son annonce ;
@@ -413,6 +412,7 @@ const EventDetails = ({ event, inviteKey }) => {
               <section className="mt-8">
                 <h2 className="section-title">À propos</h2>
                 <p className="mt-3 whitespace-pre-line leading-relaxed text-ink-700">{event.description || "Aucune description."}</p>
+                {event.videoUrl && <EventVideo src={event.videoUrl} poster={resolveMediaUrl(getEventCover(event))} title={title} className="mt-5" />}
               </section>
 
               {/* Agenda */}
@@ -495,7 +495,7 @@ const EventDetails = ({ event, inviteKey }) => {
       </div>
 
       {/* Barre de réservation (mobile) */}
-      <div className="fixed inset-x-3 z-40 rounded-full border border-white/60 bg-white/85 py-2 pl-5 pr-2 shadow-float backdrop-blur-xl md:hidden" style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+      <div className="fixed inset-x-3 z-40 rounded-full border border-white/60 bg-surface/85 py-2 pl-5 pr-2 shadow-float backdrop-blur-xl md:hidden" style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-display text-lg font-extrabold leading-tight">{placesNote === "Complet" ? "Complet" : priceLabelOf(event)}</p>

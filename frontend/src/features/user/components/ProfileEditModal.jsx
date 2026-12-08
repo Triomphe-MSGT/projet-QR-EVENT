@@ -50,7 +50,7 @@ const ProfileEditModal = ({ user, onClose, onUpdate, onUploadPhoto, isUpdating, 
         <label className="mx-auto flex w-fit cursor-pointer flex-col items-center gap-2">
           <span className="relative">
             {preview ? <img src={preview} alt="" className="h-24 w-24 rounded-full object-cover" /> : <Avatar user={user} size={96} />}
-            <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-ink-900 text-white">
+            <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-night text-white">
               <Camera className="h-4 w-4" />
             </span>
           </span>

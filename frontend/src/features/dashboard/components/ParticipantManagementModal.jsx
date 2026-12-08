@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef } from "react";
 import { searchUsers } from "../../../services/adminService";
-import { Trash2, Loader2, UserX, Plus, Search } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
+import AttendeeList from "./AttendeeList";
 import Modal from "../../../components/ui/modal";
 import { debounce } from "lodash";
 import {
@@ -95,7 +96,7 @@ const ParticipantManagementModal = ({ event, onClose }) => {
     debouncedSearch(query);
   };
 
-  const nameOf = (p) => p.nom || p.name || p.email || "Participant";
+  const nameOf = (p) => p.nom || p.name || "Participant";
 
   return (
     <Modal open onClose={onClose} title="Inscrits" size="lg">
@@ -119,7 +120,6 @@ const ParticipantManagementModal = ({ event, onClose }) => {
             <li key={u._id || u.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{nameOf(u)}</p>
-                <p className="truncate text-xs text-ink-500">{u.email}</p>
               </div>
               <Button type="button" disabled={addMutation.isPending} onClick={() => handleAdd(u)} variant="secondary" size="sm">
                 <Plus className="h-4 w-4" /> Ajouter
@@ -129,39 +129,9 @@ const ParticipantManagementModal = ({ event, onClose }) => {
         </ul>
       )}
 
-      {/* Liste */}
+      {/* Liste des inscrits (photo, nom, état de l'entrée) */}
       <div ref={participantsListRef} className="mt-6">
-        {participants.length === 0 ? (
-          <div className="flex flex-col items-center py-10 text-center text-sm text-ink-500">
-            <UserX className="mb-2 h-6 w-6" /> Personne n'est encore inscrit.
-          </div>
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {participants.map((p) => {
-              const id = p._id || p.id;
-              return (
-                <li key={id} className="flex items-center gap-3 py-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-100 text-sm font-semibold text-ink-700">
-                    {nameOf(p).charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{nameOf(p)}</p>
-                    <p className="truncate text-xs text-ink-500">{[p.email, p.profession].filter(Boolean).join(" · ")}</p>
-                  </div>
-                  <Button variant="ghost" size="icon"
-                    type="button"
-                    aria-label={`Retirer ${nameOf(p)}`}
-                    className="h-9 w-9 text-ink-400 hover:bg-red-50 hover:text-red-600"
-                    disabled={removeMutation.isPending}
-                    onClick={() => handleRemove(id, nameOf(p))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <AttendeeList eventId={event.id} onRemove={handleRemove} removing={removeMutation.isPending} />
       </div>
     </Modal>
   );

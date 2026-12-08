@@ -62,7 +62,7 @@ const CategoryManagement = () => {
             key={cat.id || cat._id}
             leading={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-coral"><CategoryIcon category={cat} className="h-5 w-5" /></span>}
             title={cat.name}
-            subtitle={cat.description || `${cat.events?.length || 0} événement(s)`}
+            subtitle={cat.description || `${cat.eventsCount ?? cat.events?.length ?? 0} événement(s)`}
             onEdit={() => handleEdit(cat)}
             onDelete={() => handleDelete(cat.id || cat._id, cat.name)}
             deleting={deleteCatMutation.isPending}

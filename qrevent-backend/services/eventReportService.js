@@ -1,16 +1,9 @@
 const PDFDocument = require("pdfkit");
-const { BRAND, drawBrandHeader, addPageFooters } = require("../utils/pdfLayout");
-
-const FONT_BOLD = "Helvetica-Bold";
-const FONT_REGULAR = "Helvetica";
-const ACCENT = "#3b82f6";
-const BODY_TEXT = "#475569";
-const RULE = "#cbd5e1";
-const PAGE_BOTTOM_LIMIT = 750;
+const layout = require("../utils/pdfLayout");
 
 const STATUS = {
-  present: { label: "Présent", color: "#10b981" },
-  registered: { label: "Inscrit", color: "#64748b" },
+  present: { label: "Présent", color: layout.BRAND.success },
+  registered: { label: "Inscrit", color: layout.BRAND.muted },
 };
 
 // --- Données -------------------------------------------------------------------
@@ -60,90 +53,48 @@ const buildCsvReport = (inscriptions) => {
 
 // --- PDF -----------------------------------------------------------------------
 
-const TABLE_COLUMNS = [
-  { key: "nom", title: "NOM", x: 40, width: 75 },
-  { key: "prenom", title: "PRÉNOM", x: 120, width: 85 },
-  { key: "email", title: "EMAIL", x: 210, width: 145 },
-  { key: "phone", title: "TÉLÉPHONE", x: 360, width: 85 },
-  { key: "profession", title: "PROFESSION", x: 450, width: 75 },
-];
-const STATUS_COLUMN = { x: 525, width: 45 };
-const NO_WRAP = { lineBreak: false };
-
-const formatPrice = (price) => (price > 0 ? `${price} FCFA` : "Gratuit");
+const formatPrice = (price) => (price > 0 ? `${Number(price).toLocaleString("fr-FR")} FCFA` : "Gratuit");
 const formatPlace = (event) =>
-  event.format === "En ligne" ? "En ligne" : `${event.city || "N/A"}${event.neighborhood ? ", " + event.neighborhood : ""}`;
+  event.format === "En ligne" ? "En ligne" : [event.city, event.neighborhood].filter(Boolean).join(", ") || "—";
+const formatDate = (date) =>
+  date ? new Date(date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "—";
 
-const drawSectionTitle = (doc, title, x, y) => {
-  doc.font(FONT_BOLD).fontSize(14).fillColor(BRAND.dark).text(title, x, y);
-  doc.rect(x, doc.y + 2, 240, 1).fill(RULE);
-  doc.moveDown(0.8);
-  doc.font(FONT_REGULAR).fontSize(10).fillColor(BODY_TEXT);
-};
-
-const drawSummary = (doc, event, stats) => {
-  doc.font(FONT_BOLD).fontSize(20).fillColor(BRAND.dark).text("Rapport d'Événement", 40, 120, { align: "center" });
-  doc.fontSize(16).fillColor(ACCENT).text(event.name || "N/A", { align: "center" });
-  doc.moveDown(1.5);
-
-  const top = doc.y;
-  drawSectionTitle(doc, "Détails de l'Événement", 40, top);
-  const startDate = event.startDate ? new Date(event.startDate).toLocaleDateString("fr-FR") : "N/A";
-  doc.text(`Date: ${startDate}`);
-  doc.text(`Lieu: ${formatPlace(event)}`);
-  doc.text(`Catégorie: ${event.category?.name || "N/A"}`);
-  doc.text(`Prix: ${formatPrice(event.price)}`);
-
-  drawSectionTitle(doc, "Statistiques", 320, top);
-  doc.text(`Total Inscrits: ${stats.totalRegistered}`, 320);
-  doc.text(`Total Présents: ${stats.totalValidated}`, 320);
-  doc.text(`Taux de Participation: ${stats.participationRate.toFixed(1)}%`, 320);
-  doc.moveDown(4);
-};
-
-/** En-tête du tableau : écrit une seule fois, réutilisé à chaque nouvelle page. */
-const drawTableHeader = (doc, y) => {
-  doc.font(FONT_BOLD).fontSize(9).fillColor(BRAND.dark);
-  TABLE_COLUMNS.forEach((col) => doc.text(col.title, col.x, y, NO_WRAP));
-  doc.text("STATUT", STATUS_COLUMN.x, y, NO_WRAP);
-  doc.strokeColor(RULE).lineWidth(1).moveTo(40, y + 15).lineTo(560, y + 15).stroke();
-  doc.font(FONT_REGULAR).fontSize(8);
-  doc.y = y + 25;
-};
-
-const drawTableRow = (doc, row, index) => {
-  const y = doc.y;
-  if (index % 2 === 0) doc.rect(35, y - 5, 530, 18).fill("#f8fafc");
-  doc.fillColor(BRAND.dark);
-  TABLE_COLUMNS.forEach((col) =>
-    doc.text(row[col.key] || "N/A", col.x, y, { ...NO_WRAP, width: col.width, ellipsis: true })
-  );
-  doc.fillColor(row.status.color).font(FONT_BOLD).text(row.status.label.toUpperCase(), STATUS_COLUMN.x, y, NO_WRAP);
-  doc.fillColor(BRAND.dark).font(FONT_REGULAR);
-  doc.y = y + 18;
-};
-
-const drawParticipantsTable = (doc, rows) => {
-  doc.font(FONT_BOLD).fontSize(14).fillColor(BRAND.dark).text("Liste des Participants", 40);
-  doc.moveDown(0.8);
-  drawTableHeader(doc, doc.y);
-  rows.forEach((row, index) => {
-    if (doc.y > PAGE_BOTTOM_LIMIT) {
-      doc.addPage();
-      drawTableHeader(doc, 40);
-    }
-    drawTableRow(doc, row, index);
-  });
-};
+const PARTICIPANT_COLUMNS = [
+  { title: "Nom", width: 80, bold: true, value: (r) => r.nom },
+  { title: "Prénom", width: 85, value: (r) => r.prenom },
+  { title: "E-mail", width: 150, value: (r) => r.email },
+  { title: "Téléphone", width: 85, value: (r) => r.phone },
+  { title: "Profession", width: 85, value: (r) => r.profession },
+  { title: "Statut", width: 55, bold: true, value: (r) => r.status.label, color: (r) => r.status.color },
+];
 
 /** Écrit le rapport PDF de l'événement dans le flux `output` (ex. la réponse HTTP). */
 const writePdfReport = (output, event, inscriptions) => {
-  const doc = new PDFDocument({ margin: 40, layout: "portrait", size: "A4", bufferPages: true });
+  const doc = layout.createDocument(PDFDocument, { title: `Rapport - ${event.name || "Événement"}` });
   doc.pipe(output);
-  drawBrandHeader(doc);
-  drawSummary(doc, event, computeAttendanceStats(inscriptions));
-  drawParticipantsTable(doc, inscriptions.map(toReportRow));
-  addPageFooters(doc);
+
+  const stats = computeAttendanceStats(inscriptions);
+  layout.drawBrandHeader(doc, { title: event.name || "Événement", subtitle: "Rapport de participation" });
+
+  layout.drawKpis(doc, [
+    { label: "Inscrits", value: stats.totalRegistered },
+    { label: "Présents", value: stats.totalValidated },
+    { label: "Taux de présence", value: `${stats.participationRate.toFixed(1)} %` },
+    { label: "Prix du billet", value: formatPrice(event.price) },
+  ]);
+
+  layout.drawSectionTitle(doc, "Événement");
+  layout.drawDetails(doc, [
+    ["Date", formatDate(event.startDate)],
+    ["Lieu", formatPlace(event)],
+    ["Catégorie", event.category?.name || "—"],
+    ["Format", event.format || "—"],
+  ]);
+
+  layout.drawSectionTitle(doc, "Participants");
+  layout.drawTable(doc, PARTICIPANT_COLUMNS, inscriptions.map(toReportRow), { emptyText: "Aucun inscrit pour le moment." });
+
+  layout.addPageFooters(doc);
   doc.end();
 };
 

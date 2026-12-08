@@ -112,10 +112,10 @@ const HomePage = () => {
               title="Aucun événement sur cette période"
               text="Essayez une autre période ou explorez tous les événements."
               action={<Button asChild variant="outline"><Link to="/events">Explorer</Link></Button>}
-              className="rounded-3xl bg-white"
+              className="rounded-3xl bg-surface"
             />
           ) : (
-            <HorizontalRail>
+            <HorizontalRail arrows>
               {featured.map((event) => (
                 <RailItem key={getEventId(event)} wide>
                   <EventTile event={event} onOpen={open} layout="poster" />

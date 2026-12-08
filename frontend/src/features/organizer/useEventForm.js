@@ -30,6 +30,9 @@ export const EMPTY_EVENT = {
   // Apparence du billet (facultatif)
   ticketImage: null, // nouveau fichier
   removeTicketImage: false,
+  // Vidéo de présentation (facultative)
+  video: null, // nouveau fichier
+  removeVideo: false,
   ticketColor: "",
   ticketNote: "",
   // Paiement d'un événement payant : "whatsapp" (vous validez chaque billet) ou "online" (Notch Pay)
@@ -59,6 +62,7 @@ export const toFormData = (f) => {
   if (online && f.linkLater) payload.onlineLink = "";
   if (f.visibility !== "private") payload.privateAccess = "link";
   if (!payload.removeTicketImage) delete payload.removeTicketImage;
+  if (!payload.removeVideo) delete payload.removeVideo;
   Object.entries(payload).forEach(([key, value]) => {
     if (UI_ONLY.includes(key)) return;
     if (value === null || value === undefined || value === "") {
@@ -134,6 +138,7 @@ export const useEventForm = ({ editId, visibility }) => {
     saved,
     existingImage: existing?.imageUrl,
     existingTicketImage: existing?.ticketImageUrl,
+    existingVideo: existing?.videoUrl,
     existing,
     isEdit: !!editId,
     isLoading: !!editId && isLoading,

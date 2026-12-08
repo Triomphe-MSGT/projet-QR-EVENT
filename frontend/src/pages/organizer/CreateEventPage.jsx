@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, CircleAlert, Clapperboard, CreditCard, MessageCircle, Globe2, ImagePlus, Info, Link2, ListChecks, Loader2, Lock, MonitorPlay, MapPin, Plus, QrCode, Shuffle, UserCheck, Users } from "lucide-react";
 import MainLayout from "@/components/layout/MainLayout";
+import VideoField from "../../features/organizer/VideoField";
 import { Loading } from "@/components/ui/States";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,7 +125,7 @@ const CreateEventPage = () => {
   const [compressing, setCompressing] = useState(false);
   const params = new URLSearchParams(useLocation().search);
   const editId = params.get("edit");
-  const { form, errors, set, submit, saved, existingImage, existingTicketImage, isEdit, isLoading, isSubmitting } = useEventForm({ editId, visibility: params.get("visibility") });
+  const { form, errors, set, submit, saved, existingImage, existingTicketImage, existingVideo, isEdit, isLoading, isSubmitting } = useEventForm({ editId, visibility: params.get("visibility") });
   const { data: categories } = useCategories();
   const { data: profile } = useUserProfile();
   const { data: paymentOptions } = useQuery({ queryKey: ["paymentOptions"], queryFn: getPaymentOptions, staleTime: 5 * 60 * 1000 });
@@ -200,7 +201,7 @@ const CreateEventPage = () => {
                 {preview ? (
                   <>
                     <img src={preview} alt="Aperçu de l'affiche" className="absolute inset-0 h-full w-full object-cover" />
-                    <span className="absolute bottom-3 right-3 rounded-full bg-ink-950/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">Changer l'image</span>
+                    <span className="absolute bottom-3 right-3 rounded-full bg-night/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">Changer l'image</span>
                   </>
                 ) : (
                   <>
@@ -227,10 +228,19 @@ const CreateEventPage = () => {
                   className="sr-only"
                 />
                 {compressing && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm font-medium text-ink-700">Préparation de l'image…</span>
+                  <span className="absolute inset-0 flex items-center justify-center bg-surface/70 text-sm font-medium text-ink-700">Préparation de l'image…</span>
                 )}
               </label>
               {errors.image && <p className="mt-2 flex items-center gap-1 text-xs text-destructive"><CircleAlert className="h-3.5 w-3.5" /> {errors.image}</p>}
+              <div className="mt-4">
+                <VideoField
+                  file={form.video}
+                  existingUrl={resolveMediaUrl(existingVideo)}
+                  removed={form.removeVideo}
+                  onChange={(file) => { set("video", file); if (file) set("removeVideo", false); }}
+                  onRemove={() => set("removeVideo", Boolean(existingVideo))}
+                />
+              </div>
             </div>
 
             {/* Informations */}

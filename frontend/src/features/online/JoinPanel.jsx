@@ -54,7 +54,7 @@ const JoinPanel = ({ event, onJoin, compact = false }) => {
     }
   };
 
-  const box = compact ? "rounded-2xl bg-ink-50 p-4" : "rounded-3xl border border-ink-100 bg-white p-5 shadow-card";
+  const box = compact ? "rounded-2xl bg-ink-50 p-4" : "rounded-3xl border border-ink-100 bg-surface p-5 shadow-card";
 
   if (state === "ended") {
     return (

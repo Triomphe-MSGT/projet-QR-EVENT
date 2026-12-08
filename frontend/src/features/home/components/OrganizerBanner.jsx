@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 /** Encart « organisateurs » : fond sombre, halo du dégradé de marque. */
 const OrganizerBanner = ({ to }) => (
-  <section className="relative overflow-hidden rounded-[2rem] bg-ink-950 p-6 text-white sm:p-10">
+  <section className="relative overflow-hidden rounded-[2rem] bg-night p-6 text-white sm:p-10">
     <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sunset opacity-40 blur-3xl" />
     <div className="pointer-events-none absolute -bottom-32 left-10 h-64 w-64 rounded-full bg-berry opacity-20 blur-3xl" />
     <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">

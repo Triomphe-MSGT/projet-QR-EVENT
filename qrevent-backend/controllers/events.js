@@ -22,6 +22,8 @@ const logger = require("../utils/logger");
 const { uniqueCities } = require("../utils/city");
 const Invitation = require("../models/invitation");
 const access = require("../services/accessService");
+const feedService = require("../services/feedService");
+const { purgeEvent } = require("../services/eventCleanupService");
 const { notifyAudience } = require("../services/audienceService");
 const { pickEventFields, assertVenue } = require("../utils/eventFields");
 const listQuery = require("../utils/eventListQuery");
@@ -124,7 +126,7 @@ const geocodeAddress = async ({ neighborhood, city }) => {
 /** Fichier envoyé sous le nom `field` (upload.fields), ou req.file pour l'ancien envoi unique. */
 const uploadedPath = (req, field) => req.files?.[field]?.[0]?.path || (field === "image" ? req.file?.path : undefined);
 
-/** Images de l'événement (affiche, fond du billet) : nouveau fichier, suppression explicite, ou inchangées. */
+/** Médias de l'événement (affiche, fond du billet, vidéo) : nouveau fichier, suppression explicite, ou inchangés. */
 const resolveImageUpdate = (req) => {
   const out = {};
   const image = uploadedPath(req, "image");
@@ -133,6 +135,9 @@ const resolveImageUpdate = (req) => {
   const ticketImage = uploadedPath(req, "ticketImage");
   if (ticketImage) out.ticketImageUrl = ticketImage;
   else if (req.body.ticketImage === "" || req.body.removeTicketImage === "true") out.ticketImageUrl = null;
+  const video = uploadedPath(req, "video");
+  if (video) out.videoUrl = video;
+  else if (req.body.removeVideo === "true") out.videoUrl = null;
   return out;
 };
 
@@ -191,6 +196,17 @@ const getAllEvents = async (req, res) => {
     limit,
     hasMore: page * limit < (total || 0),
   });
+};
+
+/**
+ * GET /events/feed?page=1&limit=10 — fil « Voir le fil » : catégories préférées d'abord, puis par date.
+ * Aucun champ privé : même sérialisation que la liste publique.
+ */
+const getFeed = async (req, res) => {
+  const { page, limit } = listQuery.readPaging(req.query);
+  const filter = { visibility: { $ne: "private" }, ...notFinishedFilter() };
+  const { events, total } = await feedService.getFeedPage({ filter, userId: req.user?.id, page, limit });
+  res.json({ items: access.serializeList(events, req.user), total, page, limit, hasMore: page * limit < total });
 };
 
 /**
@@ -283,6 +299,7 @@ const createEvent = async (req, res) => {
     ...fields,
     organizer: user.id,
     imageUrl: uploadedPath(req, "image") || null,
+    videoUrl: uploadedPath(req, "video") || undefined,
     ticketImageUrl: uploadedPath(req, "ticketImage") || undefined,
     location,
     type: fields.format || fields.type,
@@ -431,12 +448,8 @@ const deleteEvent = async (req, res) => {
     })
   );
 
-  await Promise.all([
-    Inscription.deleteMany({ event: eventId }),
-    User.updateMany({ _id: { $in: event.participants } }, { $pull: { participatedEvents: eventId } }),
-    Category.findByIdAndUpdate(event.category, { $pull: { events: eventId } }),
-    Event.findByIdAndDelete(eventId),
-  ]);
+  // Événement, inscriptions, invitations, notifications et médias (les paiements restent)
+  await purgeEvent(event);
 
   res.status(204).end();
 };
@@ -590,6 +603,34 @@ const getValidatedAttendees = async (req, res) => {
   res.json(inscriptions.map((i) => i.participant));
 };
 
+/**
+ * GET /events/:id/attendees — liste des inscrits pour l'organisateur, façon répertoire :
+ * photo, nom et état de l'entrée uniquement (ni e-mail ni téléphone).
+ */
+const getAttendees = async (req, res) => {
+  const user = requireAuthUser(req);
+  assertValidIds(req.params.id);
+  const event = await findEventOrFail(req.params.id);
+  assertCanEdit(user, event);
+
+  const inscriptions = await Inscription.find({ event: req.params.id })
+    .select("participant isValidated validatedAt createdAt")
+    .populate("participant", "nom image")
+    .lean();
+  const attendees = inscriptions
+    .filter((i) => i.participant)
+    .map((i) => ({
+      id: String(i.participant._id),
+      nom: i.participant.nom,
+      image: i.participant.image || null,
+      checkedIn: Boolean(i.isValidated),
+      checkedInAt: i.validatedAt || null,
+      registeredAt: i.createdAt || null,
+    }))
+    .sort((a, b) => String(a.nom || "").localeCompare(String(b.nom || ""), "fr"));
+  res.json(attendees);
+};
+
 // --- Rapports -------------------------------------------------------------------
 
 /** GET /events/:id/report?format=pdf|csv */
@@ -633,26 +674,39 @@ const generateEventReport = async (req, res) => {
 };
 
 /** POST /events/:id/like — ajoute ou retire l'événement des favoris */
-const toggleLikeEvent = async (req, res) => {
+/**
+ * Ajoute ou retire l'utilisateur d'une liste de l'événement (likes ou savedBy).
+ * Les identifiants sont comparés en texte et dédoublonnés (d'anciennes données ont pu en dupliquer).
+ * @returns {Promise<{ event, active: boolean }>}
+ */
+const toggleUserIn = async (req, field) => {
   const { id: userId } = requireAuthUser(req);
   assertValidIds(req.params.id);
   const event = await findEventOrFail(req.params.id);
-
-  // Les « likes » sont des ObjectId : on compare en texte (indexOf ne les trouvait jamais,
-  // donc on ne pouvait pas retirer un favori et chaque clic l'ajoutait une fois de plus).
-  const wasLiked = event.likes.some((l) => String(l) === String(userId));
-  // Retire toutes les occurrences (l'ancien bug a pu créer des doublons) et dédoublonne le reste
-  const others = [...new Map(event.likes.filter((l) => String(l) !== String(userId)).map((l) => [String(l), l])).values()];
-  event.likes = wasLiked ? others : [...others, userId];
-
+  const list = event[field] || [];
+  const wasIn = list.some((id) => String(id) === String(userId));
+  const others = [...new Map(list.filter((id) => String(id) !== String(userId)).map((id) => [String(id), id])).values()];
+  event[field] = wasIn ? others : [...others, userId];
   await event.save();
-  res.json({ likes: event.likes, likesCount: event.likes.length, likedByMe: !wasLiked });
+  return { event, active: !wasIn };
 };
 
-/** GET /events/favorites — les événements que l'utilisateur a aimés (les plus proches d'abord) */
+/** POST /events/:id/like — « J'aime » (pouce). Renvoie le nouveau total, public. */
+const toggleLikeEvent = async (req, res) => {
+  const { event, active } = await toggleUserIn(req, "likes");
+  res.json({ likesCount: event.likes.length, likedByMe: active });
+};
+
+/** POST /events/:id/save — ajoute ou retire l'événement des favoris (liste privée). */
+const toggleSaveEvent = async (req, res) => {
+  const { active } = await toggleUserIn(req, "savedBy");
+  res.json({ savedByMe: active });
+};
+
+/** GET /events/favorites — les événements enregistrés par l'utilisateur (les plus proches d'abord) */
 const getFavoriteEvents = async (req, res) => {
   const user = requireAuthUser(req);
-  const events = await Event.find({ likes: user.id })
+  const events = await Event.find({ savedBy: user.id })
     .populate(...POPULATE.organizer)
     .populate(...POPULATE.category)
     .sort({ startDate: 1 })
@@ -664,6 +718,7 @@ const getFavoriteEvents = async (req, res) => {
 module.exports = {
   getFavoriteEvents,
   getAllEvents,
+  getFeed,
   getEventById,
   createEvent,
   updateEvent,
@@ -675,8 +730,10 @@ module.exports = {
   removeParticipant,
   getEventsByOrganizer,
   getValidatedAttendees,
+  getAttendees,
   generateEventReport,
   toggleLikeEvent,
+  toggleSaveEvent,
   getCities,
   getPastEvents,
   regenerateInviteToken,

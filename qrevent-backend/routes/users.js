@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { getMyPreferences, updateMyPreferences } = require("../controllers/preferencesController");
 
 const {
   getUserById,
@@ -45,6 +46,10 @@ router.get(
 
 // PUT /api/users/me
 router.put("/me", userExtractor, updateMe);
+
+// GET / PUT /api/users/me/preferences (centres d'intérêt, au moins 3)
+router.get("/me/preferences", userExtractor, getMyPreferences);
+router.put("/me/preferences", userExtractor, updateMyPreferences);
 
 // GET /api/users/me/events
 router.get("/me/events", userExtractor, getMyEvents);

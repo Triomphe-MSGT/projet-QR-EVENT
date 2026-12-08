@@ -84,7 +84,7 @@ const InvitationPage = () => {
   return (
     <MainLayout title={`Invitation : ${event.name}`}>
       <div className="mx-auto max-w-lg">
-        <div className="overflow-hidden rounded-[2rem] bg-white shadow-lift">
+        <div className="overflow-hidden rounded-[2rem] bg-surface shadow-lift">
           <EventCover event={event} alt={event.name} className="aspect-[16/9] w-full" />
           <div className="p-6">
             <p className="text-sm font-semibold text-coral">{invitation.name}, vous êtes invité(e)</p>

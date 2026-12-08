@@ -32,7 +32,7 @@ const whenOf = (event) => `${formatEventLongDate(event)}${event.time ? ` · ${ev
 const TicketVisual = ({ event, qrImage, holder, label, design: override, className = "" }) => {
   const design = { ...ticketDesignOf(event), ...(override || {}) };
   return (
-    <div className={`w-full max-w-[340px] overflow-hidden rounded-[1.75rem] bg-white text-left shadow-lift ${className}`}>
+    <div className={`w-full max-w-[340px] overflow-hidden rounded-[1.75rem] bg-surface text-left shadow-lift ${className}`}>
       <div className="relative aspect-[4/3] overflow-hidden" style={{ backgroundColor: design.color }}>
         {design.background && <img src={design.background} alt="" className="absolute inset-0 h-full w-full object-cover" />}
         <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, transparent 25%, ${design.color}F2 100%)` }} />
@@ -43,9 +43,9 @@ const TicketVisual = ({ event, qrImage, holder, label, design: override, classNa
         </div>
       </div>
       <div className="relative flex items-center">
-        <span className="-ml-3 h-6 w-6 rounded-full bg-[#FAFAFB]" />
+        <span className="-ml-3 h-6 w-6 rounded-full bg-page" />
         <span className="flex-1 border-t-2 border-dashed border-ink-200" />
-        <span className="-mr-3 h-6 w-6 rounded-full bg-[#FAFAFB]" />
+        <span className="-mr-3 h-6 w-6 rounded-full bg-page" />
       </div>
       <div className="flex flex-col items-center px-5 pb-5 pt-2 text-center">
         {qrImage ? (

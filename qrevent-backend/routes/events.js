@@ -1,16 +1,22 @@
 const express = require("express");
 const eventsController = require("../controllers/events");
 const invitationsController = require("../controllers/invitations");
+const historyController = require("../controllers/historyController");
 const { userExtractor, authorize } = require("../utils/middleware");
 const createUpload = require("../utils/multerConfig");
+const { checkImageSizes } = require("../utils/uploadChecks");
 
 // Middleware Multer pour l'upload d'images des événements
-const upload = createUpload("events");
-// Affiche de l'événement + image de fond du billet (facultative)
-const eventImages = upload.fields([
-  { name: "image", maxCount: 1 },
-  { name: "ticketImage", maxCount: 1 },
-]);
+const upload = createUpload("events", { allowVideo: true });
+// Affiche de l'événement, image de fond du billet et courte vidéo de présentation (facultatives)
+const eventImages = [
+  upload.fields([
+    { name: "image", maxCount: 1 },
+    { name: "ticketImage", maxCount: 1 },
+    { name: "video", maxCount: 1 },
+  ]),
+  checkImageSizes,
+];
 
 // Création du routeur Express
 const router = express.Router();
@@ -66,6 +72,19 @@ router.get("/past", eventsController.getPastEvents);
 router.get("/favorites", userExtractor, eventsController.getFavoriteEvents);
 
 /**
+ * GET /api/events/feed?page=1&limit=10
+ * Fil « Voir le fil » : catégories préférées de l'utilisateur d'abord, puis par date
+ */
+router.get("/feed", userExtractor, eventsController.getFeed);
+
+/**
+ * Historique de l'organisateur (événements terminés depuis plus de 2 jours, résumés)
+ * GET /api/events/history · DELETE /api/events/history/:archiveId
+ */
+router.get("/history", userExtractor, authorize(["Organisateur", "Administrateur"]), historyController.listHistory);
+router.delete("/history/:archiveId", userExtractor, authorize(["Organisateur", "Administrateur"]), historyController.deleteHistoryItem);
+
+/**
  * GET /api/events/
  * Récupère tous les événements
  * Peut être utilisé par tout utilisateur connecté
@@ -118,6 +137,9 @@ router.get(
   eventsController.getValidatedAttendees
 );
 
+/** GET /api/events/:id/attendees — inscrits (photo, nom, état de l'entrée) pour l'organisateur */
+router.get("/:id/attendees", userExtractor, authorize(["Administrateur", "Organisateur"]), eventsController.getAttendees);
+
 /**
  * POST /api/events/:id/register
  * Permet à un utilisateur de s'inscrire à un événement
@@ -149,6 +171,9 @@ router.post("/:id/requests", userExtractor, invitationsController.requestInvitat
  * Permet à un utilisateur de liker/unliker un événement
  */
 router.post("/:id/like", userExtractor, eventsController.toggleLikeEvent);
+
+/** POST /api/events/:id/save — ajoute ou retire l'événement des favoris (signet) */
+router.post("/:id/save", userExtractor, eventsController.toggleSaveEvent);
 
 /**
  * DELETE /api/events/:id/register

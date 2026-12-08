@@ -36,7 +36,7 @@ const FILTERS = [
 ];
 
 const Stat = ({ label, value, tone = "" }) => (
-  <div className="rounded-2xl bg-white p-3 text-center shadow-card">
+  <div className="rounded-2xl bg-surface p-3 text-center shadow-card">
     <p className={`font-display text-2xl font-extrabold ${tone}`}>{value}</p>
     <p className="text-xs text-ink-500">{label}</p>
   </div>
@@ -166,7 +166,7 @@ const GuestsPage = () => {
                     key={f.key}
                     type="button"
                     onClick={() => setFilter(f.key)}
-                    className={`rounded-full px-3 py-1.5 text-sm ${filter === f.key ? "bg-ink-950 text-white" : "bg-white text-ink-700 shadow-card"}`}
+                    className={`rounded-full px-3 py-1.5 text-sm ${filter === f.key ? "bg-inverse text-inverse-foreground" : "bg-surface text-ink-700 shadow-card"}`}
                   >
                     {f.label}{f.key !== "all" && summary[f.key] ? ` (${summary[f.key]})` : ""}
                   </button>
@@ -181,7 +181,7 @@ const GuestsPage = () => {
                 text={invitations.length ? "Changez de filtre ou de recherche." : "Ajoutez vos invités depuis vos contacts, un fichier Excel ou PDF, ou à la main."}
               />
             ) : (
-              <ul className="mt-4 divide-y divide-ink-100 rounded-3xl bg-white shadow-card">
+              <ul className="mt-4 divide-y divide-ink-100 rounded-3xl bg-surface shadow-card">
                 {list.map((g) => {
                   const status = STATUS[g.status] || STATUS.invited;
                   return (

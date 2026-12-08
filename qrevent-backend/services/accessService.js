@@ -99,6 +99,20 @@ const assertCanRegisterDirectly = async (event, user, key) => {
   await assertPlacesLeft(event);
 };
 
+/**
+ * Réactions vues par l'utilisateur : nombre de « J'aime » (public), et s'il a aimé
+ * ou enregistré l'événement. La liste des personnes qui ont enregistré un événement
+ * (favoris) est privée : elle n'est jamais envoyée, même à l'organisateur.
+ */
+const reactionsOf = (event, user) => {
+  const has = (list) => Boolean(user) && (list || []).some((id) => idOf(id) === userIdOf(user));
+  return {
+    likesCount: (event.likes || []).length,
+    likedByMe: has(event.likes),
+    savedByMe: has(event.savedBy),
+  };
+};
+
 /** Champs jamais envoyés à un visiteur. */
 const PRIVATE_FIELDS = ["participants", "onlineLink", "inviteToken", "reminders", "likes", "whatsappNumber"];
 
@@ -115,8 +129,8 @@ const serializeEvent = async (event, { user, access, withPlaces = true } = {}) =
 
   const out = { ...plain };
   out.participantsCount = (plain.participants || []).length;
-  out.likesCount = (plain.likes || []).length;
-  out.likedByMe = Boolean(user) && (plain.likes || []).some((l) => idOf(l) === userIdOf(user));
+  Object.assign(out, reactionsOf(plain, user));
+  delete out.savedBy;
   out.hasOnlineLink = Boolean(plain.onlineLink);
   out.onlinePlatform = isOnline(plain) ? detectPlatform(plain.onlineLink) : null;
   if (!manage) {
@@ -166,9 +180,9 @@ const publicRelay = (out) => {
 /** Liste publique : sans données des inscrits, avec un simple compteur. */
 const serializeList = (events, user = null) =>
   events.map((e) => {
-    const out = { ...e, participantsCount: (e.participants || []).length, likesCount: (e.likes || []).length };
-    out.likedByMe = Boolean(user) && (e.likes || []).some((l) => idOf(l) === userIdOf(user));
+    const out = { ...e, participantsCount: (e.participants || []).length, ...reactionsOf(e, user) };
     PRIVATE_FIELDS.forEach((f) => delete out[f]);
+    delete out.savedBy;
     if (out.organizer && typeof out.organizer === "object") out.organizer = { _id: out.organizer._id, nom: out.organizer.nom };
     return publicRelay(out);
   });
