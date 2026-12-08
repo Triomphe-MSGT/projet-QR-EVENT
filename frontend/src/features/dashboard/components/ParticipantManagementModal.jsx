@@ -10,8 +10,11 @@ import {
 } from "../../../hooks/useEvents";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getEventId } from "@/features/events/utils/eventFormat";
 
 const ParticipantManagementModal = ({ event, onClose }) => {
+  // Les événements du tableau de bord arrivent bruts (_id) ; ailleurs, sérialisés (id).
+  const eventId = getEventId(event);
   const removeMutation = useRemoveParticipant();
   const addMutation = useAddParticipant();
   const [searchQuery, setSearchQuery] = useState("");
@@ -26,7 +29,7 @@ const ParticipantManagementModal = ({ event, onClose }) => {
   const handleRemove = (participantId, participantName) => {
     if (window.confirm(`Retirer "${participantName}" de cet événement ?`)) {
       removeMutation.mutate(
-        { eventId: event.id, participantId },
+        { eventId, participantId },
         {
           onError: (err) =>
             alert(`Erreur: ${err.response?.data?.error || err.message}`),
@@ -51,7 +54,7 @@ const ParticipantManagementModal = ({ event, onClose }) => {
     }
 
     addMutation.mutate(
-      { eventId: event.id, participantId: participant._id || participant.id },
+      { eventId, participantId: participant._id || participant.id },
       {
         onSuccess: () => {
           setSearchQuery("");
@@ -131,7 +134,7 @@ const ParticipantManagementModal = ({ event, onClose }) => {
 
       {/* Liste des inscrits (photo, nom, état de l'entrée) */}
       <div ref={participantsListRef} className="mt-6">
-        <AttendeeList eventId={event.id} onRemove={handleRemove} removing={removeMutation.isPending} />
+        <AttendeeList eventId={eventId} onRemove={handleRemove} removing={removeMutation.isPending} />
       </div>
     </Modal>
   );
