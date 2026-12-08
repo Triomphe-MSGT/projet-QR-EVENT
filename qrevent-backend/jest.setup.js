@@ -30,6 +30,8 @@ if (!isLocal(testUri)) {
 process.env.MONGODB_URI = testUri;
 process.env.TEST_MONGODB_URI = testUri;
 process.env.NODE_ENV = "test";
+// Aucun vrai e-mail pendant les tests (dotenv ne remplace pas une variable déjà définie)
+for (const k of ["BREVO_API_KEY", "GMAIL_REFRESH_TOKEN"]) process.env[k] = "";
 process.env.JWT_SECRET = process.env.JWT_SECRET || "test-jwt-secret-key-for-testing";
 
 // Désactiver les logs pendant les tests (optionnel)
