@@ -29,13 +29,14 @@ const ALIASES = {
   externalUrl: ["lien", "url", "site", "annonce", "billetterie", "link", "liendelannonce"],
   sourceUrl: ["source", "sourceurl"],
   description: ["description", "resume", "details"],
+  image: ["image", "affiche", "photo", "visuel", "imageurl"],
   format: ["format"],
 };
 
 /** Modèle à télécharger (séparateur « ; », lisible par Excel en français). */
 export const EVENT_TEMPLATE_CSV = [
-  "Nom;Date;Date fin;Heure;Ville;Lieu;Prix;Catégorie;Organisateur;Email;WhatsApp;Lien;Source;Description",
-  "Festival Ngondo;20/12/2026;22/12/2026;16:00;Douala;Berges du Wouri;Gratuit;Festival;Assemblée traditionnelle Ngondo;contact@exemple.cm;690000000;https://exemple.cm/ngondo;https://exemple.cm/agenda;Fête traditionnelle sawa au bord du Wouri.",
+  "Nom;Date;Date fin;Heure;Ville;Lieu;Prix;Catégorie;Organisateur;Email;WhatsApp;Lien;Source;Description;Image",
+  "Festival Ngondo;20/12/2026;22/12/2026;16:00;Douala;Berges du Wouri;Gratuit;Festival;Assemblée traditionnelle Ngondo;contact@exemple.cm;690000000;https://exemple.cm/ngondo;https://exemple.cm/agenda;Fête traditionnelle sawa au bord du Wouri.;",
 ].join("\n");
 
 /** Lignes (1re = titres) → propositions d'événements. */

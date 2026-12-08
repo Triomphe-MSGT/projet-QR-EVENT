@@ -15,6 +15,8 @@ jest.mock("../models/inscription", () => require("./helpers/mockModels").createM
 jest.mock("../models/Notification", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/payment", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/invitation", () => require("./helpers/mockModels").createMockModel());
+// Images des annonces : aucun accès réseau pendant les tests
+jest.mock("../services/announceImage", () => ({ attachAnnounceImage: jest.fn(async () => null) }));
 jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next(), fields: () => (req, res, next) => next() }));
 jest.mock("../services/emailService", () => ({ sendEmail: jest.fn().mockResolvedValue(), getEmailStatus: () => null }));
 jest.mock("../socket/socketHandler", () => {

@@ -20,6 +20,8 @@ const { normalizeCity } = require("../utils/city");
 const { parseTime } = require("../utils/eventTime");
 const { siteUrl } = require("../utils/publicUrl");
 const logger = require("../utils/logger");
+const { attachAnnounceImage } = require("./announceImage");
+const { destroyAssets } = require("../utils/cloudinaryAssets");
 
 const DAY_MS = 24 * 3600 * 1000;
 const MAX_PUBLISH = 200;
@@ -211,6 +213,7 @@ const publish = async ({ candidates = [], admin, contactVerified = false, now = 
 
   const created = [];
   const skipped = [];
+  const withImages = [];
   for (const raw of candidates) {
     const label = clip(raw.name, 80) || "(sans nom)";
     const { fields, errors } = normalizeCandidate(raw, { categories, now });
@@ -234,11 +237,18 @@ const publish = async ({ candidates = [], admin, contactVerified = false, now = 
         relayToken: newToken(),
       }).save();
       created.push({ id: String(event._id), name: event.name });
+      withImages.push({ event, image: normalizeUrl(raw.image) || null });
     } catch (err) {
       skipped.push({ name: label, reason: err.message });
     }
   }
   logger.info(`Événements relayés publiés : ${created.length}, ignorés : ${skipped.length}`);
+  // Images des annonces : en arrière-plan, une à la fois (la publication répond tout de suite)
+  if (withImages.length) {
+    runInBackground("images des événements relayés", async () => {
+      for (const { event, image } of withImages) await attachAnnounceImage(event, image);
+    });
+  }
   return { created, skipped };
 };
 
@@ -365,6 +375,14 @@ const tokenAction = async (token, action) => {
     remove: { contactOptOut: true, visibility: "private" },
   }[action];
   if (!set) throw badRequest("Action inconnue.");
+  if (action === "remove") {
+    // L'image tirée de l'annonce part avec l'événement
+    const event = await Event.findOne({ relayToken: token, relayed: true }).select("imageUrl imageSource").lean();
+    if (event?.imageSource === "announce") {
+      await destroyAssets([event.imageUrl]);
+      Object.assign(set, { imageUrl: null, imageSource: null });
+    }
+  }
   await Event.updateOne({ relayToken: token, relayed: true }, { $set: set });
   logger.info(`Événement relayé : action « ${action} » demandée par l'organisateur.`);
   return tokenInfo(token);

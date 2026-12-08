@@ -286,6 +286,9 @@ const EventDetails = ({ event, inviteKey }) => {
                 </div>
                 <h1 className="mt-3 text-[32px] font-extrabold leading-[1.05] text-white sm:text-5xl">{title}</h1>
                 <p className="mt-2 text-white/80">{formatEventLongDate(event)}{event.time ? ` · ${event.time}` : ""}</p>
+                {event.imageSource === "announce" && (
+                  <p className="mt-1 text-xs text-white/60">Image : annonce publique de l'organisateur</p>
+                )}
               </div>
             </div>
 

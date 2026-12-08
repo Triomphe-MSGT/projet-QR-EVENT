@@ -72,6 +72,8 @@ const eventSchema = new mongoose.Schema({
     type: String,
     required: false,
   },
+  // Origine de l'image : envoyée par l'organisateur, ou tirée de l'annonce publique (événement relayé)
+  imageSource: { type: String, enum: ["upload", "announce"] },
   // Courte vidéo de présentation (facultative, 60 s maximum), lue seulement à la demande
   videoUrl: { type: String },
   organizer: {
