@@ -3,9 +3,50 @@ const Inscription = require("../models/inscription");
 const User = require("../models/user");
 const { Parser } = require("json2csv");
 const PDFDocument = require("pdfkit");
-const { drawBrandHeader, addPageFooters } = require("../utils/pdfLayout");
+const layout = require("../utils/pdfLayout");
 
-const FONT_BOLD = "Helvetica-Bold";
+const USER_COLUMNS = [
+  { title: "Nom", width: 85, bold: true, value: (u) => u.nom },
+  { title: "Prénom", width: 95, value: (u) => u.prenom },
+  { title: "E-mail", width: 170, value: (u) => u.email },
+  { title: "Rôle", width: 80, value: (u) => u.role },
+  { title: "Téléphone", width: 90, value: (u) => u.phone },
+  { title: "Profession", width: 110, value: (u) => u.profession },
+  { title: "Organisés", width: 60, align: "right", value: (u) => u.organizedCount },
+  { title: "Participations", width: 75, align: "right", value: (u) => u.participatedCount },
+];
+
+/** Rapport global administrateur (A4 paysage) : chiffres clés puis liste des utilisateurs. */
+const writeAdminPdfReport = (res, stats, users) => {
+  const doc = layout.createDocument(PDFDocument, { layout: "landscape", title: "Rapport administrateur" });
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="rapport_admin_${new Date().toISOString().split("T")[0]}.pdf"`);
+  doc.pipe(res);
+
+  layout.drawBrandHeader(doc, { title: "Rapport administrateur", subtitle: "Vue d'ensemble de la plateforme" });
+
+  layout.drawSectionTitle(doc, "Utilisateurs");
+  layout.drawKpis(doc, [
+    { label: "Utilisateurs", value: stats.totalUsers },
+    { label: "Participants", value: stats.participantCount },
+    { label: "Organisateurs", value: stats.organizerCount },
+    { label: "Administrateurs", value: stats.adminCount },
+  ]);
+
+  layout.drawSectionTitle(doc, "Événements et inscriptions");
+  layout.drawKpis(doc, [
+    { label: "Événements", value: stats.totalEvents },
+    { label: "Inscriptions", value: stats.totalRegistrations },
+    { label: "Billets validés", value: stats.qrValidated },
+    { label: "Inscriptions par événement", value: stats.avgPerEvent },
+  ]);
+
+  layout.drawSectionTitle(doc, "Liste des utilisateurs");
+  layout.drawTable(doc, USER_COLUMNS, users, { emptyText: "Aucun utilisateur." });
+
+  layout.addPageFooters(doc);
+  doc.end();
+};
 
 const getOrganizerStats = async (req, res, next) => {
   try {
@@ -110,121 +151,10 @@ const generateAdminReport = async (req, res, next) => {
 
     // --- GÉNÉRATION PDF ---
     if (format === "pdf") {
-      const doc = new PDFDocument({ margin: 30, layout: "landscape", size: "A4", bufferPages: true });
-
-      res.setHeader("Content-Type", "application/pdf");
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename="rapport_admin_${new Date().toISOString().split("T")[0]}.pdf"`
-      );
-
-      doc.pipe(res);
-      drawBrandHeader(doc);
-
-      doc
-        .fillColor("#ffffff")
-        .fontSize(16)
-        .font(FONT_BOLD)
-        .text("RAPPORT GLOBAL ADMINISTRATEUR", 0, 30, { align: "right", indent: 40 });
-
-      doc.moveDown(4);
-      doc.fillColor("#1e293b");
-
-      // Stats Section
-      doc.font(FONT_BOLD).fontSize(16).text("Statistiques Globales", 40);
-      doc.rect(40, doc.y + 5, 760, 2).fill("#3b82f6");
-      doc.moveDown(1.5);
-
-      const statsY = doc.y;
-      doc.font(FONT_BOLD).fontSize(11);
-      doc.text("UTILISATEURS", 40, statsY);
-      doc.text("ÉVÉNEMENTS & INSCRIPTIONS", 440, statsY);
-      
-      doc.font("Helvetica").fontSize(10);
-      doc.text(`Total Utilisateurs: ${totalUsers}`, 40, statsY + 20);
-      doc.text(`• Participants: ${participantCount}`, 50, statsY + 35);
-      doc.text(`• Organisateurs: ${organizerCount}`, 50, statsY + 50);
-      doc.text(`• Administrateurs: ${adminCount}`, 50, statsY + 65);
-
-      doc.text(`Total Événements: ${totalEvents}`, 440, statsY + 20);
-      doc.text(`Total Inscriptions: ${totalRegistrations}`, 440, statsY + 35);
-      doc.text(`Tickets Validés: ${qrValidated}`, 440, statsY + 50);
-      doc.text(`Moyenne inscriptions / événement: ${avgPerEvent}`, 440, statsY + 65);
-
-      doc.moveDown(6);
-
-      // Users List
-      doc.addPage();
-      doc.rect(0, 0, 842, 50).fill("#3b82f6");
-      doc.fillColor("#ffffff").font(FONT_BOLD).fontSize(14).text("LISTE DÉTAILLÉE DES UTILISATEURS", 40, 18);
-      
-      doc.moveDown(3);
-      doc.fillColor("#1e293b");
-
-      // Table Headers
-      const colX = {
-        nom: 40,
-        prenom: 130,
-        email: 230,
-        role: 380,
-        phone: 460,
-        profession: 560,
-        org: 680,
-        part: 740
-      };
-      
-      doc.font(FONT_BOLD).fontSize(9);
-      doc.text("NOM", colX.nom);
-      doc.text("PRÉNOM", colX.prenom, doc.y - 9);
-      doc.text("EMAIL", colX.email, doc.y - 9);
-      doc.text("RÔLE", colX.role, doc.y - 9);
-      doc.text("TÉLÉPHONE", colX.phone, doc.y - 9);
-      doc.text("PROFESSION", colX.profession, doc.y - 9);
-      doc.text("ORG.", colX.org, doc.y - 9);
-      doc.text("PART.", colX.part, doc.y - 9);
-      
-      doc.moveDown(0.5);
-      doc.strokeColor("#cbd5e1").lineWidth(1).moveTo(40, doc.y).lineTo(800, doc.y).stroke();
-      doc.moveDown(0.8);
-
-      doc.font("Helvetica").fontSize(8);
-      allUsers.forEach((u, index) => {
-        if (doc.y > 530) {
-          doc.addPage();
-          doc.font(FONT_BOLD).fontSize(9);
-          doc.text("NOM", colX.nom, 40);
-          doc.text("PRÉNOM", colX.prenom, 40);
-          doc.text("EMAIL", colX.email, 40);
-          doc.text("RÔLE", colX.role, 40);
-          doc.text("TÉLÉPHONE", colX.phone, 40);
-          doc.text("PROFESSION", colX.profession, 40);
-          doc.text("ORG.", colX.org, 40);
-          doc.text("PART.", colX.part, 40);
-          doc.strokeColor("#cbd5e1").moveTo(40, 55).lineTo(800, 55).stroke();
-          doc.font("Helvetica").fontSize(8).y = 65;
-        }
-
-        const startY = doc.y;
-        if (index % 2 === 0) {
-          doc.rect(35, startY - 5, 770, 20).fill("#f8fafc");
-          doc.fillColor("#1e293b");
-        }
-
-        doc.text(u.nom || "N/A", colX.nom, startY, { width: 85, truncate: true });
-        doc.text(u.prenom || "N/A", colX.prenom, startY, { width: 95, truncate: true });
-        doc.text(u.email || "N/A", colX.email, startY, { width: 145, truncate: true });
-        doc.text(u.role || "N/A", colX.role, startY, { width: 75 });
-        doc.text(u.phone || "N/A", colX.phone, startY, { width: 95 });
-        doc.text(u.profession || "N/A", colX.profession, startY, { width: 115, truncate: true });
-        doc.text(u.organizedCount.toString(), colX.org, startY, { width: 40, align: "center" });
-        doc.text(u.participatedCount.toString(), colX.part, startY, { width: 40, align: "center" });
-        
-        doc.moveDown(1.8);
-      });
-
-      addPageFooters(doc);
-
-      doc.end();
+      writeAdminPdfReport(res, {
+        totalUsers, participantCount, organizerCount, adminCount,
+        totalEvents, totalRegistrations, qrValidated, avgPerEvent,
+      }, allUsers);
       return;
     }
 
