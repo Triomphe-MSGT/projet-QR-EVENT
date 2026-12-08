@@ -1,8 +1,9 @@
-import { Heart, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
+import { SaveButton } from "../../features/events/components/EventReactions";
 import EventCover from "./EventCover";
 import CategoryIcon from "../../features/categories/CategoryIcon";
 import { getEventTitle, getEventPlace } from "../../features/events/utils/eventFilters";
-import { formatEventWhen, getCategoryName, getDateBadge, priceLabelOf } from "../../features/events/utils/eventFormat";
+import { formatEventWhen, getCategoryName, getDateBadge, getEventId, priceLabelOf } from "../../features/events/utils/eventFormat";
 
 /** Pastille de date en verre dépoli (jour + mois). */
 export const DateBadge = ({ event, className = "" }) => {
@@ -33,7 +34,7 @@ const useOpen = (event, onOpen) => ({
  *  - "card"   : photo avec date et prix en surimpression, texte dessous (grilles)
  *  - "row"    : vignette à gauche, texte à droite (listes mobiles)
  */
-const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice = true, liked }) => {
+const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice = true }) => {
   const title = getEventTitle(event);
   const open = useOpen(event, onOpen);
   const category = getCategoryName(event);
@@ -88,9 +89,7 @@ const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice =
       <div className="relative overflow-hidden rounded-2xl bg-ink-100 sm:rounded-3xl">
         <EventCover event={event} className="aspect-[4/3] w-full transition-transform duration-500 group-hover:scale-105" />
         <DateBadge event={event} className="absolute left-2.5 top-2.5 sm:left-3 sm:top-3" />
-        <span className="absolute right-2.5 top-2.5 flex h-8 w-8 sm:right-3 sm:top-3 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/90 shadow-card backdrop-blur">
-          <Heart className={`h-4 w-4 ${(liked ?? event?.likedByMe) ? "fill-coral text-coral" : "text-ink-700"}`} />
-        </span>
+        <SaveButton event={event} eventId={getEventId(event)} className="absolute right-2 top-2 bg-surface/90 shadow-card backdrop-blur sm:right-3 sm:top-3" />
         {showPrice && <span className="badge absolute bottom-2.5 left-2.5 bg-ink-950/80 sm:bottom-3 sm:left-3 text-white backdrop-blur">{priceLabelOf(event)}</span>}
       </div>
       <div className="mt-2 space-y-0.5 px-0.5 sm:mt-3 sm:space-y-1 sm:px-1">

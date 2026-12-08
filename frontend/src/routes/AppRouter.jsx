@@ -1,5 +1,6 @@
 // src/routes/AppRouter.jsx
 import { lazy, Suspense } from "react";
+import FirstRunGate from "../features/onboarding/FirstRunGate";
 import { Loading } from "../components/ui/States";
 import {
   BrowserRouter as Router,
@@ -46,12 +47,25 @@ const NotFoundPage = lazy(() => import("../pages/public/NotFoundPage"));
 const PaymentReturnPage = lazy(() => import("../pages/participant/PaymentReturnPage"));
 const InvitationPage = lazy(() => import("../pages/public/InvitationPage"));
 const GuestsPage = lazy(() => import("../pages/organizer/GuestsPage"));
+const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage"));
+const InterestsPage = lazy(() => import("../features/onboarding/InterestsPage"));
 
 const AppRouter = () => {
   return (
     <Router>
+      <FirstRunGate />
       <Suspense fallback={<Loading className="min-h-screen" />}>
       <Routes>
+        {/* Premier lancement : présentation puis centres d'intérêt */}
+        <Route path="/bienvenue" element={<OnboardingPage />} />
+        <Route
+          path="/centres-interet"
+          element={
+            <PrivateRoute allowedRoles={["Participant", "Organisateur", "Administrateur"]}>
+              <InterestsPage />
+            </PrivateRoute>
+          }
+        />
         {/* Routes publiques */}
         <Route path="/home" element={<HomePage />} />
         <Route path="/" element={<HomePage />} />

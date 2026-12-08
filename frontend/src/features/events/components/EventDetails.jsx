@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Clock, ExternalLink, Megaphone, MessageCircle, Heart, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
+  ArrowLeft, BadgeCheck, CalendarDays, Clock, ExternalLink, Megaphone, MessageCircle, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
 } from "lucide-react";
 import CategoryIcon from "../../categories/CategoryIcon";
 import EventCover from "../../../components/ui/EventCover";
@@ -15,10 +15,13 @@ import JoinPanel from "../../online/JoinPanel";
 import AddToCalendar from "../../online/AddToCalendar";
 import RequestInvitationModal from "../../invitations/RequestInvitationModal";
 import ShareLink from "../../organizer/ShareLink";
-import { useEventsPage, useRegisterToEvent, useToggleLikeEvent } from "../../../hooks/useEvents";
+import { useEventsPage, useRegisterToEvent } from "../../../hooks/useEvents";
+import { LikeButton, SaveButton } from "./EventReactions";
+import EventVideo from "./EventVideo";
 import { useUserProfile } from "../../../hooks/useUserProfile";
 import { useEventLocation } from "../../../hooks/useEventLocation";
-import { getEventTitle } from "../utils/eventFilters";
+import { getEventCover, getEventTitle } from "../utils/eventFilters";
+import { resolveMediaUrl } from "../../../utils/mediaUrl";
 import { formatEventLongDate, formatEventWhen, formatPrice, getEventId, isEventPast, isMultiDay, priceLabelOf } from "../utils/eventFormat";
 import { eventStart, formatTimes, isHybrid, isOnline, isOnlineOnly } from "../utils/eventTime";
 import { eventShareUrl } from "../../organizer/eventValidation";
@@ -105,7 +108,6 @@ const EventDetails = ({ event, inviteKey }) => {
       .catch(() => {});
   };
   const register = useRegisterToEvent();
-  const toggleLike = useToggleLikeEvent();
   const venue = !isOnlineOnly(event);
   const location = useEventLocation(venue ? event : { ...event, city: "" });
 
@@ -125,7 +127,6 @@ const EventDetails = ({ event, inviteKey }) => {
   const organizerName = relayed
     ? event.externalOrganizer?.name || "Organisateur"
     : event.organizer?.name || event.organizer?.nom || "Organisateur";
-  const liked = !!event.likedByMe;
   const shareUrl = viewer.isOrganizer ? eventShareUrl(event) : window.location.href;
   const pageUrl = window.location.href;
 
@@ -200,7 +201,6 @@ const EventDetails = ({ event, inviteKey }) => {
       /* partage annulé */
     }
   };
-  const like = () => (user ? toggleLike.mutate(getEventId(event)) : goToLogin("like"));
 
   const renewLink = async () => {
     if (!window.confirm("Créer un nouveau lien d'invitation ? L'ancien lien ne fonctionnera plus.")) return;
@@ -262,9 +262,8 @@ const EventDetails = ({ event, inviteKey }) => {
                   <button type="button" aria-label="Partager" onClick={share} className="glass-icon">
                     <Share2 className="h-[18px] w-[18px]" />
                   </button>
-                  <button type="button" aria-label="J'aime" aria-pressed={liked} onClick={like} className="glass-icon">
-                    <Heart className={`h-[18px] w-[18px] ${liked ? "fill-coral text-coral" : ""}`} />
-                  </button>
+                  <LikeButton event={event} eventId={getEventId(event)} variant="glass" />
+                  <SaveButton event={event} eventId={getEventId(event)} variant="glass" className="h-10 w-10" />
                 </div>
               </div>
               <div className="absolute inset-x-0 bottom-0 p-5 pb-9 md:p-8">
@@ -413,6 +412,7 @@ const EventDetails = ({ event, inviteKey }) => {
               <section className="mt-8">
                 <h2 className="section-title">À propos</h2>
                 <p className="mt-3 whitespace-pre-line leading-relaxed text-ink-700">{event.description || "Aucune description."}</p>
+                {event.videoUrl && <EventVideo src={event.videoUrl} poster={resolveMediaUrl(getEventCover(event))} title={title} className="mt-5" />}
               </section>
 
               {/* Agenda */}
