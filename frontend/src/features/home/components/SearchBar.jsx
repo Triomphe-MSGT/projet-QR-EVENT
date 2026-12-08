@@ -10,7 +10,7 @@ const SearchBar = ({ query, setQuery, city, setCity, onSubmit }) => (
   <form
     role="search"
     onSubmit={onSubmit}
-    className="flex items-center gap-1 rounded-full border border-ink-100 bg-white p-1 shadow-card sm:border-white sm:bg-white/90 sm:p-2 sm:shadow-float sm:backdrop-blur-xl"
+    className="flex items-center gap-1 rounded-full border border-ink-100 bg-surface p-1 shadow-card sm:border-transparent sm:bg-surface/90 sm:p-2 sm:shadow-float sm:backdrop-blur-xl"
   >
     <label className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 sm:gap-3 sm:py-2">
       <Search className="h-[18px] w-[18px] shrink-0 text-coral sm:h-5 sm:w-5" />

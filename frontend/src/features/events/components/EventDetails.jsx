@@ -39,7 +39,7 @@ const FEW_PLACES = 20;
 
 const InfoRow = ({ icon: Icon, title, text }) => (
   <div className="flex items-start gap-4">
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-coral shadow-card">
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-coral shadow-card">
       <Icon className="h-5 w-5" />
     </div>
     <div className="min-w-0 pt-0.5">
@@ -251,7 +251,7 @@ const EventDetails = ({ event, inviteKey }) => {
         <div className="md:grid md:grid-cols-[1fr_360px] md:gap-10 lg:gap-14">
           <div>
             {/* Affiche : image, dégradé, titre en surimpression */}
-            <div className="relative overflow-hidden bg-ink-900 md:rounded-[2rem]">
+            <div className="relative overflow-hidden bg-night md:rounded-[2rem]">
               <EventCover event={event} alt={title} className="h-[62vh] max-h-[560px] min-h-[380px] w-full md:h-auto md:min-h-0 md:aspect-[16/9]" />
               <div className="absolute inset-0 bg-fade-b" />
               <div className="absolute inset-x-0 top-0 flex justify-between p-4 md:justify-end md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
@@ -290,7 +290,7 @@ const EventDetails = ({ event, inviteKey }) => {
             </div>
 
             {/* Contenu */}
-            <div className="page relative -mt-5 rounded-t-[1.75rem] bg-[#FAFAFB] pt-6 md:mt-0 md:px-0 md:pt-8">
+            <div className="page relative -mt-5 rounded-t-[1.75rem] bg-page pt-6 md:mt-0 md:px-0 md:pt-8">
               <div className="mt-6 space-y-4">
                 <InfoRow icon={CalendarDays} title={formatEventLongDate(event)} text={timeLine(event)} />
                 {venue && (
@@ -350,7 +350,7 @@ const EventDetails = ({ event, inviteKey }) => {
                 </section>
               )}
               {online && viewer.invitationToken && (
-                <section className="mt-6 rounded-3xl border border-ink-100 bg-white p-5 shadow-card">
+                <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
                   <p className="font-semibold">Vous êtes invité(e)</p>
                   <p className="mt-1 text-sm text-ink-500">Votre accès (billet et bouton « Rejoindre ») est sur votre page d'invitation.</p>
                   <Button asChild className="mt-3 w-full"><Link to={`/i/${viewer.invitationToken}`}>Ouvrir mon invitation</Link></Button>
@@ -359,7 +359,7 @@ const EventDetails = ({ event, inviteKey }) => {
 
               {/* Événement relayé : explication, contact WhatsApp, source */}
               {relayed && (
-                <section className="mt-6 rounded-3xl border border-ink-100 bg-white p-5 shadow-card">
+                <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
                   <p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-coral" /> Événement relayé par QR-Event</p>
                   <p className="mt-1 text-sm text-ink-600">
                     {organizerName} n'est pas encore sur QR-Event. Les billets et inscriptions se font sur son annonce ;
@@ -495,7 +495,7 @@ const EventDetails = ({ event, inviteKey }) => {
       </div>
 
       {/* Barre de réservation (mobile) */}
-      <div className="fixed inset-x-3 z-40 rounded-full border border-white/60 bg-white/85 py-2 pl-5 pr-2 shadow-float backdrop-blur-xl md:hidden" style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+      <div className="fixed inset-x-3 z-40 rounded-full border border-white/60 bg-surface/85 py-2 pl-5 pr-2 shadow-float backdrop-blur-xl md:hidden" style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="font-display text-lg font-extrabold leading-tight">{placesNote === "Complet" ? "Complet" : priceLabelOf(event)}</p>

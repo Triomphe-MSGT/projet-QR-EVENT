@@ -49,6 +49,8 @@ const InvitationPage = lazy(() => import("../pages/public/InvitationPage"));
 const GuestsPage = lazy(() => import("../pages/organizer/GuestsPage"));
 const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage"));
 const InterestsPage = lazy(() => import("../features/onboarding/InterestsPage"));
+const SettingsPage = lazy(() => import("../pages/user/SettingsPage"));
+const FeedPage = lazy(() => import("../pages/participant/FeedPage"));
 
 const AppRouter = () => {
   return (
@@ -75,6 +77,8 @@ const AppRouter = () => {
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/user-profile" element={<ProfilePage />} />
         <Route path="/events" element={<EventListPage />} />
+        <Route path="/fil" element={<FeedPage />} />
+        <Route path="/parametres" element={<SettingsPage />} />
         <Route path="/past-events" element={<PastEventsPage />} />
         <Route path="/filters" element={<AdvancedFilterPage />} />
         <Route path="/unauthorized" element={<Unauthorized />} />

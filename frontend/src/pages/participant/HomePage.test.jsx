@@ -15,6 +15,8 @@ vi.mock("../../hooks/useUserProfile", () => ({ useUserProfile: vi.fn() }));
 vi.mock("../../hooks/useCategories", () => ({ useCategories: vi.fn() }));
 vi.mock("react-redux", () => ({ useSelector: (selector) => selector({ auth: { token: "jeton" } }) }));
 vi.mock("../../components/layout/MainLayout", () => ({ default: ({ children }) => <div>{children}</div> }));
+// Boutons J'aime / Favori : testés à part (ils ont besoin de React Query et du routeur)
+vi.mock("../../features/events/components/EventReactions", () => ({ SaveButton: () => null, LikeButton: () => null }));
 
 const DAY = 24 * 60 * 60 * 1000;
 const at = (days) => {

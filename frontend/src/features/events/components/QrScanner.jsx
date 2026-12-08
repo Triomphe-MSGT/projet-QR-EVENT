@@ -143,7 +143,7 @@ const QrScanner = ({ eventId, eventName }) => {
 
   return (
     <div className="w-full space-y-4">
-      <div className="relative overflow-hidden rounded-3xl bg-ink-900">
+      <div className="relative overflow-hidden rounded-3xl bg-night">
         <div id="qr-reader-element" className="aspect-square w-full [&_button]:!rounded-lg [&_button]:!bg-white [&_button]:!px-3 [&_button]:!py-1.5 [&_button]:!text-sm [&_select]:!rounded-lg [&_span]:!text-white/80" />
         {feedback.status === "scanning" && (
           <span className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-white">
@@ -151,7 +151,7 @@ const QrScanner = ({ eventId, eventName }) => {
           </span>
         )}
         {(done || feedback.status === "validating") && (
-          <div className={`absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white ${feedback.status === "validating" ? "bg-ink-900/80" : ok ? "bg-emerald-600" : "bg-red-600"}`}>
+          <div className={`absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white ${feedback.status === "validating" ? "bg-night/80" : ok ? "bg-emerald-600" : "bg-red-600"}`}>
             {feedback.status === "validating" ? (
               <Loader2 className="h-10 w-10 animate-spin" />
             ) : ok ? (

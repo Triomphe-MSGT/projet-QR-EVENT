@@ -71,7 +71,7 @@ const TicketCard = ({ event, onOpen, past }) => (
   <button
     type="button"
     onClick={() => onOpen(event)}
-    className={`group relative block w-full overflow-hidden rounded-[1.75rem] bg-ink-950 text-left text-white shadow-float transition hover:-translate-y-0.5 ${past ? "opacity-60 grayscale" : ""}`}
+    className={`group relative block w-full overflow-hidden rounded-[1.75rem] bg-night text-left text-white shadow-float transition hover:-translate-y-0.5 ${past ? "opacity-60 grayscale" : ""}`}
   >
     <EventCover event={event} className="absolute inset-0 h-full w-full scale-110 opacity-60 blur-[2px]" />
     <div className="absolute inset-0 bg-gradient-to-br from-ink-950/30 via-ink-950/60 to-ink-950/95" />
@@ -88,16 +88,16 @@ const TicketCard = ({ event, onOpen, past }) => (
     </div>
     {/* Perforation */}
     <div className="relative flex items-center">
-      <span className="-ml-3 h-6 w-6 rounded-full bg-[#FAFAFB]" />
+      <span className="-ml-3 h-6 w-6 rounded-full bg-page" />
       <span className="flex-1 border-t-2 border-dashed border-white/25" />
-      <span className="-mr-3 h-6 w-6 rounded-full bg-[#FAFAFB]" />
+      <span className="-mr-3 h-6 w-6 rounded-full bg-page" />
     </div>
     <div className="relative flex items-center justify-between px-5 py-4">
       {(() => {
         const { icon: Icon, text } = footerOf(event, past);
         return (
           <span className="flex items-center gap-2 text-sm font-semibold">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-ink-950"><Icon className="h-5 w-5" /></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface text-ink-950"><Icon className="h-5 w-5" /></span>
             {text}
           </span>
         );

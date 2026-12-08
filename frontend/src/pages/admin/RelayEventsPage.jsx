@@ -50,7 +50,7 @@ const CandidateCard = ({ item, categories, onChange }) => {
             <Field label="Prix (tel qu'annoncé)" value={item.price} onChange={set("price")} />
             <label className="block text-xs text-ink-500">
               Catégorie
-              <select value={item.category || ""} onChange={(e) => set("category")(e.target.value)} className="mt-0.5 h-9 w-full rounded-md border border-input bg-white px-2 text-sm text-ink-900">
+              <select value={item.category || ""} onChange={(e) => set("category")(e.target.value)} className="mt-0.5 h-9 w-full rounded-md border border-input bg-surface px-2 text-sm text-ink-900">
                 <option value="">Automatique</option>
                 {(categories || []).map((c) => (
                   <option key={c._id} value={c._id}>{c.name}</option>
@@ -189,7 +189,7 @@ const RelayEventsPage = () => {
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block text-xs text-ink-500">
                 Ville
-                <select value={city} onChange={(e) => setCity(e.target.value)} className="mt-0.5 h-10 w-full rounded-md border border-input bg-white px-2 text-sm text-ink-900">
+                <select value={city} onChange={(e) => setCity(e.target.value)} className="mt-0.5 h-10 w-full rounded-md border border-input bg-surface px-2 text-sm text-ink-900">
                   <option value="">Tout le Cameroun</option>
                   {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -268,7 +268,7 @@ const RelayEventsPage = () => {
               ))}
             </ul>
 
-            <div className="sticky bottom-4 mt-6 rounded-3xl border border-ink-100 bg-white/95 p-4 shadow-lift backdrop-blur">
+            <div className="sticky bottom-4 mt-6 rounded-3xl border border-ink-100 bg-surface/95 p-4 shadow-lift backdrop-blur">
               {withContacts > 0 && (
                 <label className="mb-3 flex items-start gap-2 text-sm text-ink-700">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#FF4D3D]" checked={contactVerified} onChange={(e) => setContactVerified(e.target.checked)} />

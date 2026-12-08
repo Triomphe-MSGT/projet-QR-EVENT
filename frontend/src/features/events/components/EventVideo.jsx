@@ -28,11 +28,11 @@ const EventVideo = ({ src, poster, title, className = "" }) => {
     <button
       type="button"
       onClick={() => setPlaying(true)}
-      className={`group relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-ink-900 ${className}`}
+      className={`group relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-night ${className}`}
       aria-label={`Lire la vidéo de « ${title} »`}
     >
       {poster && <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" loading="lazy" />}
-      <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-ink-950 shadow-float transition group-active:scale-95">
+      <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-surface/90 text-ink-950 shadow-float transition group-active:scale-95">
         <Play className="ml-0.5 h-6 w-6 fill-current" />
       </span>
       <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white">Vidéo</span>

@@ -9,7 +9,7 @@ import { formatEventWhen, getCategoryName, getDateBadge, getEventId, priceLabelO
 export const DateBadge = ({ event, className = "" }) => {
   const { day, month } = getDateBadge(event);
   return (
-    <span className={`flex h-11 w-10 flex-col items-center justify-center rounded-xl bg-white/90 text-ink-950 shadow-card backdrop-blur sm:h-14 sm:w-12 sm:rounded-2xl ${className}`}>
+    <span className={`flex h-11 w-10 flex-col items-center justify-center rounded-xl bg-surface/90 text-ink-950 shadow-card backdrop-blur sm:h-14 sm:w-12 sm:rounded-2xl ${className}`}>
       <span className="font-display text-base font-extrabold leading-none sm:text-lg">{day}</span>
       <span className="mt-0.5 text-[9px] font-bold tracking-wider text-coral sm:text-[10px]">{month}</span>
     </span>
@@ -64,7 +64,7 @@ const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice =
 
   if (layout === "poster") {
     return (
-      <article {...open} className={`group relative cursor-pointer overflow-hidden rounded-2xl bg-ink-900 shadow-card sm:rounded-3xl sm:shadow-float ${className}`}>
+      <article {...open} className={`group relative cursor-pointer overflow-hidden rounded-2xl bg-night shadow-card sm:rounded-3xl sm:shadow-float ${className}`}>
         <EventCover event={event} className="aspect-[16/10] w-full transition-transform duration-500 group-hover:scale-105 sm:aspect-[4/5]" />
         <div className="absolute inset-0 bg-fade-b" />
         <div className="absolute left-3 right-3 top-3 flex items-start justify-between sm:left-4 sm:right-4 sm:top-4">
@@ -90,7 +90,7 @@ const EventTile = ({ event, onOpen, layout = "card", className = "", showPrice =
         <EventCover event={event} className="aspect-[4/3] w-full transition-transform duration-500 group-hover:scale-105" />
         <DateBadge event={event} className="absolute left-2.5 top-2.5 sm:left-3 sm:top-3" />
         <SaveButton event={event} eventId={getEventId(event)} className="absolute right-2 top-2 bg-surface/90 shadow-card backdrop-blur sm:right-3 sm:top-3" />
-        {showPrice && <span className="badge absolute bottom-2.5 left-2.5 bg-ink-950/80 sm:bottom-3 sm:left-3 text-white backdrop-blur">{priceLabelOf(event)}</span>}
+        {showPrice && <span className="badge absolute bottom-2.5 left-2.5 bg-night/80 sm:bottom-3 sm:left-3 text-white backdrop-blur">{priceLabelOf(event)}</span>}
       </div>
       <div className="mt-2 space-y-0.5 px-0.5 sm:mt-3 sm:space-y-1 sm:px-1">
         <h3 className="line-clamp-2 font-sans text-[15px] font-semibold leading-snug text-ink-950 sm:text-[17px]">{title}</h3>

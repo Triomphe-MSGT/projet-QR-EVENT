@@ -606,6 +606,34 @@ const getValidatedAttendees = async (req, res) => {
   res.json(inscriptions.map((i) => i.participant));
 };
 
+/**
+ * GET /events/:id/attendees — liste des inscrits pour l'organisateur, façon répertoire :
+ * photo, nom et état de l'entrée uniquement (ni e-mail ni téléphone).
+ */
+const getAttendees = async (req, res) => {
+  const user = requireAuthUser(req);
+  assertValidIds(req.params.id);
+  const event = await findEventOrFail(req.params.id);
+  assertCanEdit(user, event);
+
+  const inscriptions = await Inscription.find({ event: req.params.id })
+    .select("participant isValidated validatedAt createdAt")
+    .populate("participant", "nom image")
+    .lean();
+  const attendees = inscriptions
+    .filter((i) => i.participant)
+    .map((i) => ({
+      id: String(i.participant._id),
+      nom: i.participant.nom,
+      image: i.participant.image || null,
+      checkedIn: Boolean(i.isValidated),
+      checkedInAt: i.validatedAt || null,
+      registeredAt: i.createdAt || null,
+    }))
+    .sort((a, b) => String(a.nom || "").localeCompare(String(b.nom || ""), "fr"));
+  res.json(attendees);
+};
+
 // --- Rapports -------------------------------------------------------------------
 
 /** GET /events/:id/report?format=pdf|csv */
@@ -705,6 +733,7 @@ module.exports = {
   removeParticipant,
   getEventsByOrganizer,
   getValidatedAttendees,
+  getAttendees,
   generateEventReport,
   toggleLikeEvent,
   toggleSaveEvent,

@@ -214,3 +214,9 @@ const eventService = {
   getCities,
 };
 export default eventService;
+
+/** Inscrits d'un événement (organisateur) : [{ id, nom, image, checkedIn, checkedInAt }] */
+export const getAttendees = async (eventId) => {
+  const { data } = await api.get(`/events/${eventId}/attendees`);
+  return data;
+};

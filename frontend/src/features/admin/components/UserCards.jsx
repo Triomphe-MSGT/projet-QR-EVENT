@@ -17,7 +17,7 @@ const UserCards = () => {
   const segments = [
     { label: "Participants", count: participantCount, color: "bg-ink-400" },
     { label: "Organisateurs", count: organizerCount, color: "bg-coral" },
-    { label: "Administrateurs", count: adminCount, color: "bg-ink-900" },
+    { label: "Administrateurs", count: adminCount, color: "bg-night" },
   ];
   return (
     <div className="card p-5">

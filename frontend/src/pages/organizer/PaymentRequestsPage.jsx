@@ -24,7 +24,7 @@ const FILTERS = [
 ];
 
 const Stat = ({ label, value, tone = "" }) => (
-  <div className="rounded-2xl bg-white p-3 text-center shadow-card">
+  <div className="rounded-2xl bg-surface p-3 text-center shadow-card">
     <p className={`font-display text-2xl font-extrabold ${tone}`}>{value}</p>
     <p className="text-xs text-ink-500">{label}</p>
   </div>
@@ -131,7 +131,7 @@ const PaymentRequestsPage = () => {
                     role="tab"
                     aria-selected={filter === f.key}
                     onClick={() => setFilter(f.key)}
-                    className={`rounded-full px-3 py-1.5 text-sm font-medium ${filter === f.key ? "bg-ink-950 text-white" : "bg-ink-100 text-ink-700"}`}
+                    className={`rounded-full px-3 py-1.5 text-sm font-medium ${filter === f.key ? "bg-inverse text-inverse-foreground" : "bg-ink-100 text-ink-700"}`}
                   >
                     {f.label}{f.key !== "all" && counts[f.key] ? ` (${counts[f.key]})` : ""}
                   </button>

@@ -121,7 +121,7 @@ const VerifyEmailPage = () => {
             aria-invalid={Boolean(error)}
             aria-describedby="verification-help"
             disabled={submitting}
-            className="block w-full rounded-2xl border border-ink-200 bg-white px-4 py-4 text-center font-display text-3xl font-bold tracking-[0.5em] text-ink-950 placeholder:text-ink-300 focus:border-coral focus:outline-none focus:ring-4 focus:ring-coral/15 disabled:opacity-60"
+            className="block w-full rounded-2xl border border-ink-200 bg-surface px-4 py-4 text-center font-display text-3xl font-bold tracking-[0.5em] text-ink-950 placeholder:text-ink-300 focus:border-coral focus:outline-none focus:ring-4 focus:ring-coral/15 disabled:opacity-60"
           />
           <p id="verification-help" className="mt-2 text-xs text-ink-500">
             Le code expire au bout de 10 minutes. Pensez à regarder dans les courriers indésirables.

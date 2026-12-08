@@ -54,7 +54,7 @@ const AccountSettingsPage = () => {
   return (
     <MainLayout title="Paramètres du compte">
       <div className="mx-auto max-w-xl">
-        <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-2">
+        <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-2 hidden md:inline-flex">
           <ArrowLeft className="h-4 w-4" /> Retour
         </Button>
         <h1 className="page-title">Paramètres</h1>

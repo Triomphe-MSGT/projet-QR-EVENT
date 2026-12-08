@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, History, Loader2, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, History, Loader2, PlaySquare, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import EventTile from "../../components/ui/EventTile";
 import { CardSkeleton, EmptyState } from "../../components/ui/States";
@@ -64,7 +64,7 @@ const EventListPage = () => {
   return (
     <MainLayout noPadding title="Explorer">
       {/* Barre de recherche collante */}
-      <div className="stick-under-appbar sticky z-30 border-b border-ink-100/70 bg-[#FAFAFB] md:bg-[#FAFAFB]/85 md:backdrop-blur-xl">
+      <div className="stick-under-appbar sticky z-30 border-b border-ink-100/70 bg-page md:bg-page/85 md:backdrop-blur-xl">
         <div className="page space-y-3 py-3">
           <div className="flex items-center gap-2">
             {categoryName && (
@@ -117,7 +117,15 @@ const EventListPage = () => {
               )}
             </button>
           </div>
-          <ChipRow label="Période" items={DATE_CHIPS} activeKey={filters.date} onSelect={(date) => update({ date })} />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 [&>div]:mr-0 [&>div]:pr-0">
+              <ChipRow label="Période" items={DATE_CHIPS} activeKey={filters.date} onSelect={(date) => update({ date })} />
+            </div>
+            {/* Fil photo / vidéo des événements, à faire défiler */}
+            <Link to="/fil" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sunset px-3.5 py-2 text-sm font-semibold text-white shadow-glow transition active:scale-95">
+              <PlaySquare className="h-4 w-4" /> Voir le fil
+            </Link>
+          </div>
         </div>
       </div>
 

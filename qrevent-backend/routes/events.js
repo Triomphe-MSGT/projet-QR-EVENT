@@ -129,6 +129,9 @@ router.get(
   eventsController.getValidatedAttendees
 );
 
+/** GET /api/events/:id/attendees — inscrits (photo, nom, état de l'entrée) pour l'organisateur */
+router.get("/:id/attendees", userExtractor, authorize(["Administrateur", "Organisateur"]), eventsController.getAttendees);
+
 /**
  * POST /api/events/:id/register
  * Permet à un utilisateur de s'inscrire à un événement

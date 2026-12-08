@@ -1,4 +1,3 @@
-import colors from "tailwindcss/colors";
 import animate from "tailwindcss-animate";
 
 /**
@@ -27,7 +26,28 @@ export default {
         card: { DEFAULT: "hsl(var(--card))", foreground: "hsl(var(--card-foreground))" },
         coral: "#FF4D3D",
         berry: "#E6246E",
-        ink: { ...colors.slate, 950: "#0B0F1A" },
+        // Gris de l'interface : variables CSS, inversées en thème sombre (voir src/index.css)
+        ink: {
+          50: "rgb(var(--ink-50) / <alpha-value>)",
+          100: "rgb(var(--ink-100) / <alpha-value>)",
+          200: "rgb(var(--ink-200) / <alpha-value>)",
+          300: "rgb(var(--ink-300) / <alpha-value>)",
+          400: "rgb(var(--ink-400) / <alpha-value>)",
+          500: "rgb(var(--ink-500) / <alpha-value>)",
+          600: "rgb(var(--ink-600) / <alpha-value>)",
+          700: "rgb(var(--ink-700) / <alpha-value>)",
+          800: "rgb(var(--ink-800) / <alpha-value>)",
+          900: "rgb(var(--ink-900) / <alpha-value>)",
+          950: "rgb(var(--ink-950) / <alpha-value>)",
+        },
+        // Fond des cartes, barres et feuilles (blanc en clair, gris très foncé en sombre)
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        // Fond de page
+        page: "rgb(var(--page) / <alpha-value>)",
+        // Élément à fort contraste (puce active, bouton sombre) et son texte
+        inverse: { DEFAULT: "rgb(var(--inverse) / <alpha-value>)", foreground: "rgb(var(--on-inverse) / <alpha-value>)" },
+        // Noir fixe, quel que soit le thème (voiles sur photos, écran de scan)
+        night: "#0B0F1A",
       },
       fontFamily: {
         sans: ["Inter Variable", "Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
