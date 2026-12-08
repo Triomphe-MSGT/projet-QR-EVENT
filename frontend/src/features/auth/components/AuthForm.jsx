@@ -8,10 +8,21 @@ import authService from "../../../services/authService";
 import { isStrongPassword, PASSWORD_HINT } from "../password";
 import { login } from "../../../slices/authSlice";
 import { GoogleLogin } from "@react-oauth/google";
+import { hasNativeGoogle, signInWithNativeGoogle } from "../nativeGoogle";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
+/** Logo « G » de Google (couleurs officielles), pour le bouton de l'application Android. */
+const GoogleMark = () => (
+  <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
+    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.4c-.5 2.9-2.1 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-16.7z" />
+    <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z" />
+    <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
+  </svg>
+);
 
 const AuthFormRegisterConnection = () => {
   const dispatch = useDispatch();
@@ -100,14 +111,31 @@ const AuthFormRegisterConnection = () => {
     }
   };
 
-  const handleGoogle = async (credentialResponse) => {
+  /** Bouton Google du site : le jeton arrive dans credentialResponse.credential. */
+  const handleGoogle = (credentialResponse) => {
     if (!credentialResponse?.credential) {
       setError("Impossible de récupérer le token Google");
       return;
     }
+    return finishGoogle(credentialResponse.credential);
+  };
+
+  /** Application Android : choix du compte par-dessus l'application, sans en sortir. */
+  const handleNativeGoogle = async () => {
+    setError("");
+    try {
+      const idToken = await signInWithNativeGoogle();
+      if (idToken) await finishGoogle(idToken);
+    } catch (err) {
+      console.error(err);
+      setError("Connexion Google impossible sur ce téléphone. Réessayez, ou utilisez votre e-mail.");
+    }
+  };
+
+  const finishGoogle = async (idToken) => {
     setLoading(true);
     try {
-      const { isNewAccount, ...session } = await authService.googleLogin(credentialResponse.credential);
+      const { isNewAccount, ...session } = await authService.googleLogin(idToken);
       dispatch(login(session));
       await queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       await queryClient.invalidateQueries({ queryKey: ["userEvents"] });
@@ -235,7 +263,19 @@ const AuthFormRegisterConnection = () => {
             <span className="h-px flex-1 bg-ink-200" /> ou <span className="h-px flex-1 bg-ink-200" />
           </div>
           <div className="flex justify-center">
-            <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Connexion Google impossible")} shape="pill" width="320" locale="fr" text={isLogin ? "signin_with" : "signup_with"} />
+            {hasNativeGoogle() ? (
+              <button
+                type="button"
+                onClick={handleNativeGoogle}
+                disabled={loading}
+                className="flex h-11 w-full max-w-[320px] items-center justify-center gap-3 rounded-full border border-ink-200 bg-surface px-5 text-sm font-medium text-ink-800 transition hover:bg-ink-50 disabled:opacity-60"
+              >
+                <GoogleMark />
+                {isLogin ? "Se connecter avec Google" : "S'inscrire avec Google"}
+              </button>
+            ) : (
+              <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Connexion Google impossible")} shape="pill" width="320" locale="fr" text={isLogin ? "signin_with" : "signup_with"} />
+            )}
           </div>
 
           <p className="mt-8 text-center text-sm text-ink-500">

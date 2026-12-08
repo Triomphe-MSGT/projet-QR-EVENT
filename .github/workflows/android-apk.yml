@@ -44,12 +44,31 @@ jobs:
       - name: Copier le site dans le projet Android
         run: npx cap sync android
 
+      # Clé de signature fixe : secrets GitHub ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+      # ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (Settings → Secrets and variables → Actions).
+      # Sans ces secrets, l'APK reste en mode « debug » (clé différente à chaque construction).
       - name: Construire l'APK
         working-directory: frontend/android
-        run: gradle assembleDebug --no-daemon
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          QREVENT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          QREVENT_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          QREVENT_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/qrevent.jks"
+            export QREVENT_KEYSTORE_FILE="$RUNNER_TEMP/qrevent.jks"
+            gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/qr-event.apk"
+          else
+            echo "::warning::Pas de clé de signature fixe : APK debug (voir les secrets ANDROID_*)."
+            gradle assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/qr-event.apk"
+          fi
+          rm -f "$RUNNER_TEMP/qrevent.jks"
 
       - uses: actions/upload-artifact@v4
         with:
           name: qr-event-apk
-          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/qr-event.apk
           retention-days: 30

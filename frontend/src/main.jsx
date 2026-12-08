@@ -12,7 +12,7 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import { SocketProvider } from "./context/SocketContext";
 import { queryClient } from "./app/queryClient";
 
-const clientId = "282777767077-5b5qposkepee839oirk2jvrcp7si14v7.apps.googleusercontent.com";
+import { GOOGLE_WEB_CLIENT_ID as clientId } from "./config/google";
 
 // Thème (clair, sombre ou comme le téléphone) appliqué avant le premier affichage
 initTheme();

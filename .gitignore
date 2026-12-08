@@ -142,3 +142,7 @@ vite.config.ts.timestamp-*
 
 # Rapports d inventaire (donnees personnelles)
 qrevent-backend/scripts/inventaire-*.json
+
+# Cles de signature Android : jamais dans Git
+*.jks
+*.keystore
