@@ -104,6 +104,26 @@ const ChoiceCard = ({ value, icon: Icon, title, text, checked, disabled = false 
   </Label>
 );
 
+/**
+ * Choix compact (format Sur place / En ligne / Les deux) : trois boutons côte à côte qui tiennent
+ * sur un téléphone de 320 px — icône au-dessus du libellé, pastille de sélection dans le coin.
+ */
+const CompactChoice = ({ value, icon: Icon, title, checked }) => (
+  <Label
+    htmlFor={`choice-${value}`}
+    className={cn(
+      "relative flex min-h-[84px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-1.5 py-3 text-center transition sm:min-h-0 sm:flex-row sm:justify-start sm:gap-3 sm:p-4 sm:text-left",
+      checked ? "border-coral bg-accent ring-1 ring-coral" : "border-input hover:border-ink-300"
+    )}
+  >
+    <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10", checked ? "bg-sunset text-white" : "bg-secondary text-ink-700")}>
+      <Icon className="h-5 w-5" />
+    </span>
+    <span className="text-[13px] font-semibold leading-tight text-foreground sm:flex-1 sm:text-[15px]">{title}</span>
+    <RadioGroupItem id={`choice-${value}`} value={value} className="absolute right-2 top-2 h-3.5 w-3.5 sm:static sm:h-4 sm:w-4" />
+  </Label>
+);
+
 /** Aperçu de l'image choisie (fichier local) ou de l'image existante (modification). */
 const useImagePreview = (file, existing) => {
   const [url, setUrl] = useState(null);
@@ -284,12 +304,12 @@ const CreateEventPage = () => {
               <CardHeader><CardTitle>Date et lieu</CardTitle></CardHeader>
               <CardContent className="space-y-5">
                 <p className="text-sm font-semibold">Où ?</p>
-                <RadioGroup value={form.format} onValueChange={(v) => set("format", v)} aria-label="Format" className="grid-cols-3">
+                <RadioGroup value={form.format} onValueChange={(v) => set("format", v)} aria-label="Format" className="grid-cols-3 gap-2 sm:gap-3">
                   {FORMAT_OPTIONS.map((o) => (
-                    <ChoiceCard key={o.value} {...o} checked={form.format === o.value} />
+                    <CompactChoice key={o.value} {...o} checked={form.format === o.value} />
                   ))}
                 </RadioGroup>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
                   <Field name="startDate" label="Date *" error={errors.startDate}>
                     <Input {...aria("startDate", errors.startDate)} type="date" value={form.startDate} onChange={onText} />
                   </Field>
@@ -297,7 +317,7 @@ const CreateEventPage = () => {
                     <Input {...aria("time", errors.time)} type="time" value={form.time} onChange={onText} />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
                   <Field name="endDate" label="Date de fin (plusieurs jours)" error={errors.endDate}>
                     <Input {...aria("endDate", errors.endDate)} type="date" min={form.startDate || undefined} value={form.endDate} onChange={onText} />
                   </Field>
