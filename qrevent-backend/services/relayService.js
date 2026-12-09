@@ -20,7 +20,9 @@ const { normalizeCity } = require("../utils/city");
 const { parseTime } = require("../utils/eventTime");
 const { siteUrl } = require("../utils/publicUrl");
 const logger = require("../utils/logger");
-const { attachAnnounceImage } = require("./announceImage");
+const { enrichFromAnnounce } = require("./announceImage");
+const User = require("../models/user");
+const { HttpError } = require("../utils/httpError");
 const { destroyAssets } = require("../utils/cloudinaryAssets");
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -245,8 +247,11 @@ const publish = async ({ candidates = [], admin, contactVerified = false, now = 
   logger.info(`Événements relayés publiés : ${created.length}, ignorés : ${skipped.length}`);
   // Images des annonces : en arrière-plan, une à la fois (la publication répond tout de suite)
   if (withImages.length) {
-    runInBackground("images des événements relayés", async () => {
-      for (const { event, image } of withImages) await attachAnnounceImage(event, image);
+    runInBackground("images et descriptions des événements relayés", async () => {
+      for (const { event, image } of withImages) {
+        // Description de l'annonce seulement si l'administrateur n'en a pas saisi (description par défaut)
+        await enrichFromAnnounce(event, { image, replaceDescription: (d) => !d || d === DEFAULT_DESCRIPTION });
+      }
     });
   }
   return { created, skipped };
@@ -351,6 +356,76 @@ const recordInterest = async ({ eventId, user, ip, userAgent }) => {
   return { url: event.externalUrl, counted, interestCount: total };
 };
 
+/** L'organisateur peut-il recevoir un message direct par e-mail ? (coordonnées publiées par lui, pas de refus) */
+const canEmailOrganizer = (event) =>
+  Boolean(event?.relayed && event.contactVerified && !event.contactOptOut && event.externalOrganizer?.email);
+
+const formatDay = (d) => {
+  try {
+    return new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Douala" }).format(new Date(d));
+  } catch {
+    return "";
+  }
+};
+
+/**
+ * « Je suis intéressé » par e-mail : QR-Event écrit à l'organisateur au nom de la personne connectée.
+ * Le destinataire répond directement à la personne (Reply-To) ; son e-mail à lui n'est jamais montré.
+ * Un seul message par personne et par événement.
+ */
+const contactOrganizer = async ({ eventId, user }) => {
+  if (!user) throw new HttpError(401, "Connectez-vous pour contacter l'organisateur.");
+  const event = await Event.findOne({ _id: eventId, relayed: true, visibility: { $ne: "private" } })
+    .select("name startDate city time externalUrl sourceUrl externalOrganizer contactVerified contactOptOut relayToken relayed")
+    .lean();
+  if (!event) throw notFound("Événement introuvable.");
+  if (!canEmailOrganizer(event)) throw badRequest("L'organisateur ne peut pas être contacté par e-mail.");
+
+  const sender = await User.findById(user.id || user._id).select("nom email phone").lean();
+  if (!sender?.email) throw badRequest("Ajoutez une adresse e-mail à votre profil pour contacter l'organisateur.");
+
+  try {
+    await RelayInterest.create({ event: eventId, key: `mail:${user.id || user._id}` });
+  } catch (err) {
+    if (err?.code === 11000) throw new HttpError(409, "Vous avez déjà écrit à l'organisateur de cet événement.");
+    throw err;
+  }
+
+  const who = clip(sender.nom, 80) || "Une personne";
+  const when = [formatDay(event.startDate), event.time, event.city].filter(Boolean).join(", ");
+  const mail = buildSimpleEmail({
+    title: `${who} s'intéresse à « ${event.name} »`,
+    lines: [
+      `Bonjour${event.externalOrganizer?.name ? ` ${event.externalOrganizer.name}` : ""},`,
+      `${who} a découvert votre événement « ${event.name} »${when ? ` (${when})` : ""} sur QR-Event et souhaite y participer ou en savoir plus.`,
+      `Répondez simplement à ce message : votre réponse lui arrivera directement (${sender.email}${sender.phone ? `, téléphone ${sender.phone}` : ""}).`,
+      "QR-Event fait connaître des événements publics du Cameroun à partir des informations publiées par leurs organisateurs. Vous pouvez aussi y gérer votre événement gratuitement : billets QR, paiement, liste des inscrits, scan à l'entrée.",
+      `Ne plus recevoir de messages, ou retirer l'événement de QR-Event : ${siteUrl()}/relais/${event.relayToken}`,
+    ],
+    buttonText: "Découvrir QR-Event",
+    buttonUrl: `${siteUrl()}/register`,
+  });
+
+  try {
+    await sendEmail(event.externalOrganizer.email, `${who} s'intéresse à « ${event.name} »`, mail.text, mail.html, { replyTo: sender.email });
+  } catch (err) {
+    // Échec d'envoi : la personne pourra réessayer
+    await RelayInterest.deleteOne({ event: eventId, key: `mail:${user.id || user._id}` }).catch(() => {});
+    logger.error(`Message à l'organisateur de « ${event.name} » non envoyé :`, err.message);
+    throw new HttpError(502, "Le message n'a pas pu être envoyé. Réessayez dans un instant.");
+  }
+  // Compté comme un intérêt (une fois par personne), sans relancer le résumé quotidien
+  let interestCount;
+  try {
+    await RelayInterest.create({ event: eventId, key: `u:${user.id || user._id}` });
+    const updated = await Event.findByIdAndUpdate(eventId, { $inc: { "interest.total": 1 } }, { new: true }).select("interest").lean();
+    interestCount = updated?.interest?.total;
+  } catch (err) {
+    if (err?.code !== 11000) logger.warn(`Intérêt non compté pour « ${event.name} » : ${err.message}`);
+  }
+  return { sent: true, interestCount };
+};
+
 /** Page « Ne plus recevoir / retirer » ouverte par l'organisateur depuis l'e-mail. */
 const tokenInfo = async (token) => {
   if (!/^[\w-]{16,64}$/.test(String(token || ""))) throw notFound("Lien invalide.");
@@ -389,6 +464,8 @@ const tokenAction = async (token, action) => {
 };
 
 module.exports = {
+  canEmailOrganizer,
+  contactOrganizer,
   parseDate,
   parsePrice,
   normalizeCandidate,

@@ -50,6 +50,15 @@ export const recordInterest = async (id) => {
 };
 
 /**
+ * Événement relayé : écrit à l'organisateur par e-mail, au nom de l'utilisateur connecté.
+ * @returns {Promise<{ sent: true, interestCount?: number }>}
+ */
+export const contactRelayOrganizer = async (id) => {
+  const { data } = await api.post(`/events/${id}/contact`);
+  return data;
+};
+
+/**
  * Fetch event by ID.
  * @param {string} id
  */

@@ -420,17 +420,20 @@ describe("Gestion manuelle des participants", () => {
 });
 
 describe("POST /api/events/:id/like", () => {
-  test("J'aime puis retrait : le total public suit", async () => {
-    const event = makeEvent();
-    Event.findById.mockReturnValue(query(event));
+  test("J'aime puis retrait : le total public suit, par mise à jour atomique", async () => {
+    Event.findById.mockReturnValue(query(makeEvent({ likes: [] })));
     const auth = tokenFor(IDS.participant);
     let res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", auth).expect(200);
     expect(res.body).toEqual({ likesCount: 1, likedByMe: true });
+    expect(Event.updateOne).toHaveBeenLastCalledWith({ _id: IDS.event }, { $addToSet: { likes: expect.anything() } });
+
+    Event.findById.mockReturnValue(query(makeEvent({ likes: [IDS.participant] })));
     res = await api.post(`/api/events/${IDS.event}/like`).set("Authorization", auth).expect(200);
     expect(res.body).toEqual({ likesCount: 0, likedByMe: false });
+    expect(Event.updateOne.mock.calls.at(-1)[1]).toHaveProperty("$pull.likes.$in");
   });
 
-  test("retire un J'aime enregistré en ObjectId, même en double (ancien bug)", async () => {
+  test("les J'aime des autres restent comptés (doublons ignorés)", async () => {
     const event = makeEvent({
       likes: [{ toString: () => String(IDS.participant) }, { toString: () => "autre" }, { toString: () => String(IDS.participant) }],
     });
@@ -440,11 +443,17 @@ describe("POST /api/events/:id/like", () => {
     expect(res.body.likesCount).toBe(1);
   });
 
-  test("un J'aime ne met pas l'événement en favori", async () => {
-    const event = makeEvent({ savedBy: [] });
+  test("un J'aime ne touche pas aux favoris, et pas de save() (validation complète)", async () => {
+    const event = makeEvent({ likes: [], savedBy: [] });
     Event.findById.mockReturnValue(query(event));
     await api.post(`/api/events/${IDS.event}/like`).set("Authorization", tokenFor(IDS.participant)).expect(200);
-    expect(event.savedBy).toHaveLength(0);
+    expect(JSON.stringify(Event.updateOne.mock.calls.at(-1)[1])).not.toContain("savedBy");
+    expect(event.save).not.toHaveBeenCalled();
+  });
+
+  test("404 si l'événement n'existe pas", async () => {
+    Event.findById.mockReturnValue(query(null));
+    await api.post(`/api/events/${IDS.event}/like`).set("Authorization", tokenFor(IDS.participant)).expect(404);
   });
 });
 
@@ -455,7 +464,8 @@ describe("POST /api/events/:id/save", () => {
     const auth = tokenFor(IDS.participant);
     let res = await api.post(`/api/events/${IDS.event}/save`).set("Authorization", auth).expect(200);
     expect(res.body).toEqual({ savedByMe: true });
-    expect(event.likes).toHaveLength(0);
+    expect(JSON.stringify(Event.updateOne.mock.calls.at(-1)[1])).not.toContain("likes");
+    Event.findById.mockReturnValue(query(makeEvent({ savedBy: [IDS.participant] })));
     res = await api.post(`/api/events/${IDS.event}/save`).set("Authorization", auth).expect(200);
     expect(res.body).toEqual({ savedByMe: false });
   });

@@ -65,12 +65,13 @@ const encodeHeader = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}
 const cleanAddress = (s) => String(s || "").replace(/[\r\n<>]/g, "").trim();
 
 /** Message MIME (texte + HTML), encodé en base64url pour l'API Gmail. */
-const buildMime = ({ from, to, subject, text, html }) => {
+const buildMime = ({ from, to, subject, text, html, replyTo }) => {
   const boundary = `qre_${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
   const lines = [
     `From: ${encodeHeader(SENDER_NAME)} <${cleanAddress(from)}>`,
     `To: ${to.split(",").map(cleanAddress).filter(Boolean).join(", ")}`,
     `Subject: ${encodeHeader(String(subject || "").replace(/[\r\n]+/g, " "))}`,
+    ...(replyTo ? [`Reply-To: ${cleanAddress(replyTo)}`] : []),
     "MIME-Version: 1.0",
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
     "",
@@ -89,11 +90,11 @@ const buildMime = ({ from, to, subject, text, html }) => {
   return Buffer.from(lines.join("\r\n"), "utf8").toString("base64url");
 };
 
-const sendWithGmail = async (to, subject, text, html) => {
+const sendWithGmail = async (to, subject, text, html, { replyTo } = {}) => {
   const token = await gmailAccessToken();
   const { data } = await axios.post(
     "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-    { raw: buildMime({ from: env("GMAIL_SENDER"), to, subject, text, html }) },
+    { raw: buildMime({ from: env("GMAIL_SENDER"), to, subject, text, html, replyTo }) },
     { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
   );
   return { provider: "gmail", messageId: data.id };
@@ -101,7 +102,7 @@ const sendWithGmail = async (to, subject, text, html) => {
 
 // --- Brevo ------------------------------------------------------------------------
 
-const sendWithBrevo = async (to, subject, text, html) => {
+const sendWithBrevo = async (to, subject, text, html, { replyTo } = {}) => {
   const { data } = await axios.post(
     "https://api.brevo.com/v3/smtp/email",
     {
@@ -110,6 +111,7 @@ const sendWithBrevo = async (to, subject, text, html) => {
       subject,
       htmlContent: html || text,
       textContent: text || undefined,
+      ...(replyTo ? { replyTo: { email: cleanAddress(replyTo) } } : {}),
     },
     { headers: { accept: "application/json", "content-type": "application/json", "api-key": env("BREVO_API_KEY") }, timeout: 15000 }
   );
@@ -120,9 +122,10 @@ const sendWithBrevo = async (to, subject, text, html) => {
 
 /**
  * Envoie un e-mail. Lève une erreur si tous les fournisseurs configurés échouent.
+ * @param {{ replyTo?: string }} [options] replyTo : adresse qui reçoit la réponse du destinataire
  * @returns {Promise<{provider, messageId}|undefined>} undefined en mode simulé
  */
-const sendEmail = async (to, subject, text, html) => {
+const sendEmail = async (to, subject, text, html, options = {}) => {
   const providers = [gmailConfigured() && sendWithGmail, brevoConfigured() && sendWithBrevo].filter(Boolean);
   if (!providers.length) {
     logger.info(`📨 E-MAIL SIMULÉ (aucun fournisseur configuré) — à : ${to} — sujet : ${subject}`);
@@ -132,7 +135,7 @@ const sendEmail = async (to, subject, text, html) => {
   let lastError;
   for (const send of providers) {
     try {
-      const result = await send(String(to || ""), subject, text, html);
+      const result = await send(String(to || ""), subject, text, html, options);
       Object.assign(emailStatus, { lastSuccessAt: new Date().toISOString(), lastProvider: result.provider });
       logger.info(`📧 E-mail envoyé à ${to} par ${result.provider} (ID : ${result.messageId})`);
       return result;

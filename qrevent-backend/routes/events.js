@@ -225,6 +225,18 @@ router.get("/:id", userExtractor, eventsController.getEventById);
 router.post("/:id/interest", userExtractor, require("../controllers/relay").interest);
 
 /**
+ * POST /api/events/:id/contact
+ * Événement relayé : écrit à l'organisateur par e-mail au nom de l'utilisateur connecté
+ * (une fois par personne et par événement ; 5 messages par heure et par adresse IP au plus)
+ */
+router.post(
+  "/:id/contact",
+  require("../utils/rateLimit").rateLimit({ name: "relay-contact", windowMs: 60 * 60 * 1000, max: 5 }),
+  userExtractor,
+  require("../controllers/relay").contact
+);
+
+/**
  * PUT /api/events/:id
  * Met à jour un événement spécifique
  * Accessible uniquement par les administrateurs et organisateurs

@@ -170,6 +170,8 @@ const publicRelay = (out) => {
     return out;
   }
   out.interestCount = out.interest?.total || 0;
+  // « Je suis intéressé » peut écrire à l'organisateur par e-mail (adresse jamais envoyée au navigateur)
+  out.canEmailOrganizer = Boolean(out.contactVerified && !out.contactOptOut && out.externalOrganizer?.email);
   delete out.interest;
   delete out.relayToken;
   delete out.contactOptOut;

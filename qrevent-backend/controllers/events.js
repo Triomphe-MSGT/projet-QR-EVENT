@@ -691,22 +691,34 @@ const generateEventReport = async (req, res) => {
  * Les identifiants sont comparés en texte et dédoublonnés (d'anciennes données ont pu en dupliquer).
  * @returns {Promise<{ event, active: boolean }>}
  */
+/**
+ * Ajoute ou retire l'utilisateur d'une liste de l'événement (likes, savedBy).
+ * Mise à jour atomique ($addToSet / $pull) : deux personnes qui aiment en même temps
+ * sont toutes les deux comptées, et un événement ancien ou relayé dont un champ ne
+ * passerait plus la validation complète (save()) peut quand même être aimé.
+ * @returns {{ active: boolean, count: number }} count : total après l'action
+ */
 const toggleUserIn = async (req, field) => {
   const { id: userId } = requireAuthUser(req);
   assertValidIds(req.params.id);
-  const event = await findEventOrFail(req.params.id);
-  const list = event[field] || [];
+  const current = await Event.findById(req.params.id).select(field);
+  if (!current) throw notFound(MSG.EVENT_NOT_FOUND);
+  const list = current[field] || [];
   const wasIn = list.some((id) => String(id) === String(userId));
-  const others = [...new Map(list.filter((id) => String(id) !== String(userId)).map((id) => [String(id), id])).values()];
-  event[field] = wasIn ? others : [...others, userId];
-  await event.save();
-  return { event, active: !wasIn };
+  const others = new Set(list.map(String).filter((id) => id !== String(userId)));
+  const uid = new mongoose.Types.ObjectId(String(userId));
+  await Event.updateOne(
+    { _id: req.params.id },
+    // $pull retire aussi les anciens doublons et les identifiants enregistrés en texte
+    wasIn ? { $pull: { [field]: { $in: [uid, String(userId)] } } } : { $addToSet: { [field]: uid } }
+  );
+  return { active: !wasIn, count: others.size + (wasIn ? 0 : 1) };
 };
 
 /** POST /events/:id/like — « J'aime » (pouce). Renvoie le nouveau total, public. */
 const toggleLikeEvent = async (req, res) => {
-  const { event, active } = await toggleUserIn(req, "likes");
-  res.json({ likesCount: event.likes.length, likedByMe: active });
+  const { active, count } = await toggleUserIn(req, "likes");
+  res.json({ likesCount: count, likedByMe: active });
 };
 
 /** POST /events/:id/save — ajoute ou retire l'événement des favoris (liste privée). */

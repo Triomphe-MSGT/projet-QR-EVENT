@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Clock, ExternalLink, Megaphone, MessageCircle, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
+  ArrowLeft, BadgeCheck, CalendarDays, Check, Compass, Mail, Clock, ExternalLink, Megaphone, MessageCircle, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
 } from "lucide-react";
 import CategoryIcon from "../../categories/CategoryIcon";
 import EventCover from "../../../components/ui/EventCover";
@@ -27,7 +27,9 @@ import { eventStart, formatTimes, isHybrid, isOnline, isOnlineOnly } from "../ut
 import { eventShareUrl } from "../../organizer/eventValidation";
 import { Button } from "@/components/ui/button";
 import { startCheckout } from "../../../services/paymentService";
-import { joinEvent, recordInterest, regenerateInviteToken } from "../../../services/eventService";
+import { contactRelayOrganizer, joinEvent, recordInterest, regenerateInviteToken } from "../../../services/eventService";
+import { useGoBack } from "../../../components/layout/Navbar";
+import { relayContactOf } from "../utils/relayContact";
 import { useQueryClient } from "@tanstack/react-query";
 
 // La carte (Leaflet) est chargée seulement quand elle s'affiche
@@ -91,6 +93,8 @@ const EventDetails = ({ event, inviteKey }) => {
   const routeLocation = useLocation();
   const queryClient = useQueryClient();
   const goToLogin = (reason) => navigate("/login", { state: { from: routeLocation, reason } });
+  // Lien ouvert depuis un partage (pas d'historique) : le retour mène à l'accueil de l'application
+  const goBack = useGoBack();
   const { data: user } = useUserProfile();
   // Seulement ce qui est affiché : 4 événements de la catégorie et le nombre d'événements de l'organisateur
   const categoryOfEvent = idOf(event.category);
@@ -106,6 +110,23 @@ const EventDetails = ({ event, inviteKey }) => {
     recordInterest(getEventId(event))
       .then((r) => setInterestCount(r.interestCount))
       .catch(() => {});
+  };
+  // Événement relayé + e-mail : QR-Event écrit à l'organisateur au nom de la personne connectée
+  const [mailState, setMailState] = useState("idle"); // idle | sending | sent
+  const contactByMail = async () => {
+    if (!localStorage.getItem("token")) return goToLogin("contact");
+    if (mailState !== "idle") return undefined;
+    setMailState("sending");
+    try {
+      const r = await contactRelayOrganizer(getEventId(event));
+      if (r.interestCount != null) setInterestCount(r.interestCount);
+      setMailState("sent");
+    } catch (err) {
+      if (err.response?.status === 409) return setMailState("sent");
+      setMailState("idle");
+      alert(err.response?.data?.error || err.response?.data?.message || "Le message n'a pas pu être envoyé.");
+    }
+    return undefined;
   };
   const register = useRegisterToEvent();
   const venue = !isOnlineOnly(event);
@@ -213,13 +234,28 @@ const EventDetails = ({ event, inviteKey }) => {
   };
 
   const disabled = ["past", "full", "pending", "organizer"].includes(ticket.kind) || register.isPending || paying;
-  const mainButton = (extra = "") =>
-    relayed ? (
+  const relayContact = relayed ? relayContactOf(event, { userName: user?.nom }) : null;
+  const relayButton = (extra) => {
+    if (relayContact.kind === "email") {
+      return (
+        <Button type="button" size="lg" className={extra} onClick={contactByMail} disabled={mailState !== "idle"} variant={mailState === "sent" ? "secondary" : "default"}>
+          {mailState === "sent" ? <Check /> : <Mail />}
+          {mailState === "sent" ? "Message envoyé" : mailState === "sending" ? "Envoi…" : "Je suis intéressé(e)"}
+        </Button>
+      );
+    }
+    if (!relayContact.url) return null;
+    return (
       <Button asChild size="lg" className={extra}>
-        <a href={event.externalUrl} target="_blank" rel="noopener noreferrer" onClick={markInterest}>
-          <ExternalLink /> Je suis intéressé(e)
+        <a href={relayContact.url} target="_blank" rel="noopener noreferrer" onClick={markInterest}>
+          {relayContact.kind === "whatsapp" ? <MessageCircle /> : <ExternalLink />} Je suis intéressé(e)
         </a>
       </Button>
+    );
+  };
+  const mainButton = (extra = "") =>
+    relayed ? (
+      relayButton(extra)
     ) : (
     <Button
       type="button"
@@ -244,7 +280,7 @@ const EventDetails = ({ event, inviteKey }) => {
     <>
       <div className="md:page md:pt-8">
         {/* Retour (web) */}
-        <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-4 hidden md:inline-flex">
+        <Button type="button" onClick={goBack} variant="ghost" className="-ml-3 mb-4 hidden md:inline-flex">
           <ArrowLeft className="h-4 w-4" /> Retour
         </Button>
 
@@ -255,7 +291,7 @@ const EventDetails = ({ event, inviteKey }) => {
               <EventCover event={event} alt={title} className="h-[62vh] max-h-[560px] min-h-[380px] w-full md:h-auto md:min-h-0 md:aspect-[16/9]" />
               <div className="absolute inset-0 bg-fade-b" />
               <div className="absolute inset-x-0 top-0 flex justify-between p-4 md:justify-end md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
-                <button type="button" aria-label="Retour" onClick={() => navigate(-1)} className="glass-icon md:hidden">
+                <button type="button" aria-label="Retour" onClick={goBack} className="glass-icon md:hidden">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
                 <div className="flex gap-2">
@@ -365,25 +401,22 @@ const EventDetails = ({ event, inviteKey }) => {
                 <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
                   <p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-coral" /> Événement relayé par QR-Event</p>
                   <p className="mt-1 text-sm text-ink-600">
-                    {organizerName} n'est pas encore sur QR-Event. Les billets et inscriptions se font sur son annonce ;
-                    en touchant « Je suis intéressé(e) », vous l'ouvrez et l'organisateur est informé de votre intérêt.
+                    {organizerName} n'est pas encore sur QR-Event : billets et inscriptions se font auprès de lui.{" "}
+                    {relayContact?.kind === "whatsapp"
+                      ? "« Je suis intéressé(e) » ouvre WhatsApp avec un message prêt à lui envoyer."
+                      : relayContact?.kind === "email"
+                        ? "« Je suis intéressé(e) » lui envoie un e-mail de votre part ; il vous répondra directement."
+                        : "« Je suis intéressé(e) » ouvre son annonce, et il est informé de votre intérêt."}
                   </p>
                   {interestCount > 0 && (
                     <p className="mt-2 text-sm font-semibold text-coral">{interestCount} personne{interestCount > 1 ? "s" : ""} intéressée{interestCount > 1 ? "s" : ""}</p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
                     {mainButton()}
-                    {event.externalOrganizer?.whatsapp && (
+                    {relayContact?.kind !== "link" && event.externalUrl && (
                       <Button asChild variant="outline" size="lg">
-                        <a
-                          href={`https://wa.me/${event.externalOrganizer.whatsapp}?text=${encodeURIComponent(
-                            `Bonjour, j'ai vu votre événement « ${title} » sur QR-Event (${pageUrl}). J'aimerais avoir plus d'informations.`
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={markInterest}
-                        >
-                          <MessageCircle className="text-[#25D366]" /> WhatsApp
+                        <a href={event.externalUrl} target="_blank" rel="noopener noreferrer" onClick={markInterest}>
+                          <ExternalLink /> Voir l'annonce
                         </a>
                       </Button>
                     )}
@@ -481,6 +514,21 @@ const EventDetails = ({ event, inviteKey }) => {
             </div>
           </aside>
         </div>
+
+        {/* Lien ouvert depuis un partage : inviter à découvrir le reste de l'application */}
+        <section className="page mt-12 md:px-0">
+          <div className="flex flex-col items-start gap-4 rounded-3xl bg-ink-50 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-display text-lg font-bold text-ink-900">D'autres sorties vous attendent</p>
+              <p className="mt-1 text-sm text-ink-600">Concerts, ateliers, festivals… près de chez vous, sur QR-Event.</p>
+            </div>
+            <Button asChild size="lg" variant="secondary">
+              <Link to="/events">
+                <Compass /> Voir plus d'événements
+              </Link>
+            </Button>
+          </div>
+        </section>
 
         {/* Similaires */}
         {similar.length > 0 && (

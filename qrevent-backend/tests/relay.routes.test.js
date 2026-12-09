@@ -16,7 +16,10 @@ jest.mock("../models/Notification", () => require("./helpers/mockModels").create
 jest.mock("../models/payment", () => require("./helpers/mockModels").createMockModel());
 jest.mock("../models/invitation", () => require("./helpers/mockModels").createMockModel());
 // Images des annonces : aucun accès réseau pendant les tests
-jest.mock("../services/announceImage", () => ({ attachAnnounceImage: jest.fn(async () => null) }));
+jest.mock("../services/announceImage", () => ({
+  attachAnnounceImage: jest.fn(async () => null),
+  enrichFromAnnounce: jest.fn(async () => ({ image: null, description: null })),
+}));
 jest.mock("../utils/multerConfig", () => () => ({ single: () => (req, res, next) => next(), fields: () => (req, res, next) => next() }));
 jest.mock("../services/emailService", () => ({ sendEmail: jest.fn().mockResolvedValue(), getEmailStatus: () => null }));
 jest.mock("../socket/socketHandler", () => {
@@ -34,6 +37,7 @@ const User = require("../models/user");
 const Category = require("../models/category");
 const RelayInterest = require("../models/relayInterest");
 const { query } = require("./helpers/mockModels");
+const { sendEmail } = require("../services/emailService");
 
 const api = supertest(app);
 const ADMIN = "64b000000000000000000009";
@@ -123,6 +127,59 @@ describe("Je suis intéressé", () => {
 
   test("événement non relayé : 404", async () => {
     await api.post(`/api/events/${EVENT}/interest`).expect(404);
+  });
+});
+
+describe("Contacter l'organisateur par e-mail", () => {
+  const relayedEvent = (extra = {}) => ({
+    _id: EVENT,
+    name: "Festival des arts",
+    relayed: true,
+    startDate: new Date(inFuture()),
+    city: "Douala",
+    contactVerified: true,
+    contactOptOut: false,
+    relayToken: "tok_abcdefghijklmnop",
+    externalOrganizer: { name: "Association Arts", email: "contact@arts.cm" },
+    ...extra,
+  });
+
+  test("401 sans connexion", async () => {
+    await api.post(`/api/events/${EVENT}/contact`).expect(401);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  test("envoie le message à l'organisateur, réponse directe à la personne (Reply-To)", async () => {
+    Event.findOne.mockReturnValue(query(relayedEvent()));
+    User.findById.mockImplementation(() => query({ _id: USER, id: USER, role: "Participant", nom: "Awa Ngono", email: "awa@exemple.cm" }));
+    RelayInterest.create.mockResolvedValue({});
+    Event.findByIdAndUpdate.mockReturnValue(query({ interest: { total: 5 } }));
+    const res = await api.post(`/api/events/${EVENT}/contact`).set("Authorization", tokenFor(USER)).expect(200);
+    expect(res.body).toEqual({ sent: true, interestCount: 5 });
+    const [to, subject, text, , options] = sendEmail.mock.calls[0];
+    expect(to).toBe("contact@arts.cm");
+    expect(subject).toContain("Awa Ngono");
+    expect(text).toContain("Festival des arts");
+    expect(options).toEqual({ replyTo: "awa@exemple.cm" });
+    // Le résumé quotidien n'est pas relancé
+    expect(Event.findByIdAndUpdate).toHaveBeenCalledWith(EVENT, { $inc: { "interest.total": 1 } }, { new: true });
+  });
+
+  test("409 si la personne a déjà écrit", async () => {
+    Event.findOne.mockReturnValue(query(relayedEvent()));
+    User.findById.mockImplementation(() => query({ _id: USER, id: USER, role: "Participant", nom: "Awa", email: "awa@exemple.cm" }));
+    RelayInterest.create.mockRejectedValue(Object.assign(new Error("dup"), { code: 11000 }));
+    await api.post(`/api/events/${EVENT}/contact`).set("Authorization", tokenFor(USER)).expect(409);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  test("400 si l'organisateur a refusé les messages ou si l'adresse n'est pas vérifiée", async () => {
+    User.findById.mockImplementation(() => query({ _id: USER, id: USER, role: "Participant", nom: "Awa", email: "awa@exemple.cm" }));
+    Event.findOne.mockReturnValue(query(relayedEvent({ contactOptOut: true })));
+    await api.post(`/api/events/${EVENT}/contact`).set("Authorization", tokenFor(USER)).expect(400);
+    Event.findOne.mockReturnValue(query(relayedEvent({ contactVerified: false })));
+    await api.post(`/api/events/${EVENT}/contact`).set("Authorization", tokenFor(USER)).expect(400);
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });
 

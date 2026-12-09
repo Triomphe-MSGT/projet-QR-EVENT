@@ -1,4 +1,4 @@
-const { findImageInHtml } = require("../../services/announceImage");
+const { findImageInHtml, findDescriptionInHtml } = require("../../services/announceImage");
 const { isPrivateIp, assertPublicUrl } = require("../../utils/safeFetch");
 
 describe("findImageInHtml", () => {
@@ -27,5 +27,16 @@ describe("safeFetch : adresses internes refusées", () => {
     await expect(assertPublicUrl("http://127.0.0.1/admin")).rejects.toThrow("interne");
     await expect(assertPublicUrl("file:///etc/passwd")).rejects.toThrow("http");
     await expect(assertPublicUrl("https://u:p@exemple.cm/")).rejects.toThrow("identifiants");
+  });
+});
+
+describe("findDescriptionInHtml", () => {
+  test("og:description d'abord, entités décodées, balises retirées", () => {
+    const html = '<meta name="description" content="Courte description générale du site web"><meta property="og:description" content="Concert &amp; dîner : l&#39;orchestre joue &lt;b&gt;live&lt;/b&gt; à Akwa">';
+    expect(findDescriptionInHtml(html)).toBe("Concert & dîner : l'orchestre joue live à Akwa");
+  });
+  test("texte trop court ignoré, null sans description", () => {
+    expect(findDescriptionInHtml('<meta name="description" content="Accueil">')).toBeNull();
+    expect(findDescriptionInHtml("<p>rien</p>")).toBeNull();
   });
 });

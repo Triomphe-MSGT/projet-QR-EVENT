@@ -53,6 +53,12 @@ const interest = async (req, res) => {
   res.json(result);
 };
 
+/** POST /api/events/:id/contact — écrit à l'organisateur d'un événement relayé, au nom de l'utilisateur connecté. */
+const contact = async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw badRequest("ID d'événement invalide.");
+  res.json(await relay.contactOrganizer({ eventId: req.params.id, user: req.user }));
+};
+
 /** GET /api/relay/:token — page de l'organisateur (depuis l'e-mail). */
 const tokenInfo = async (req, res) => {
   res.json(await relay.tokenInfo(req.params.token));
@@ -63,4 +69,4 @@ const tokenAction = async (req, res) => {
   res.json(await relay.tokenAction(req.params.token, req.body?.action));
 };
 
-module.exports = { adminStatus, adminDiscover, adminExtractText, adminReview, adminPublish, interest, tokenInfo, tokenAction };
+module.exports = { adminStatus, adminDiscover, adminExtractText, adminReview, adminPublish, interest, contact, tokenInfo, tokenAction };
