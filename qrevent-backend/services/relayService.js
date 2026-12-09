@@ -325,26 +325,60 @@ const flushDue = async (now = new Date()) => {
 };
 
 /** Empreinte anonyme (IP + navigateur), hachée : on ne stocke ni l'IP ni le navigateur. */
-const visitorKey = ({ user, ip, userAgent }) => {
-  if (user) return `u:${user.id || user._id}`;
-  return `a:${crypto.createHash("sha256").update(`${ip}|${userAgent}`).digest("base64url").slice(0, 24)}`;
+const VISITOR_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
+/**
+ * Clés qui identifient la même personne : son compte, l'identifiant gardé par son navigateur
+ * (stable même si l'adresse IP change) et, à défaut, une empreinte IP + navigateur.
+ * La première est celle qu'on enregistre ; toutes servent à vérifier qu'elle n'a pas déjà été comptée.
+ */
+const visitorKeys = ({ user, ip, userAgent, visitorId }) => {
+  const keys = [];
+  if (user) keys.push(`u:${user.id || user._id}`);
+  if (visitorId && VISITOR_ID.test(visitorId)) keys.push(`v:${visitorId}`);
+  if (!keys.length) keys.push(`a:${crypto.createHash("sha256").update(`${ip}|${userAgent}`).digest("base64url").slice(0, 24)}`);
+  return keys;
+};
+const visitorKey = (who) => visitorKeys(who)[0];
+
+/**
+ * Enregistre l'intérêt d'une personne si aucune de ses clés ne l'a déjà été.
+ * Ne dépend pas de l'index unique (upsert) : un double clic ou un index absent ne compte pas deux fois.
+ * @returns {Promise<boolean>} true si c'est un nouvel intérêt
+ */
+const rememberVisitor = async (eventId, keys) => {
+  const linkAliases = (list) =>
+    Promise.all(
+      list.map((key) =>
+        RelayInterest.updateOne({ event: eventId, key }, { $setOnInsert: { event: eventId, key, alias: true } }, { upsert: true }).catch(() => {})
+      )
+    );
+  if (await RelayInterest.exists({ event: eventId, key: { $in: keys } })) {
+    // Déjà comptée : ses autres clés (ex. son compte, après un premier clic sans être connectée) sont reliées
+    if (keys.length > 1) await linkAliases(keys);
+    return false;
+  }
+  try {
+    const res = await RelayInterest.updateOne({ event: eventId, key: keys[0] }, { $setOnInsert: { event: eventId, key: keys[0] } }, { upsert: true });
+    if (!res?.upsertedCount) return false; // créé entre-temps par un autre clic
+  } catch (err) {
+    if (err?.code === 11000) return false;
+    throw err;
+  }
+  // Les autres clés de la même personne (navigateur, compte) : pour ne plus la recompter ensuite
+  await linkAliases(keys.slice(1));
+  return true;
 };
 
 /**
  * « Je suis intéressé » : compte l'intérêt (une fois par personne) et renvoie le lien de l'annonce.
  * @returns {Promise<{ url: string, counted: boolean, interestCount: number }>}
  */
-const recordInterest = async ({ eventId, user, ip, userAgent }) => {
+const recordInterest = async ({ eventId, user, ip, userAgent, visitorId }) => {
   const event = await Event.findOne({ _id: eventId, relayed: true, visibility: { $ne: "private" } }).select("externalUrl interest").lean();
   if (!event) throw notFound("Événement introuvable.");
 
-  let counted = false;
-  try {
-    await RelayInterest.create({ event: eventId, key: visitorKey({ user, ip, userAgent }) });
-    counted = true;
-  } catch (err) {
-    if (err?.code !== 11000) throw err; // déjà compté : ce n'est pas une erreur
-  }
+  const counted = await rememberVisitor(eventId, visitorKeys({ user, ip, userAgent, visitorId }));
   let total = event.interest?.total || 0;
   if (counted) {
     const updated = await Event.findByIdAndUpdate(eventId, { $inc: { "interest.total": 1, "interest.pending": 1 } }, { new: true })
@@ -373,7 +407,7 @@ const formatDay = (d) => {
  * Le destinataire répond directement à la personne (Reply-To) ; son e-mail à lui n'est jamais montré.
  * Un seul message par personne et par événement.
  */
-const contactOrganizer = async ({ eventId, user }) => {
+const contactOrganizer = async ({ eventId, user, visitorId }) => {
   if (!user) throw new HttpError(401, "Connectez-vous pour contacter l'organisateur.");
   const event = await Event.findOne({ _id: eventId, relayed: true, visibility: { $ne: "private" } })
     .select("name startDate city time externalUrl sourceUrl externalOrganizer contactVerified contactOptOut relayToken relayed")
@@ -384,12 +418,15 @@ const contactOrganizer = async ({ eventId, user }) => {
   const sender = await User.findById(user.id || user._id).select("nom email phone").lean();
   if (!sender?.email) throw badRequest("Ajoutez une adresse e-mail à votre profil pour contacter l'organisateur.");
 
+  const mailKey = `mail:${user.id || user._id}`;
+  let firstMessage = false;
   try {
-    await RelayInterest.create({ event: eventId, key: `mail:${user.id || user._id}` });
+    const res = await RelayInterest.updateOne({ event: eventId, key: mailKey }, { $setOnInsert: { event: eventId, key: mailKey } }, { upsert: true });
+    firstMessage = Boolean(res?.upsertedCount);
   } catch (err) {
-    if (err?.code === 11000) throw new HttpError(409, "Vous avez déjà écrit à l'organisateur de cet événement.");
-    throw err;
+    if (err?.code !== 11000) throw err;
   }
+  if (!firstMessage) throw new HttpError(409, "Vous avez déjà écrit à l'organisateur de cet événement.");
 
   const who = clip(sender.nom, 80) || "Une personne";
   const when = [formatDay(event.startDate), event.time, event.city].filter(Boolean).join(", ");
@@ -410,18 +447,18 @@ const contactOrganizer = async ({ eventId, user }) => {
     await sendEmail(event.externalOrganizer.email, `${who} s'intéresse à « ${event.name} »`, mail.text, mail.html, { replyTo: sender.email });
   } catch (err) {
     // Échec d'envoi : la personne pourra réessayer
-    await RelayInterest.deleteOne({ event: eventId, key: `mail:${user.id || user._id}` }).catch(() => {});
+    await RelayInterest.deleteOne({ event: eventId, key: mailKey }).catch(() => {});
     logger.error(`Message à l'organisateur de « ${event.name} » non envoyé :`, err.message);
     throw new HttpError(502, "Le message n'a pas pu être envoyé. Réessayez dans un instant.");
   }
   // Compté comme un intérêt (une fois par personne), sans relancer le résumé quotidien
   let interestCount;
   try {
-    await RelayInterest.create({ event: eventId, key: `u:${user.id || user._id}` });
+    if (!(await rememberVisitor(eventId, visitorKeys({ user, visitorId })))) return { sent: true };
     const updated = await Event.findByIdAndUpdate(eventId, { $inc: { "interest.total": 1 } }, { new: true }).select("interest").lean();
     interestCount = updated?.interest?.total;
   } catch (err) {
-    if (err?.code !== 11000) logger.warn(`Intérêt non compté pour « ${event.name} » : ${err.message}`);
+    logger.warn(`Intérêt non compté pour « ${event.name} » : ${err.message}`);
   }
   return { sent: true, interestCount };
 };

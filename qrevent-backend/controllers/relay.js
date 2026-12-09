@@ -49,6 +49,7 @@ const interest = async (req, res) => {
     user: req.user,
     ip: req.ip,
     userAgent: req.get("user-agent") || "",
+    visitorId: req.get("x-visitor-id") || "",
   });
   res.json(result);
 };
@@ -56,7 +57,7 @@ const interest = async (req, res) => {
 /** POST /api/events/:id/contact — écrit à l'organisateur d'un événement relayé, au nom de l'utilisateur connecté. */
 const contact = async (req, res) => {
   if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw badRequest("ID d'événement invalide.");
-  res.json(await relay.contactOrganizer({ eventId: req.params.id, user: req.user }));
+  res.json(await relay.contactOrganizer({ eventId: req.params.id, user: req.user, visitorId: req.get("x-visitor-id") || "" }));
 };
 
 /** GET /api/relay/:token — page de l'organisateur (depuis l'e-mail). */

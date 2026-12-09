@@ -108,21 +108,58 @@ describe("Routes administrateur", () => {
 });
 
 describe("Je suis intéressé", () => {
+  const VISITOR = "nav_0123456789abcdef";
+
   test("renvoie le lien de l'annonce et compte l'intérêt une fois", async () => {
     Event.findOne.mockReturnValue(query({ _id: EVENT, externalUrl: "https://arts.cm/festival", interest: { total: 2 } }));
-    RelayInterest.create.mockResolvedValue({});
+    RelayInterest.exists.mockResolvedValue(null);
+    RelayInterest.updateOne.mockResolvedValue({ upsertedCount: 1 });
     Event.findByIdAndUpdate.mockReturnValue(query({ interest: { total: 3 } }));
-    const res = await api.post(`/api/events/${EVENT}/interest`).expect(200);
+    const res = await api.post(`/api/events/${EVENT}/interest`).set("X-Visitor-Id", VISITOR).expect(200);
     expect(res.body).toEqual({ url: "https://arts.cm/festival", counted: true, interestCount: 3 });
+    expect(RelayInterest.exists).toHaveBeenCalledWith({ event: EVENT, key: { $in: [`v:${VISITOR}`] } });
     expect(Event.findByIdAndUpdate).toHaveBeenCalledWith(EVENT, { $inc: { "interest.total": 1, "interest.pending": 1 } }, { new: true });
   });
 
-  test("deuxième clic de la même personne : non compté", async () => {
+  test("deuxième clic de la même personne (même navigateur, autre adresse IP) : non compté", async () => {
     Event.findOne.mockReturnValue(query({ _id: EVENT, externalUrl: "https://arts.cm/festival", interest: { total: 3 } }));
-    RelayInterest.create.mockRejectedValue(Object.assign(new Error("dup"), { code: 11000 }));
-    const res = await api.post(`/api/events/${EVENT}/interest`).set("Authorization", tokenFor(USER)).expect(200);
+    RelayInterest.exists.mockResolvedValue({ _id: "x" });
+    const res = await api.post(`/api/events/${EVENT}/interest`).set("X-Visitor-Id", VISITOR).set("X-Forwarded-For", "41.202.1.2").expect(200);
+    expect(res.body).toEqual({ url: "https://arts.cm/festival", counted: false, interestCount: 3 });
+    expect(RelayInterest.updateOne).not.toHaveBeenCalled();
+    expect(Event.findByIdAndUpdate).not.toHaveBeenCalled();
+  });
+
+  test("double clic simultané : l'upsert déjà fait par l'autre clic ne recompte pas", async () => {
+    Event.findOne.mockReturnValue(query({ _id: EVENT, externalUrl: "https://arts.cm/festival", interest: { total: 3 } }));
+    RelayInterest.exists.mockResolvedValue(null);
+    RelayInterest.updateOne.mockResolvedValue({ upsertedCount: 0, matchedCount: 1 });
+    const res = await api.post(`/api/events/${EVENT}/interest`).set("X-Visitor-Id", VISITOR).expect(200);
     expect(res.body.counted).toBe(false);
     expect(Event.findByIdAndUpdate).not.toHaveBeenCalled();
+  });
+
+  test("connecté : vérifie le compte ET le navigateur, le navigateur est gardé comme alias", async () => {
+    Event.findOne.mockReturnValue(query({ _id: EVENT, externalUrl: "https://arts.cm/festival", interest: { total: 0 } }));
+    RelayInterest.exists.mockResolvedValue(null);
+    RelayInterest.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    Event.findByIdAndUpdate.mockReturnValue(query({ interest: { total: 1 } }));
+    await api.post(`/api/events/${EVENT}/interest`).set("Authorization", tokenFor(USER)).set("X-Visitor-Id", VISITOR).expect(200);
+    expect(RelayInterest.exists).toHaveBeenCalledWith({ event: EVENT, key: { $in: [`u:${USER}`, `v:${VISITOR}`] } });
+    expect(RelayInterest.updateOne).toHaveBeenCalledWith(
+      { event: EVENT, key: `v:${VISITOR}` },
+      { $setOnInsert: { event: EVENT, key: `v:${VISITOR}`, alias: true } },
+      { upsert: true }
+    );
+  });
+
+  test("identifiant de navigateur invalide : ignoré (empreinte IP + navigateur)", async () => {
+    Event.findOne.mockReturnValue(query({ _id: EVENT, externalUrl: "https://arts.cm/festival", interest: { total: 0 } }));
+    RelayInterest.exists.mockResolvedValue({ _id: "x" });
+    await api.post(`/api/events/${EVENT}/interest`).set("X-Visitor-Id", "<script>").expect(200);
+    const keys = RelayInterest.exists.mock.calls[0][0].key.$in;
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^a:/);
   });
 
   test("événement non relayé : 404", async () => {
@@ -152,7 +189,8 @@ describe("Contacter l'organisateur par e-mail", () => {
   test("envoie le message à l'organisateur, réponse directe à la personne (Reply-To)", async () => {
     Event.findOne.mockReturnValue(query(relayedEvent()));
     User.findById.mockImplementation(() => query({ _id: USER, id: USER, role: "Participant", nom: "Awa Ngono", email: "awa@exemple.cm" }));
-    RelayInterest.create.mockResolvedValue({});
+    RelayInterest.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    RelayInterest.exists.mockResolvedValue(null);
     Event.findByIdAndUpdate.mockReturnValue(query({ interest: { total: 5 } }));
     const res = await api.post(`/api/events/${EVENT}/contact`).set("Authorization", tokenFor(USER)).expect(200);
     expect(res.body).toEqual({ sent: true, interestCount: 5 });
@@ -168,7 +206,7 @@ describe("Contacter l'organisateur par e-mail", () => {
   test("409 si la personne a déjà écrit", async () => {
     Event.findOne.mockReturnValue(query(relayedEvent()));
     User.findById.mockImplementation(() => query({ _id: USER, id: USER, role: "Participant", nom: "Awa", email: "awa@exemple.cm" }));
-    RelayInterest.create.mockRejectedValue(Object.assign(new Error("dup"), { code: 11000 }));
+    RelayInterest.updateOne.mockResolvedValue({ upsertedCount: 0, matchedCount: 1 });
     await api.post(`/api/events/${EVENT}/contact`).set("Authorization", tokenFor(USER)).expect(409);
     expect(sendEmail).not.toHaveBeenCalled();
   });

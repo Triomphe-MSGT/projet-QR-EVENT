@@ -1,4 +1,5 @@
 import api from "../slices/axiosInstance";
+import { getVisitorId } from "../utils/visitorId";
 
 /**
  * Fetch all events.
@@ -45,7 +46,7 @@ export const getFavoriteEvents = async () => {
  * @returns {Promise<{ url: string, counted: boolean, interestCount: number }>}
  */
 export const recordInterest = async (id) => {
-  const { data } = await api.post(`/events/${id}/interest`);
+  const { data } = await api.post(`/events/${id}/interest`, null, { headers: { "X-Visitor-Id": getVisitorId() } });
   return data;
 };
 
@@ -54,7 +55,7 @@ export const recordInterest = async (id) => {
  * @returns {Promise<{ sent: true, interestCount?: number }>}
  */
 export const contactRelayOrganizer = async (id) => {
-  const { data } = await api.post(`/events/${id}/contact`);
+  const { data } = await api.post(`/events/${id}/contact`, null, { headers: { "X-Visitor-Id": getVisitorId() } });
   return data;
 };
 

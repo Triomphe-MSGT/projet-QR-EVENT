@@ -7,7 +7,10 @@ const mongoose = require("mongoose");
 const relayInterestSchema = new mongoose.Schema(
   {
     event: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
-    key: { type: String, required: true }, // "u:<id utilisateur>" ou "a:<empreinte>"
+    // "u:<compte>", "v:<identifiant du navigateur>", "a:<empreinte IP + navigateur>", "mail:<compte>" (message envoyé)
+    key: { type: String, required: true },
+    // Autre clé d'une personne déjà comptée (son navigateur quand elle est connectée) : ne compte pas
+    alias: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
