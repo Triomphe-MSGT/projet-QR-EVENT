@@ -9,6 +9,7 @@ import Avatar from "../ui/Avatar";
 import { logout } from "../../slices/authSlice";
 import { useNavigation } from "./useNavigation";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /** Menu « ⋮ » de la barre du haut : profil, billets, outils organisateur, aide, connexion. */
 const AppMenu = () => {
@@ -34,7 +35,7 @@ const AppMenu = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Plus d'options">
+        <Button variant="ghost" size="icon" aria-label={t("Plus d'options")}>
           <MoreVertical className="h-[22px] w-[22px]" />
         </Button>
       </DropdownMenuTrigger>
@@ -44,7 +45,7 @@ const AppMenu = () => {
             <DropdownMenuLabel className="flex items-center gap-3">
               <Avatar user={user} size={40} />
               <span className="min-w-0">
-                <span className="block truncate font-semibold">{user?.name || user?.nom || "Mon compte"}</span>
+                <span className="block truncate font-semibold">{user?.name || user?.nom || t("Mon compte")}</span>
                 <span className="block text-xs font-normal text-muted-foreground">{role}</span>
               </span>
             </DropdownMenuLabel>
@@ -57,9 +58,9 @@ const AppMenu = () => {
         <DropdownMenuSeparator />
         {personal.filter((m) => m.label === "Aide").map(item)}
         {token ? (
-          <DropdownMenuItem destructive onSelect={signOut}><LogOut /> Se déconnecter</DropdownMenuItem>
+          <DropdownMenuItem destructive onSelect={signOut}><LogOut />{" "}{t("Se déconnecter")}</DropdownMenuItem>
         ) : (
-          <DropdownMenuItem onSelect={() => navigate("/login")}><LogIn /> Se connecter</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => navigate("/login")}><LogIn />{" "}{t("Se connecter")}</DropdownMenuItem>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

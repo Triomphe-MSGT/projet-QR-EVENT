@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, Clapperboard, Loader2, Lock, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCountdown, formatOpening, joinOpensAt, joinState } from "../events/utils/eventTime";
+import { t } from "@/i18n";
 
 /** Ouvre le lien dans un nouvel onglet (préparé avant l'appel réseau pour éviter le blocage des pop-ups). */
 export const openExternal = async (getUrl) => {
@@ -39,7 +40,7 @@ const JoinPanel = ({ event, onJoin, compact = false }) => {
 
   const state = joinState(event, now);
   const opens = joinOpensAt(event);
-  const platform = event.onlinePlatform || "la plateforme en ligne";
+  const platform = event.onlinePlatform || t("la plateforme en ligne");
   const hasReplay = Boolean(event.replayUrl || event.hasReplay || event.replayAvailable);
 
   const join = async () => {
@@ -48,7 +49,7 @@ const JoinPanel = ({ event, onJoin, compact = false }) => {
     try {
       await openExternal(onJoin);
     } catch (err) {
-      setError(err.response?.data?.error || err.message || "Impossible d'ouvrir le lien.");
+      setError(err.response?.data?.error || err.message || t("Impossible d'ouvrir le lien."));
     } finally {
       setLoading(false);
     }
@@ -59,16 +60,16 @@ const JoinPanel = ({ event, onJoin, compact = false }) => {
   if (state === "ended") {
     return (
       <div className={box}>
-        <p className="flex items-center gap-2 font-semibold"><Clapperboard className="h-5 w-5 text-ink-400" /> Événement terminé</p>
+        <p className="flex items-center gap-2 font-semibold"><Clapperboard className="h-5 w-5 text-ink-400" />{" "}{t("Événement terminé")}</p>
         {hasReplay ? (
           <>
-            <p className="mt-1 text-sm text-ink-500">La rediffusion est disponible pour les inscrits.</p>
+            <p className="mt-1 text-sm text-ink-500">{t("La rediffusion est disponible pour les inscrits.")}</p>
             <Button type="button" className="mt-3 w-full" onClick={join} disabled={loading}>
-              {loading ? <Loader2 className="animate-spin" /> : <Clapperboard />} Voir la rediffusion
+              {loading ? <Loader2 className="animate-spin" /> : <Clapperboard />}{" "}{t("Voir la rediffusion")}
             </Button>
           </>
         ) : (
-          <p className="mt-1 text-sm text-ink-500">Merci d'avoir participé.</p>
+          <p className="mt-1 text-sm text-ink-500">{t("Merci d'avoir participé.")}</p>
         )}
         {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       </div>
@@ -78,16 +79,16 @@ const JoinPanel = ({ event, onJoin, compact = false }) => {
   if (state === "before") {
     return (
       <div className={box}>
-        <p className="flex items-center gap-2 font-semibold"><CalendarClock className="h-5 w-5 text-coral" /> Vous êtes inscrit</p>
+        <p className="flex items-center gap-2 font-semibold"><CalendarClock className="h-5 w-5 text-coral" />{" "}{t("Vous êtes inscrit")}</p>
         <p className="mt-1 text-sm text-ink-600">
-          Le bouton « Rejoindre » s'activera <strong>{formatOpening(opens)}</strong> ({formatCountdown(opens, now)}), 15 minutes avant le début.
+          {t("Le bouton « Rejoindre » s'activera")}{" "}<strong>{formatOpening(opens)}</strong> ({formatCountdown(opens, now)}{t("), 15 minutes avant le début.")}
         </p>
         {!event.hasOnlineLink && event.hasOnlineLink !== undefined && (
-          <p className="mt-2 text-xs text-ink-500">L'organisateur communiquera le lien avant le début : vous serez prévenu.</p>
+          <p className="mt-2 text-xs text-ink-500">{t("L'organisateur communiquera le lien avant le début : vous serez prévenu.")}</p>
         )}
         {event.onlineInstructions && <p className="mt-3 whitespace-pre-line rounded-xl bg-orange-50 p-3 text-sm text-ink-700">{event.onlineInstructions}</p>}
         <Button type="button" variant="outline" className="mt-3 w-full" disabled>
-          <Lock /> Rejoindre
+          <Lock />{" "}{t("Rejoindre")}
         </Button>
       </div>
     );
@@ -96,11 +97,11 @@ const JoinPanel = ({ event, onJoin, compact = false }) => {
   return (
     <div className={box}>
       <p className="flex items-center gap-2 font-semibold text-emerald-700">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" /> C'est le moment
+        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />{" "}{t("C'est le moment")}
       </p>
       {event.onlineInstructions && <p className="mt-2 whitespace-pre-line rounded-xl bg-orange-50 p-3 text-sm text-ink-700">{event.onlineInstructions}</p>}
       <Button type="button" size="lg" className="mt-3 w-full" onClick={join} disabled={loading}>
-        {loading ? <Loader2 className="animate-spin" /> : <Video />} Rejoindre sur {platform}
+        {loading ? <Loader2 className="animate-spin" /> : <Video />}{" "}{t("Rejoindre sur")}{" "}{platform}
       </Button>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     </div>

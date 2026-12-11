@@ -4,6 +4,7 @@ import {
   Bookmark, Compass, HelpCircle, History, Home, LayoutDashboard, Plus, ScanLine, Settings, Shield, Sparkles, Ticket, UserRound,
 } from "lucide-react";
 import { useUserProfile } from "../../hooks/useUserProfile";
+import { t } from "@/i18n";
 
 /**
  * Navigation partagée par la barre du haut et la barre d'onglets.
@@ -19,29 +20,29 @@ export const useNavigation = () => {
 
   const tabs = useMemo(
     () => [
-      { label: "Accueil", path: "/home", icon: Home, match: ["/home", "/"] },
-      { label: "Explorer", path: "/events", icon: Compass, match: ["/events", "/fil", "/categories", "/filters", "/past-events"] },
-      { label: "Favoris", path: "/favoris", icon: Bookmark, match: ["/favoris"] },
-      { label: "Paramètres", path: "/parametres", icon: Settings, match: ["/parametres", "/account-settings", "/centres-interet"] },
+      { label: t("Accueil"), path: "/home", icon: Home, match: ["/home", "/"] },
+      { label: t("Explorer"), path: "/events", icon: Compass, match: ["/events", "/fil", "/categories", "/filters", "/past-events"] },
+      { label: t("Favoris"), path: "/favoris", icon: Bookmark, match: ["/favoris"] },
+      { label: t("Paramètres"), path: "/parametres", icon: Settings, match: ["/parametres", "/account-settings", "/centres-interet"] },
     ],
     []
   );
 
   const menu = useMemo(() => {
-    if (!token) return [{ label: "Aide", path: "/qrevent_help", icon: HelpCircle }];
+    if (!token) return [{ label: t("Aide"), path: "/qrevent_help", icon: HelpCircle }];
     return [
-      { label: "Profil", path: "/user-profile", icon: UserRound },
-      { label: "Mes billets", path: "/my-qrcodes", icon: Ticket },
+      { label: t("Profil"), path: "/user-profile", icon: UserRound },
+      { label: t("Mes billets"), path: "/my-qrcodes", icon: Ticket },
       ...(isCreator
         ? [
-            { label: "Créer un événement", path: "/createevent", icon: Plus, group: "organizer" },
-            { label: "Tableau de bord", path: "/dashboard", icon: LayoutDashboard, group: "organizer" },
-            { label: "Scanner les billets", path: "/scan", icon: ScanLine, group: "organizer" },
-            { label: "Historique", path: "/historique", icon: History, group: "organizer" },
+            { label: t("Créer un événement"), path: "/createevent", icon: Plus, group: "organizer" },
+            { label: t("Tableau de bord"), path: "/dashboard", icon: LayoutDashboard, group: "organizer" },
+            { label: t("Scanner les billets"), path: "/scan", icon: ScanLine, group: "organizer" },
+            { label: t("Historique"), path: "/historique", icon: History, group: "organizer" },
           ]
-        : [{ label: "Devenir organisateur", path: "/devenir-organisateur", icon: Sparkles }]),
-      ...(role === "Administrateur" ? [{ label: "Administration", path: "/admin", icon: Shield, group: "organizer" }] : []),
-      { label: "Aide", path: "/qrevent_help", icon: HelpCircle },
+        : [{ label: t("Devenir organisateur"), path: "/devenir-organisateur", icon: Sparkles }]),
+      ...(role === "Administrateur" ? [{ label: t("Administration"), path: "/admin", icon: Shield, group: "organizer" }] : []),
+      { label: t("Aide"), path: "/qrevent_help", icon: HelpCircle },
     ];
   }, [token, isCreator, role]);
 
@@ -52,4 +53,4 @@ export const isTabActive = (tab, pathname) =>
   tab.match.some((p) => (p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(`${p}/`)));
 
 /** Écran racine d'un onglet (pas de bouton retour) ? */
-export const isTabRoot = (tabs, pathname) => pathname === "/" || tabs.some((t) => t.path === pathname);
+export const isTabRoot = (tabs, pathname) => pathname === "/" || tabs.some((tab) => tab.path === pathname);

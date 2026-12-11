@@ -3,8 +3,9 @@
  */
 import { getEventDate, getEventEndDate } from "./eventFilters";
 import { eventEnd, isOnline } from "./eventTime";
+import { t, LOCALE } from "@/i18n";
 
-const fr = (date, options) => date.toLocaleDateString("fr-FR", options);
+const fr = (date, options) => date.toLocaleDateString(LOCALE, options);
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
@@ -18,7 +19,7 @@ export const isMultiDay = (event) => {
 /** « Sam. 14 déc. · 20:00 », ou « 20 – 28 déc. » pour un événement sur plusieurs jours. */
 export const formatEventWhen = (event) => {
   const raw = event.startDate || event.date;
-  if (!raw) return "Date à confirmer";
+  if (!raw) return t("Date à confirmer");
   const date = getEventDate(event);
   if (isMultiDay(event)) {
     const end = getEventEndDate(event);
@@ -33,13 +34,13 @@ export const formatEventWhen = (event) => {
 /** « Samedi 14 décembre 2026 », ou « Du dimanche 20 au lundi 28 décembre 2026 ». */
 export const formatEventLongDate = (event) => {
   const raw = event.startDate || event.date;
-  if (!raw) return "Date à confirmer";
+  if (!raw) return t("Date à confirmer");
   const date = getEventDate(event);
   if (isMultiDay(event)) {
     const end = getEventEndDate(event);
     const sameYear = date.getFullYear() === end.getFullYear();
     const from = fr(date, sameYear ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    return `Du ${from} au ${fr(end, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`;
+    return t("Du {0} au {1}", from, fr(end, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
   }
   return capitalize(fr(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 };
@@ -54,15 +55,15 @@ export const getDateBadge = (event) => {
 
 /** « Gratuit » ou « 5 000 F » (espace insécable normalisée). */
 export const formatPrice = (price) => {
-  if (!price) return "Gratuit";
-  return `${Number(price).toLocaleString("fr-FR").replace(/\s/g, " ")} F`;
+  if (!price) return t("Gratuit");
+  return t("{0} F", Number(price).toLocaleString(LOCALE).replace(/\s/g, " "));
 };
 
 /** Prix à afficher : pour un événement relayé, le prix tel qu'annoncé par l'organisateur. */
 export const priceLabelOf = (event) => {
   if (event?.relayed) {
     if (event.priceInfo) return event.priceInfo;
-    return event.price != null ? formatPrice(event.price) : "Voir l'annonce";
+    return event.price != null ? formatPrice(event.price) : t("Voir l'annonce");
   }
   return formatPrice(event?.price);
 };

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 /**
  * Import d'une liste d'invités : contacts du téléphone, Excel (.xlsx), CSV, PDF ou texte collé.
  * Tout se passe dans le navigateur ; le résultat est une liste { name, phone, email } à vérifier.
@@ -198,7 +199,7 @@ const unzip = async (buffer, want) => {
       break;
     }
   }
-  if (eocd < 0) throw new Error("Ce fichier n'est pas un fichier Excel valide.");
+  if (eocd < 0) throw new Error(t("Ce fichier n'est pas un fichier Excel valide."));
   const count = dv.getUint16(eocd + 10, true);
   let p = dv.getUint32(eocd + 16, true);
   const decoder = new TextDecoder();
@@ -235,13 +236,13 @@ export const readXlsx = async (buffer) => {
   const sheetName = Object.keys(files)
     .filter((n) => n.startsWith("xl/worksheets/"))
     .sort((a, b) => Number(/(\d+)\.xml$/.exec(a)[1]) - Number(/(\d+)\.xml$/.exec(b)[1]))[0];
-  if (!sheetName) throw new Error("Aucune feuille trouvée dans ce fichier Excel.");
+  if (!sheetName) throw new Error(t("Aucune feuille trouvée dans ce fichier Excel."));
 
   const shared = [];
   if (files["xl/sharedStrings.xml"]) {
     const xml = decoder.decode(files["xl/sharedStrings.xml"]);
     for (const si of xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
-      const text = [...si[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((t) => decodeXml(t[1])).join("");
+      const text = [...si[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => decodeXml(m[1])).join("");
       shared.push(text);
     }
   }
@@ -257,7 +258,7 @@ export const readXlsx = async (buffer) => {
       const type = /\bt="(\w+)"/.exec(attrs)?.[1];
       let value = "";
       if (type === "s") value = shared[Number(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1])] ?? "";
-      else if (type === "inlineStr") value = [...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((t) => decodeXml(t[1])).join("");
+      else if (type === "inlineStr") value = [...body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => decodeXml(m[1])).join("");
       else {
         value = decodeXml(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? "");
         // Numéros enregistrés comme nombres : 6.9012345E8 → 690123450
@@ -324,7 +325,7 @@ export const readGuestFile = async (file) => {
   const buffer = await file.arrayBuffer();
   if (name.endsWith(".xlsx")) return { guests: rowsToGuests(await readXlsx(buffer)) };
   if (name.endsWith(".xls")) {
-    throw new Error("Ancien format Excel (.xls) : dans Excel, faites « Enregistrer sous » au format .xlsx ou .csv.");
+    throw new Error(t("Ancien format Excel (.xls) : dans Excel, faites « Enregistrer sous » au format .xlsx ou .csv."));
   }
   if (name.endsWith(".csv") || name.endsWith(".tsv") || name.endsWith(".txt")) {
     const text = new TextDecoder().decode(buffer);
@@ -333,13 +334,13 @@ export const readGuestFile = async (file) => {
   if (name.endsWith(".pdf")) {
     const lines = await readPdfLines(buffer);
     if (!lines.length) {
-      return { guests: [], warning: "Ce PDF ne contient pas de texte (c'est sans doute une photo ou un scan). Utilisez Excel, la saisie ou vos contacts." };
+      return { guests: [], warning: t("Ce PDF ne contient pas de texte (c'est sans doute une photo ou un scan). Utilisez Excel, la saisie ou vos contacts.") };
     }
     const rows = lines.map((l) => l.split(" ; "));
     const viaHeader = rowsToGuests(rows);
-    return { guests: viaHeader.length ? viaHeader : parseText(lines.join("\n")), warning: "Vérifiez bien la liste : la lecture d'un PDF peut être imparfaite." };
+    return { guests: viaHeader.length ? viaHeader : parseText(lines.join("\n")), warning: t("Vérifiez bien la liste : la lecture d'un PDF peut être imparfaite.") };
   }
-  throw new Error("Format non pris en charge : utilisez un fichier Excel (.xlsx), CSV ou PDF.");
+  throw new Error(t("Format non pris en charge : utilisez un fichier Excel (.xlsx), CSV ou PDF."));
 };
 
 // --- Vérification avant enregistrement -----------------------------------------------
@@ -355,17 +356,17 @@ export const reviewGuests = (guests, existing = []) => {
     const phone = g.phone || normalizePhone(g.rawPhone);
     const email = g.email || null;
     let issue = null;
-    if (!g.name) issue = "Nom manquant";
-    else if (!phone && !email) issue = g.rawPhone ? "Numéro invalide" : "Numéro ou e-mail manquant";
+    if (!g.name) issue = t("Nom manquant");
+    else if (!phone && !email) issue = g.rawPhone ? t("Numéro invalide") : t("Numéro ou e-mail manquant");
     const keys = [phone && `p:${phone}`, email && `e:${email}`].filter(Boolean);
     const duplicate = !issue && keys.some((k) => seen.has(k));
     if (!issue && !duplicate) keys.forEach((k) => seen.add(k));
-    return { ...g, phone, email, key: `${index}-${g.name}-${phone || email || ""}`, issue: issue || (duplicate ? "Déjà dans la liste" : null), duplicate };
+    return { ...g, phone, email, key: `${index}-${g.name}-${phone || email || ""}`, issue: issue || (duplicate ? t("Déjà dans la liste") : null), duplicate };
   });
 };
 
 /** Message d'invitation prêt pour WhatsApp. */
 export const whatsappInviteUrl = ({ phone, name, eventName, when, url }) => {
-  const text = `Bonjour ${name}, vous êtes invité(e) à « ${eventName} »${when ? `, ${when}` : ""}. Confirmez votre présence ici : ${url}`;
+  const text = t("Bonjour {0}, vous êtes invité(e) à « {1} »{2}. Confirmez votre présence ici : {3}", name, eventName, when ? `, ${when}` : "", url);
   return `https://wa.me/${phone || ""}?text=${encodeURIComponent(text)}`;
 };

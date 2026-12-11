@@ -5,6 +5,7 @@
  * sinon, un PDF en forme de tableau avec les mêmes titres de colonnes est lu comme un CSV.
  */
 import { parseCsv, readPdfLines, readXlsx } from "../invitations/importGuests";
+import { t } from "@/i18n";
 
 const strip = (s) =>
   String(s || "")
@@ -69,13 +70,13 @@ export const rowsToCandidates = (rows) => {
 export const readEventFile = async (file) => {
   const name = file.name.toLowerCase();
   const buffer = await file.arrayBuffer();
-  const missing = "Colonnes « Nom » et « Date » introuvables : partez du modèle à télécharger.";
+  const missing = t("Colonnes « Nom » et « Date » introuvables : partez du modèle à télécharger.");
   if (name.endsWith(".xlsx")) {
     const candidates = rowsToCandidates(await readXlsx(buffer));
     if (!candidates.length) throw new Error(missing);
     return { candidates };
   }
-  if (name.endsWith(".xls")) throw new Error("Ancien format Excel (.xls) : enregistrez le fichier en .xlsx ou .csv.");
+  if (name.endsWith(".xls")) throw new Error(t("Ancien format Excel (.xls) : enregistrez le fichier en .xlsx ou .csv."));
   if (name.endsWith(".csv") || name.endsWith(".tsv") || name.endsWith(".txt")) {
     const candidates = rowsToCandidates(parseCsv(new TextDecoder().decode(buffer)));
     if (!candidates.length) throw new Error(missing);
@@ -83,9 +84,9 @@ export const readEventFile = async (file) => {
   }
   if (name.endsWith(".pdf")) {
     const lines = await readPdfLines(buffer);
-    if (!lines.length) throw new Error("Ce PDF ne contient pas de texte (photo ou scan) : utilisez un fichier Excel ou CSV.");
+    if (!lines.length) throw new Error(t("Ce PDF ne contient pas de texte (photo ou scan) : utilisez un fichier Excel ou CSV."));
     const asTable = rowsToCandidates(lines.map((l) => l.split(" ; ")));
     return { candidates: asTable.length ? asTable : undefined, pdfText: lines.join("\n") };
   }
-  throw new Error("Format non pris en charge : Excel (.xlsx), CSV ou PDF.");
+  throw new Error(t("Format non pris en charge : Excel (.xlsx), CSV ou PDF."));
 };

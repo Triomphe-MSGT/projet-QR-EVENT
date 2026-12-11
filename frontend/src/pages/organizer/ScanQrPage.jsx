@@ -9,6 +9,7 @@ import { useEvents, useMyOrganizedEvents } from "../../hooks/useEvents";
 import { useUserProfile } from "../../hooks/useUserProfile";
 import { formatEventWhen, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /**
  * Contrôle d'accès : 1) choisir l'événement, 2) scanner les billets.
@@ -31,36 +32,36 @@ const ScanQrPage = () => {
   const isError = userError || source.isError;
 
   return (
-    <MainLayout title="Scanner">
+    <MainLayout title={t("Scanner")}>
       <div className="mx-auto max-w-lg">
         {scanning ? (
           <>
             <Button type="button" onClick={() => setScanning(false)} variant="ghost" className="-ml-3 mb-2">
-              <ArrowLeft className="h-4 w-4" /> Changer d'événement
+              <ArrowLeft className="h-4 w-4" />{" "}{t("Changer d'événement")}
             </Button>
-            <p className="text-sm text-ink-500">Contrôle des entrées</p>
+            <p className="text-sm text-ink-500">{t("Contrôle des entrées")}</p>
             <h1 className="mb-5 truncate text-xl font-bold">{selected?.name}</h1>
             <QrScanner eventId={selected?.id} eventName={selected?.name} />
           </>
         ) : (
           <>
-            <h1 className="page-title">Scanner les billets</h1>
-            <p className="mt-1 text-sm text-ink-500">Choisissez l'événement, puis présentez les QR codes devant la caméra.</p>
+            <h1 className="page-title">{t("Scanner les billets")}</h1>
+            <p className="mt-1 text-sm text-ink-500">{t("Choisissez l'événement, puis présentez les QR codes devant la caméra.")}</p>
 
             {isLoading ? (
               <Loading />
             ) : isError ? (
-              <EmptyState icon={AlertTriangle} title="Chargement impossible" text={(userErr || source.error)?.message} />
+              <EmptyState icon={AlertTriangle} title={t("Chargement impossible")} text={(userErr || source.error)?.message} />
             ) : !isAdmin && (source.data || []).length === 0 ? (
               <EmptyState
                 icon={CalendarPlus}
-                title="Aucun événement à contrôler"
-                text="Créez d'abord un événement : vous pourrez ensuite scanner les billets de vos participants."
-                action={<Button type="button" onClick={() => navigate("/createevent")}>Créer un événement</Button>}
+                title={t("Aucun événement à contrôler")}
+                text={t("Créez d'abord un événement : vous pourrez ensuite scanner les billets de vos participants.")}
+                action={<Button type="button" onClick={() => navigate("/createevent")}>{t("Créer un événement")}</Button>}
               />
             ) : (
               <>
-                <ul role="radiogroup" aria-label="Événement" className="mt-6 space-y-2">
+                <ul role="radiogroup" aria-label={t("Événement")} className="mt-6 space-y-2">
                   {events.map((event) => {
                     const active = selected?.id === getEventId(event);
                     return (
@@ -87,9 +88,9 @@ const ScanQrPage = () => {
                 </ul>
                 <div className="stick-above-tabbar sticky mt-6">
                   <Button type="button" disabled={!selected} onClick={() => setScanning(true)} size="lg" className="w-full shadow-lift">
-                    Ouvrir la caméra
+                    {t("Ouvrir la caméra")}
                   </Button>
-                  <p className="mt-2 text-center text-xs text-ink-500">L'accès à la caméra vous sera demandé.</p>
+                  <p className="mt-2 text-center text-xs text-ink-500">{t("L'accès à la caméra vous sera demandé.")}</p>
                 </div>
               </>
             )}

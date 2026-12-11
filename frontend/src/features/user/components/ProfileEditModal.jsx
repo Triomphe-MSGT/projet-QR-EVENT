@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import OptionSelect from "@/components/forms/OptionSelect";
+import { t } from "@/i18n";
 
 const fromUser = (u) => ({ nom: u.nom || "", email: u.email || "", profession: u.profession || "", phone: u.phone || "", sexe: u.sexe || "Autre" });
 
@@ -39,10 +40,10 @@ const ProfileEditModal = ({ user, onClose, onUpdate, onUploadPhoto, isUpdating, 
     <Modal
       open
       onClose={onClose}
-      title="Modifier le profil"
+      title={t("Modifier le profil")}
       footer={
         <Button type="submit" form="profile-form" disabled={isUpdating} size="lg" className="w-full">
-          {isUpdating ? <Loader2 className="h-5 w-5 animate-spin" /> : "Enregistrer"}
+          {isUpdating ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Enregistrer")}
         </Button>
       }
     >
@@ -54,34 +55,34 @@ const ProfileEditModal = ({ user, onClose, onUpdate, onUploadPhoto, isUpdating, 
               <Camera className="h-4 w-4" />
             </span>
           </span>
-          <span className="text-sm font-medium text-coral">Changer la photo</span>
+          <span className="text-sm font-medium text-coral">{t("Changer la photo")}</span>
           <input type="file" accept="image/*" onChange={pick} className="sr-only" />
         </label>
 
         <div>
-          <Label htmlFor="pf-nom">Nom complet</Label>
+          <Label htmlFor="pf-nom">{t("Nom complet")}</Label>
           <Input id="pf-nom" name="nom" value={form.nom} onChange={change} autoComplete="name" />
         </div>
         <div>
-          <Label htmlFor="pf-email">Email</Label>
+          <Label htmlFor="pf-email">{t("Email")}</Label>
           <Input id="pf-email" name="email" type="email" value={form.email} readOnly disabled autoComplete="email" aria-describedby="pf-email-hint" />
-          <p id="pf-email-hint" className="mt-1 text-xs text-ink-500">Pour changer d'adresse e-mail, contactez le support.</p>
+          <p id="pf-email-hint" className="mt-1 text-xs text-ink-500">{t("Pour changer d'adresse e-mail, contactez le support.")}</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <Label htmlFor="pf-job">Métier</Label>
+            <Label htmlFor="pf-job">{t("Métier")}</Label>
             <Input id="pf-job" name="profession" value={form.profession} onChange={change} />
           </div>
           <div>
-            <Label htmlFor="pf-phone">Téléphone</Label>
+            <Label htmlFor="pf-phone">{t("Téléphone")}</Label>
             <Input id="pf-phone" name="phone" type="tel" value={form.phone} onChange={change} autoComplete="tel" />
           </div>
         </div>
         <div>
-          <Label htmlFor="pf-sexe">Sexe</Label>
+          <Label htmlFor="pf-sexe">{t("Sexe")}</Label>
           <OptionSelect id="pf-sexe" value={form.sexe} onChange={(sexe) => setForm((f) => ({ ...f, sexe }))} />
         </div>
-        {isUpdateSuccess && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Profil mis à jour.</p>}
+        {isUpdateSuccess && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{t("Profil mis à jour.")}</p>}
         {updateError && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{updateError.response?.data?.error || updateError.message}</p>}
       </form>
     </Modal>

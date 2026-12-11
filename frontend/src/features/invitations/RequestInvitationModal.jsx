@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { requestInvitation } from "@/services/eventService";
 import { normalizeEmail, normalizePhone } from "./importGuests";
+import { t } from "@/i18n";
 
 /**
  * « Demander une invitation » (événement privé avec validation ou liste d'invités).
@@ -31,8 +32,8 @@ const RequestInvitationModal = ({ open, onClose, event, inviteKey, user }) => {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (!form.name.trim()) return setError("Indiquez votre nom.");
-    if (!normalizePhone(form.phone) && !normalizeEmail(form.email)) return setError("Indiquez un numéro de téléphone ou un e-mail valide.");
+    if (!form.name.trim()) return setError(t("Indiquez votre nom."));
+    if (!normalizePhone(form.phone) && !normalizeEmail(form.email)) return setError(t("Indiquez un numéro de téléphone ou un e-mail valide."));
     setSending(true);
     try {
       setResult(await requestInvitation(event.id || event._id, { ...form, k: inviteKey }));
@@ -48,14 +49,14 @@ const RequestInvitationModal = ({ open, onClose, event, inviteKey, user }) => {
     <Modal
       open={open}
       onClose={onClose}
-      title={result ? "Demande envoyée" : "Demander une invitation"}
+      title={result ? t("Demande envoyée") : t("Demander une invitation")}
       size="sm"
       footer={
         result ? (
-          <Button type="button" className="w-full" onClick={onClose}>Fermer</Button>
+          <Button type="button" className="w-full" onClick={onClose}>{t("Fermer")}</Button>
         ) : (
           <Button type="submit" form="request-form" size="lg" className="w-full" disabled={sending}>
-            {sending ? <Loader2 className="animate-spin" /> : "Envoyer ma demande"}
+            {sending ? <Loader2 className="animate-spin" /> : t("Envoyer ma demande")}
           </Button>
         )
       }
@@ -68,26 +69,25 @@ const RequestInvitationModal = ({ open, onClose, event, inviteKey, user }) => {
       ) : (
         <form id="request-form" onSubmit={submit} noValidate className="space-y-4">
           <p className="text-sm text-ink-500">
-            « {event.name} » est sur invitation. L'organisateur recevra votre demande ; s'il l'accepte, vous recevrez votre invitation par
-            e-mail{form.phone ? " ou WhatsApp" : ""}.
+            « {event.name}{" "}{t("» est sur invitation. L'organisateur recevra votre demande ; s'il l'accepte, vous recevrez votre invitation par e-mail")}{form.phone ? t(" ou WhatsApp") : ""}.
           </p>
           <div>
-            <Label htmlFor="r-name">Nom complet</Label>
+            <Label htmlFor="r-name">{t("Nom complet")}</Label>
             <Input id="r-name" name="name" value={form.name} onChange={change} autoComplete="name" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="r-phone">Téléphone</Label>
-              <Input id="r-phone" name="phone" type="tel" inputMode="tel" value={form.phone} onChange={change} placeholder="6XX XX XX XX" autoComplete="tel" />
+              <Label htmlFor="r-phone">{t("Téléphone")}</Label>
+              <Input id="r-phone" name="phone" type="tel" inputMode="tel" value={form.phone} onChange={change} placeholder={t("6XX XX XX XX")} autoComplete="tel" />
             </div>
             <div>
-              <Label htmlFor="r-email">E-mail</Label>
+              <Label htmlFor="r-email">{t("E-mail")}</Label>
               <Input id="r-email" name="email" type="email" value={form.email} onChange={change} autoComplete="email" />
             </div>
           </div>
           <div>
-            <Label htmlFor="r-msg">Message (facultatif)</Label>
-            <Textarea id="r-msg" name="message" rows={2} value={form.message} onChange={change} maxLength={500} placeholder="Ex. Je suis un collègue de Paul." />
+            <Label htmlFor="r-msg">{t("Message (facultatif)")}</Label>
+            <Textarea id="r-msg" name="message" rows={2} value={form.message} onChange={change} maxLength={500} placeholder={t("Ex. Je suis un collègue de Paul.")} />
           </div>
           {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         </form>

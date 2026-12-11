@@ -1,4 +1,5 @@
 import axios from "axios";
+import { lang } from "@/i18n";
 // En développement (vite) : serveur local. Dans le build de production, y compris l'APK Android,
 // où la page s'appelle aussi « localhost » (Capacitor) : serveur Render.
 export const API_BASE_URL = import.meta.env.DEV
@@ -24,6 +25,7 @@ export const isWakingUp = (error) =>
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
+  config.headers["Accept-Language"] = lang;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

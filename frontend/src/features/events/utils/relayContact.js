@@ -5,19 +5,20 @@
  *  3. sinon → l'annonce d'origine (ou la page où l'information a été trouvée).
  */
 import { formatEventLongDate } from "./eventFormat";
+import { t } from "@/i18n";
 
 const digits = (v) => String(v || "").replace(/\D/g, "");
 
 /** Message WhatsApp personnalisé : événement, date, lien QR-Event, prénom si connu. */
 export const whatsappInterestMessage = (event, { userName, pageUrl } = {}) => {
-  const name = event.name || event.title || "votre événement";
+  const name = event.name || event.title || t("votre événement");
   const long = event.startDate || event.date ? formatEventLongDate(event) : "";
   const date = long ? long.charAt(0).toLowerCase() + long.slice(1) : "";
   const lines = [
-    "Bonjour,",
-    `J'ai vu votre événement « ${name} »${date ? ` (${date})` : ""} sur QR-Event et je suis intéressé(e).`,
-    "Pouvez-vous m'en dire plus (billets, programme, lieu) ?",
-    userName ? `Merci, ${String(userName).trim().split(/\s+/)[0]}` : "Merci",
+    t("Bonjour,"),
+    t("J'ai vu votre événement « {0} »{1} sur QR-Event et je suis intéressé(e).", name, date ? ` (${date})` : ""),
+    t("Pouvez-vous m'en dire plus (billets, programme, lieu) ?"),
+    userName ? `Merci, ${String(userName).trim().split(/\s+/)[0]}` : t("Merci"),
   ];
   if (pageUrl) lines.push("", pageUrl);
   return lines.join("\n");
@@ -43,7 +44,7 @@ export const isOrganizerUnknown = (event) =>
 export const organizerLabel = (event) => {
   if (event.relayed) {
     if (event.externalOrganizer?.name) return event.externalOrganizer.name;
-    return isOrganizerUnknown(event) ? "Organisateur (inconnu)" : "Organisateur (nom non précisé)";
+    return isOrganizerUnknown(event) ? t("Organisateur (inconnu)") : t("Organisateur (nom non précisé)");
   }
-  return event.organizer?.nom || event.organizer?.name || "Organisateur";
+  return event.organizer?.nom || event.organizer?.name || t("Organisateur");
 };

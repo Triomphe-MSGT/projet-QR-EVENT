@@ -3,6 +3,7 @@ import EventCover from "../../../components/ui/EventCover";
 import { LogoMark } from "../../../components/ui/Logo";
 import { getEventTitle } from "../../events/utils/eventFilters";
 import { formatEventWhen } from "../../events/utils/eventFormat";
+import { t } from "@/i18n";
 
 /** Illustration de l'en-tête (ordinateur) : un billet incliné qui montre le produit. */
 const HeroTicket = ({ event }) => {
@@ -24,15 +25,15 @@ const HeroTicket = ({ event }) => {
         </div>
         <div className="flex items-center justify-between p-5">
           <div>
-            <p className="text-xs text-ink-500">Billet</p>
-            <p className="font-semibold">Entrée · 1 personne</p>
+            <p className="text-xs text-ink-500">{t("Billet")}</p>
+            <p className="font-semibold">{t("Entrée · 1 personne")}</p>
           </div>
           <QrCode className="h-14 w-14 text-ink-950" strokeWidth={1.5} />
         </div>
       </div>
       <div className="absolute -bottom-6 -left-10 flex -rotate-6 items-center gap-2 rounded-2xl bg-surface px-3 py-2 shadow-float">
         <LogoMark size={28} />
-        <span className="flex items-center gap-1 text-sm font-semibold">Entrée validée <CircleCheck className="h-4 w-4 text-emerald-600" /></span>
+        <span className="flex items-center gap-1 text-sm font-semibold">{t("Entrée validée")}{" "}<CircleCheck className="h-4 w-4 text-emerald-600" /></span>
       </div>
     </div>
   );

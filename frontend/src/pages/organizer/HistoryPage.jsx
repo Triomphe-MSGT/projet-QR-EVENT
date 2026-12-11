@@ -4,9 +4,10 @@ import MainLayout from "../../components/layout/MainLayout";
 import { EmptyState } from "../../components/ui/States";
 import { deleteHistoryItem, getHistory } from "../../services/eventService";
 import { Button } from "@/components/ui/button";
+import { t, LOCALE } from "@/i18n";
 
 const KEY = ["events", "history"];
-const formatDate = (d) => (d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "");
+const formatDate = (d) => (d ? new Date(d).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" }) : "");
 
 /**
  * Historique de l'organisateur : 2 jours après sa fin, un événement quitte le site
@@ -21,23 +22,23 @@ const HistoryPage = () => {
   });
 
   const confirmRemove = (item) => {
-    if (window.confirm(`Supprimer « ${item.name} » de votre historique ? Cette action est définitive.`)) remove.mutate(item.id);
+    if (window.confirm(t("Supprimer « {0} » de votre historique ? Cette action est définitive.", item.name))) remove.mutate(item.id);
   };
 
   return (
-    <MainLayout title="Historique">
+    <MainLayout title={t("Historique")}>
       <div className="mx-auto max-w-2xl">
-        <h1 className="page-title hidden md:block">Historique</h1>
+        <h1 className="page-title hidden md:block">{t("Historique")}</h1>
         <p className="mt-1 text-sm text-ink-500">
-          Deux jours après leur fin, vos événements quittent le site. Leur résumé reste ici.
+          {t("Deux jours après leur fin, vos événements quittent le site. Leur résumé reste ici.")}
         </p>
 
         {isLoading ? (
           <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-coral" /></div>
         ) : isError ? (
-          <EmptyState icon={History} title="Impossible de charger l'historique" text="Vérifiez votre connexion." action={<Button onClick={() => refetch()}>Réessayer</Button>} />
+          <EmptyState icon={History} title={t("Impossible de charger l'historique")} text={t("Vérifiez votre connexion.")} action={<Button onClick={() => refetch()}>{t("Réessayer")}</Button>} />
         ) : !items?.length ? (
-          <EmptyState icon={History} title="Aucun événement terminé" text="Vos événements apparaîtront ici deux jours après leur fin." />
+          <EmptyState icon={History} title={t("Aucun événement terminé")} text={t("Vos événements apparaîtront ici deux jours après leur fin.")} />
         ) : (
           <ul className="mt-5 divide-y divide-ink-100 overflow-hidden rounded-2xl border border-ink-100 bg-surface">
             {items.map((item) => (
@@ -51,14 +52,14 @@ const HistoryPage = () => {
                     {formatDate(item.startDate)}{item.city ? `, ${item.city}` : ""}
                   </p>
                   <p className="mt-0.5 flex items-center gap-1 text-[13px] text-ink-700">
-                    <Users className="h-3.5 w-3.5" /> {item.stats?.registered ?? 0} inscrits, {item.stats?.attended ?? 0} présents
+                    <Users className="h-3.5 w-3.5" /> {item.stats?.registered ?? 0} inscrits, {item.stats?.attended ?? 0}{" "}{t("présents")}
                   </p>
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={`Supprimer « ${item.name} » de l'historique`}
+                  aria-label={t("Supprimer « {0} » de l'historique", item.name)}
                   disabled={remove.isPending && remove.variables === item.id}
                   onClick={() => confirmRemove(item)}
                   className="text-ink-400 hover:bg-red-50 hover:text-red-600"

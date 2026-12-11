@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import IconPicker from "@/features/categories/IconPicker";
 import CategoryIcon from "@/features/categories/CategoryIcon";
 import { checkSimilarity, createCategory } from "@/services/categoryService";
+import { t } from "@/i18n";
 
 /** Création d'une catégorie, avec avertissement si une catégorie proche existe déjà. */
 const NewCategorySheet = ({ open, onClose, onCreated, onPick }) => {
@@ -42,7 +43,7 @@ const NewCategorySheet = ({ open, onClose, onCreated, onPick }) => {
       setName("");
       close();
     } catch (err) {
-      setError(err.response?.data?.error || "Impossible de créer la catégorie.");
+      setError(err.response?.data?.error || t("Impossible de créer la catégorie."));
     } finally {
       setLoading(false);
     }
@@ -52,25 +53,25 @@ const NewCategorySheet = ({ open, onClose, onCreated, onPick }) => {
     <Modal
       open={open}
       onClose={close}
-      title="Nouvelle catégorie"
+      title={t("Nouvelle catégorie")}
       footer={
         <Button className="w-full" disabled={!name.trim() || loading} onClick={() => save(similar.length > 0)}>
-          {loading ? <Loader2 className="animate-spin" /> : similar.length ? "Créer quand même" : "Créer la catégorie"}
+          {loading ? <Loader2 className="animate-spin" /> : similar.length ? t("Créer quand même") : t("Créer la catégorie")}
         </Button>
       }
     >
       <div className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor="cat-name">Nom</Label>
-          <Input id="cat-name" value={name} onChange={(e) => { setName(e.target.value); setSimilar([]); }} placeholder="Ex. Gastronomie" maxLength={40} />
+          <Label htmlFor="cat-name">{t("Nom")}</Label>
+          <Input id="cat-name" value={name} onChange={(e) => { setName(e.target.value); setSimilar([]); }} placeholder={t("Ex. Gastronomie")} maxLength={40} />
         </div>
         <div className="space-y-2">
-          <Label>Icône</Label>
+          <Label>{t("Icône")}</Label>
           <IconPicker value={icon} onChange={setIcon} />
         </div>
         {similar.length > 0 && (
           <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
-            <p className="font-medium">Une catégorie proche existe déjà. Voulez-vous l'utiliser ?</p>
+            <p className="font-medium">{t("Une catégorie proche existe déjà. Voulez-vous l'utiliser ?")}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {similar.map((c) => (
                 <Button key={c.id || c._id} type="button" variant="outline" size="sm" onClick={() => { onPick(c.id || c._id); close(); }}>

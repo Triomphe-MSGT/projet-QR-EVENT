@@ -5,9 +5,10 @@ import NotificationBell from "./NotificationBell";
 import AppMenu from "./AppMenu";
 import { useNavigation, isTabActive, isTabRoot } from "./useNavigation";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 export const HomeLogo = ({ light = false }) => (
-  <Link to="/home" className="shrink-0" aria-label="QR-Event, accueil">
+  <Link to="/home" className="shrink-0" aria-label={t("QR-Event, accueil")}>
     <Logo light={light} />
   </Link>
 );
@@ -40,7 +41,7 @@ const Navbar = ({ hideOnMobile = false, title }) => {
           <HomeLogo />
         ) : (
           <>
-            <Button variant="ghost" size="icon" aria-label="Retour" onClick={goBack} className="-ml-2 md:hidden">
+            <Button variant="ghost" size="icon" aria-label={t("Retour")} onClick={goBack} className="-ml-2 md:hidden">
               <ArrowLeft className="h-[22px] w-[22px]" />
             </Button>
             <span className="min-w-0 flex-1 truncate font-sans text-[17px] font-semibold text-ink-950 md:hidden">{title}</span>
@@ -48,7 +49,7 @@ const Navbar = ({ hideOnMobile = false, title }) => {
           </>
         )}
 
-        <nav aria-label="Navigation principale" className="hidden items-center gap-1 rounded-full bg-ink-100/70 p-1 md:flex">
+        <nav aria-label={t("Navigation principale")} className="hidden items-center gap-1 rounded-full bg-ink-100/70 p-1 md:flex">
           {tabs.map((tab) => {
             const active = isTabActive(tab, pathname);
             return (
@@ -67,11 +68,11 @@ const Navbar = ({ hideOnMobile = false, title }) => {
         <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
           {isCreator && (
             <Button asChild size="sm" className="hidden md:inline-flex">
-              <Link to="/createevent"><Plus className="h-4 w-4" /> Créer un événement</Link>
+              <Link to="/createevent"><Plus className="h-4 w-4" />{" "}{t("Créer un événement")}</Link>
             </Button>
           )}
           {token ? <NotificationBell /> : (
-            <Button asChild size="sm" variant="ghost" className="font-semibold text-coral"><Link to="/login">Se connecter</Link></Button>
+            <Button asChild size="sm" variant="ghost" className="font-semibold text-coral"><Link to="/login">{t("Se connecter")}</Link></Button>
           )}
           <AppMenu />
         </div>

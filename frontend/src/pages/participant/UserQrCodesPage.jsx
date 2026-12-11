@@ -22,13 +22,14 @@ import { useUserProfile } from "../../hooks/useUserProfile";
 import { isOnline, isOnlineOnly } from "../../features/events/utils/eventTime";
 import { joinEvent } from "../../services/eventService";
 import { joinFromInvitation } from "../../services/invitationService";
+import { t } from "@/i18n";
 
 /** Demandes de billet (paiement via WhatsApp) en attente de l'organisateur, ou refusées récemment. */
 const PendingRequests = () => {
   const { data } = useQuery({ queryKey: ["myPaymentRequests"], queryFn: getMyPaymentRequests, refetchInterval: 30000 });
   if (!data?.length) return null;
   return (
-    <section className="mt-5 space-y-2" aria-label="Demandes de billet">
+    <section className="mt-5 space-y-2" aria-label={t("Demandes de billet")}>
       {data.map((r) => {
         const pending = r.status === "PENDING";
         return (
@@ -41,7 +42,7 @@ const PendingRequests = () => {
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{r.event.name}</span>
               <span className="block text-xs opacity-80">
-                {pending ? `En attente de validation par l'organisateur · ${formatPrice(r.amount)} · ${r.reference}` : `Demande non validée${r.decisionNote ? ` : ${r.decisionNote}` : ""}`}
+                {pending ? t("En attente de validation par l'organisateur · {0} · {1}", formatPrice(r.amount), r.reference) : t("Demande non validée{0}", r.decisionNote ? ` : ${r.decisionNote}` : "")}
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0" />
@@ -53,17 +54,17 @@ const PendingRequests = () => {
 };
 
 const placeOf = (event) =>
-  isOnlineOnly(event) ? `En ligne${event.onlinePlatform ? ` · ${event.onlinePlatform}` : ""}` : event.city || event.location || "Lieu à confirmer";
+  isOnlineOnly(event) ? t("En ligne{0}", event.onlinePlatform ? ` · ${event.onlinePlatform}` : "") : event.city || event.location || t("Lieu à confirmer");
 
 const footerOf = (event, past) => {
-  if (isOnlineOnly(event)) return { icon: Video, text: past ? "Voir l'accès" : "Rejoindre en ligne" };
-  if (!event.qrCodeImage && event.kind === "invitation") return { icon: MailOpen, text: "Ouvrir mon invitation" };
-  return { icon: QrCode, text: past ? "Voir le billet" : "Afficher le QR code" };
+  if (isOnlineOnly(event)) return { icon: Video, text: past ? t("Voir l'accès") : t("Rejoindre en ligne") };
+  if (!event.qrCodeImage && event.kind === "invitation") return { icon: MailOpen, text: t("Ouvrir mon invitation") };
+  return { icon: QrCode, text: past ? t("Voir le billet") : t("Afficher le QR code") };
 };
 
 const TABS = [
-  { key: "upcoming", label: "À venir" },
-  { key: "past", label: "Passés" },
+  { key: "upcoming", label: t("À venir") },
+  { key: "past", label: t("Passés") },
 ];
 
 /** Billet façon portefeuille : bandeau image, informations, séparateur perforé. */
@@ -77,7 +78,7 @@ const TicketCard = ({ event, onOpen, past }) => (
     <div className="absolute inset-0 bg-gradient-to-br from-ink-950/30 via-ink-950/60 to-ink-950/95" />
     <div className="relative p-5">
       <div className="flex items-start justify-between gap-3">
-        <span className="badge badge-glass"><CategoryIcon category={event.category} className="h-3.5 w-3.5" /> {event.category?.name || "Événement"}</span>
+        <span className="badge badge-glass"><CategoryIcon category={event.category} className="h-3.5 w-3.5" /> {event.category?.name || t("Événement")}</span>
         <LogoMark size={28} />
       </div>
       <p className="mt-10 font-display text-2xl font-extrabold leading-tight">{getEventTitle(event)}</p>
@@ -129,32 +130,32 @@ const UserQrCodesPage = () => {
   const list = tab === "upcoming" ? upcoming : past;
 
   const cancel = () => {
-    if (!window.confirm("Annuler votre inscription ? Ce billet ne sera plus valable.")) return;
+    if (!window.confirm(t("Annuler votre inscription ? Ce billet ne sera plus valable."))) return;
     unregister.mutate(getEventId(selected), { onSuccess: () => setSelected(null) });
   };
 
   return (
-    <MainLayout title="Mes billets">
-      <h1 className="page-title">Billets</h1>
+    <MainLayout title={t("Mes billets")}>
+      <h1 className="page-title">{t("Billets")}</h1>
       <PendingRequests />
       <Tabs value={tab} onValueChange={setTab} className="mt-4">
         <TabsList>
-          {TABS.map((t) => (
-            <TabsTrigger key={t.key} value={t.key}>
-              {t.label} ({t.key === "upcoming" ? upcoming.length : past.length})
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab.key} value={tab.key}>
+              {tab.label} ({tab.key === "upcoming" ? upcoming.length : past.length})
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
 
       {isLoading ? (
-        <Loading label="Chargement de vos billets…" />
+        <Loading label={t("Chargement de vos billets…")} />
       ) : list.length === 0 ? (
         <EmptyState
           icon={Ticket}
-          title={tab === "upcoming" ? "Aucun billet à venir" : "Aucun billet passé"}
-          text={tab === "upcoming" ? "Inscrivez-vous à un événement : votre billet ou votre accès en ligne apparaîtra ici." : "Vos anciens billets apparaîtront ici."}
-          action={tab === "upcoming" && <Button asChild><Link to="/events">Trouver un événement</Link></Button>}
+          title={tab === "upcoming" ? t("Aucun billet à venir") : t("Aucun billet passé")}
+          text={tab === "upcoming" ? t("Inscrivez-vous à un événement : votre billet ou votre accès en ligne apparaîtra ici.") : t("Vos anciens billets apparaîtront ici.")}
+          action={tab === "upcoming" && <Button asChild><Link to="/events">{t("Trouver un événement")}</Link></Button>}
         />
       ) : (
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -175,22 +176,22 @@ const UserQrCodesPage = () => {
                     event: selected,
                     qrImage: selected.qrCodeImage,
                     holder: selected.holderName || me?.nom || me?.name || "",
-                    label: selected.kind === "invitation" ? "Invité(e)" : "Participant",
+                    label: selected.kind === "invitation" ? t("Invité(e)") : t("Participant"),
                   };
                   return (
                     <div className="mt-5 flex w-full flex-col items-center">
                       <TicketVisual {...ticket} />
-                      <TicketActions ticket={ticket} shareLabel="Partager" />
+                      <TicketActions ticket={ticket} shareLabel={t("Partager")} />
                     </div>
                   );
                 })()}
                 {selected.companionsCount > 0 && (
                   <p className="mt-3 text-sm text-ink-600">
-                    + {selected.companionsCount} billet{selected.companionsCount > 1 ? "s" : ""} d'accompagnant : ouvrez « Mon invitation ».
+                    + {selected.companionsCount} billet{selected.companionsCount > 1 ? "s" : ""}{" "}{t("d'accompagnant : ouvrez « Mon invitation ».")}
                   </p>
                 )}
                 <p className="mt-4 flex items-center gap-2 rounded-2xl bg-orange-50 px-3 py-2 text-xs text-orange-900">
-                  <Sun className="h-4 w-4 shrink-0" /> Augmentez la luminosité de l'écran pour faciliter le scan.
+                  <Sun className="h-4 w-4 shrink-0" />{" "}{t("Augmentez la luminosité de l'écran pour faciliter le scan.")}
                 </p>
               </>
             )}
@@ -205,15 +206,15 @@ const UserQrCodesPage = () => {
             )}
             <div className="mt-5 grid w-full grid-cols-2 gap-2">
               <Button type="button" onClick={() => navigate(eventPath(selected))} variant="outline">
-                Voir l'événement
+                {t("Voir l'événement")}
               </Button>
               {selected.kind === "invitation" ? (
                 <Button type="button" variant="ghost" onClick={() => navigate(`/i/${selected.invitationToken}`)}>
-                  Mon invitation
+                  {t("Mon invitation")}
                 </Button>
               ) : !isEventPast(selected) ? (
                 <Button type="button" disabled={unregister.isPending} onClick={cancel} variant="ghost" className="text-red-600 hover:bg-red-50">
-                  Annuler
+                  {t("Annuler")}
                 </Button>
               ) : (
                 <span />

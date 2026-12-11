@@ -5,6 +5,7 @@ import { LogoMark } from "../../components/ui/Logo";
 import { Button } from "@/components/ui/button";
 import { SLIDES } from "./slides";
 import { markOnboardingSeen } from "./storage";
+import { t } from "@/i18n";
 
 /**
  * Présentation de l'application (premier lancement) : écrans à faire défiler
@@ -41,7 +42,7 @@ const OnboardingPage = () => {
         <LogoMark size={30} />
         {!last && (
           <button type="button" onClick={finish} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ink-500 hover:bg-ink-100">
-            Passer
+            {t("Passer")}
           </button>
         )}
       </header>
@@ -51,7 +52,7 @@ const OnboardingPage = () => {
         onScroll={onScroll}
         className="no-scrollbar flex flex-1 snap-x snap-mandatory overflow-x-auto"
         aria-roledescription="carrousel"
-        aria-label="Présentation de QR-Event"
+        aria-label={t("Présentation de QR-Event")}
       >
         {SLIDES.map(({ icon: Icon, title, text }, i) => (
           <section
@@ -81,10 +82,10 @@ const OnboardingPage = () => {
           ))}
         </div>
         {last ? (
-          <Button size="lg" className="w-full" onClick={finish}>Commencer</Button>
+          <Button size="lg" className="w-full" onClick={finish}>{t("Commencer")}</Button>
         ) : (
           <Button size="lg" className="w-full" onClick={() => goTo(index + 1)}>
-            Suivant <ChevronRight className="h-4 w-4" />
+            {t("Suivant")}{" "}<ChevronRight className="h-4 w-4" />
           </Button>
         )}
       </footer>

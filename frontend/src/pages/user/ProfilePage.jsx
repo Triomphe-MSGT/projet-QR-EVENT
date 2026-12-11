@@ -12,6 +12,7 @@ import { useUpdateProfile, useUploadAvatar, useUserEvents, useUserProfile } from
 import { logout } from "../../slices/authSlice";
 import { eventPath, getEventId } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 const MenuItem = ({ to, icon: Icon, label, onClick, danger }) => {
   const content = (
@@ -57,16 +58,16 @@ const ProfilePage = () => {
       <MainLayout>
         <EmptyState
           icon={UserRound}
-          title="Connectez-vous"
-          text="Retrouvez vos billets, vos événements et vos paramètres."
-          action={<Button asChild><Link to="/login">Se connecter</Link></Button>}
+          title={t("Connectez-vous")}
+          text={t("Retrouvez vos billets, vos événements et vos paramètres.")}
+          action={<Button asChild><Link to="/login">{t("Se connecter")}</Link></Button>}
         />
       </MainLayout>
     );
   }
   if (isLoading || !user) return <MainLayout><Loading /></MainLayout>;
 
-  const role = user.role || "Participant";
+  const role = user.role || t("Participant");
   const isCreator = role === "Organisateur" || role === "Administrateur";
 
   return (
@@ -82,7 +83,7 @@ const ProfilePage = () => {
               <p className="truncate text-sm text-white/70">{user.email}</p>
               <span className="badge badge-glass mt-2">{role}</span>
             </div>
-            <button type="button" aria-label="Modifier le profil" onClick={() => setEditing(true)} className="glass-icon shrink-0">
+            <button type="button" aria-label={t("Modifier le profil")} onClick={() => setEditing(true)} className="glass-icon shrink-0">
               <Pencil className="h-4 w-4" />
             </button>
           </div>
@@ -91,11 +92,11 @@ const ProfilePage = () => {
         <div className="mt-6 grid grid-cols-2 gap-3">
           <div className="card p-4">
             <p className="font-display text-3xl font-extrabold">{counts.participated}</p>
-            <p className="text-sm text-ink-500">Participations</p>
+            <p className="text-sm text-ink-500">{t("Participations")}</p>
           </div>
           <div className="card p-4">
             <p className="font-display text-3xl font-extrabold">{counts.organized}</p>
-            <p className="text-sm text-ink-500">Événements organisés</p>
+            <p className="text-sm text-ink-500">{t("Événements organisés")}</p>
           </div>
         </div>
 
@@ -103,8 +104,8 @@ const ProfilePage = () => {
           <button type="button" onClick={() => navigate("/devenir-organisateur")} className="mt-4 flex w-full items-center gap-4 rounded-3xl bg-orange-50 p-4 text-left transition hover:bg-orange-100">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sunset text-white shadow-glow"><Sparkles className="h-5 w-5" /></span>
             <span className="flex-1">
-              <span className="block font-semibold">Devenir organisateur</span>
-              <span className="block text-sm text-ink-600">Publiez vos événements et scannez les billets.</span>
+              <span className="block font-semibold">{t("Devenir organisateur")}</span>
+              <span className="block text-sm text-ink-600">{t("Publiez vos événements et scannez les billets.")}</span>
             </span>
             <ChevronRight className="h-5 w-5 text-coral" />
           </button>
@@ -112,19 +113,19 @@ const ProfilePage = () => {
 
         {/* Menu */}
         <nav className="card mt-6 divide-y divide-ink-100 overflow-hidden">
-          <MenuItem to="/my-qrcodes" icon={Ticket} label="Mes billets" />
-          <MenuItem to="/favoris" icon={Bookmark} label="Favoris" />
-          {isCreator && <MenuItem to="/dashboard" icon={LayoutDashboard} label="Tableau de bord" />}
-          {role === "Administrateur" && <MenuItem to="/admin" icon={Shield} label="Administration" />}
-          <MenuItem to="/account-settings" icon={Settings} label="Paramètres du compte" />
-          <MenuItem to="/qrevent_help" icon={HelpCircle} label="Aide" />
-          <MenuItem onClick={signOut} icon={LogOut} label="Se déconnecter" danger />
+          <MenuItem to="/my-qrcodes" icon={Ticket} label={t("Mes billets")} />
+          <MenuItem to="/favoris" icon={Bookmark} label={t("Favoris")} />
+          {isCreator && <MenuItem to="/dashboard" icon={LayoutDashboard} label={t("Tableau de bord")} />}
+          {role === "Administrateur" && <MenuItem to="/admin" icon={Shield} label={t("Administration")} />}
+          <MenuItem to="/account-settings" icon={Settings} label={t("Paramètres du compte")} />
+          <MenuItem to="/qrevent_help" icon={HelpCircle} label={t("Aide")} />
+          <MenuItem onClick={signOut} icon={LogOut} label={t("Se déconnecter")} danger />
         </nav>
 
         {/* Activité */}
         {recent.length > 0 && (
           <section className="mt-8">
-            <h2 className="section-title mb-2">Dernières inscriptions</h2>
+            <h2 className="section-title mb-2">{t("Dernières inscriptions")}</h2>
             <div className="divide-y divide-ink-100">
               {recent.map((e) => (
                 <EventTile key={getEventId(e)} event={e} layout="row" showPrice={false} className="py-3" onOpen={() => navigate(eventPath(e))} />

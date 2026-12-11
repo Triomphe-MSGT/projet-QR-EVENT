@@ -8,6 +8,7 @@ import { usePastEvents } from "../../hooks/useEvents";
 import { getEventDate } from "../../features/events/utils/eventFilters";
 import { eventPath, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
+import { t, LOCALE } from "@/i18n";
 
 /** Événements passés, regroupés par mois (du plus récent au plus ancien). */
 const PastEventsPage = () => {
@@ -17,7 +18,7 @@ const PastEventsPage = () => {
   const groups = useMemo(() => {
     const past = (events || []).filter((e) => isEventPast(e)).sort((a, b) => getEventDate(b) - getEventDate(a));
     return past.reduce((acc, event) => {
-      const label = getEventDate(event).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+      const label = getEventDate(event).toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
       const key = label.charAt(0).toUpperCase() + label.slice(1);
       (acc[key] ||= []).push(event);
       return acc;
@@ -25,17 +26,17 @@ const PastEventsPage = () => {
   }, [events]);
 
   return (
-    <MainLayout title="Événements passés">
+    <MainLayout title={t("Événements passés")}>
       <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-2 hidden md:inline-flex">
-        <ArrowLeft className="h-4 w-4" /> Retour
+        <ArrowLeft className="h-4 w-4" />{" "}{t("Retour")}
       </Button>
-      <h1 className="page-title">Événements passés</h1>
-      <p className="mt-1 text-sm text-ink-500">L'historique des événements publiés sur QR-Event.</p>
+      <h1 className="page-title">{t("Événements passés")}</h1>
+      <p className="mt-1 text-sm text-ink-500">{t("L'historique des événements publiés sur QR-Event.")}</p>
 
       {isLoading ? (
         <Loading />
       ) : Object.keys(groups).length === 0 ? (
-        <EmptyState icon={History} title="Pas encore d'historique" text="Les événements terminés apparaîtront ici." />
+        <EmptyState icon={History} title={t("Pas encore d'historique")} text={t("Les événements terminés apparaîtront ici.")} />
       ) : (
         Object.entries(groups).map(([month, list]) => (
           <section key={month} className="mt-8">

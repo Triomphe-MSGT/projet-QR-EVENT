@@ -7,6 +7,7 @@ import FeedPost from "../../features/feed/FeedPost";
 import { useFeed } from "../../hooks/useFeed";
 import { getEventId } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /**
  * Fil (depuis Explorer, « Voir le fil ») : publications à faire défiler sans fin.
@@ -34,23 +35,23 @@ const FeedPage = () => {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <MainLayout noPadding title="Fil">
+    <MainLayout noPadding title={t("Fil")}>
       <div className="mx-auto w-full max-w-xl sm:px-4 sm:pt-6">
         {isLoading ? (
           <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-coral" /></div>
         ) : isError ? (
           <EmptyState
             icon={PlaySquare}
-            title="Impossible de charger le fil"
-            text="Vérifiez votre connexion puis réessayez."
-            action={<Button onClick={() => refetch()}>Réessayer</Button>}
+            title={t("Impossible de charger le fil")}
+            text={t("Vérifiez votre connexion puis réessayez.")}
+            action={<Button onClick={() => refetch()}>{t("Réessayer")}</Button>}
           />
         ) : posts.length === 0 ? (
           <EmptyState
             icon={PlaySquare}
-            title="Rien à afficher pour le moment"
-            text="Les prochains événements publiés apparaîtront ici."
-            action={<Button asChild><Link to="/events">Retour à Explorer</Link></Button>}
+            title={t("Rien à afficher pour le moment")}
+            text={t("Les prochains événements publiés apparaîtront ici.")}
+            action={<Button asChild><Link to="/events">{t("Retour à Explorer")}</Link></Button>}
           />
         ) : (
           <>

@@ -1,6 +1,7 @@
 import React from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
+import { t } from "@/i18n";
 import "leaflet/dist/leaflet.css";
 
 // Custom marker icon (fixes default missing icon bug)
@@ -36,7 +37,7 @@ const LocalisationCart = ({ location }) => {
         attribution='© <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
       />
       <Marker position={[coords.lat, coords.lng]} icon={markerIcon}>
-        <Popup>{fullAddress || "Lieu de l'événement"}</Popup>
+        <Popup>{fullAddress || t("Lieu de l'événement")}</Popup>
       </Marker>
     </MapContainer>
   );

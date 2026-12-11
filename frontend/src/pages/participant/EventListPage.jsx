@@ -13,13 +13,14 @@ import FilterSheet from "../../features/events/components/FilterSheet";
 import ChipRow from "../../features/home/components/ChipRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
 
 const DATE_CHIPS = [
-  { key: "", label: "Toutes les dates" },
-  { key: "today", label: "Aujourd'hui" },
-  { key: "tomorrow", label: "Demain" },
-  { key: "week", label: "Cette semaine" },
-  { key: "month", label: "Ce mois" },
+  { key: "", label: t("Toutes les dates") },
+  { key: "today", label: t("Aujourd'hui") },
+  { key: "tomorrow", label: t("Demain") },
+  { key: "week", label: t("Cette semaine") },
+  { key: "month", label: t("Ce mois") },
 ];
 const PAGE_SIZE = 12; // événements par page, chargés par le serveur
 
@@ -59,16 +60,16 @@ const EventListPage = () => {
     setSearchParams(toParams({ ...filters, ...next }), { replace: true });
   };
   const open = (event) => navigate(eventPath(event));
-  const title = categoryName || (filters.query ? `« ${filters.query} »` : "Explorer");
+  const title = categoryName || (filters.query ? `« ${filters.query} »` : t("Explorer"));
 
   return (
-    <MainLayout noPadding title="Explorer">
+    <MainLayout noPadding title={t("Explorer")}>
       {/* Barre de recherche collante */}
       <div className="stick-under-appbar sticky z-30 border-b border-ink-100/70 bg-page md:bg-page/85 md:backdrop-blur-xl">
         <div className="page space-y-3 py-3">
           <div className="flex items-center gap-2">
             {categoryName && (
-              <Button variant="ghost" size="icon" aria-label="Retour" onClick={() => navigate(-1)} className="-ml-2 shrink-0">
+              <Button variant="ghost" size="icon" aria-label={t("Retour")} onClick={() => navigate(-1)} className="-ml-2 shrink-0">
                 <ArrowLeft />
               </Button>
             )}
@@ -84,14 +85,14 @@ const EventListPage = () => {
               <Input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Rechercher un événement, une ville…"
-                aria-label="Rechercher"
+                placeholder={t("Rechercher un événement, une ville…")}
+                aria-label={t("Rechercher")}
                 className="rounded-full pl-11 pr-10"
               />
               {text && (
                 <button
                   type="button"
-                  aria-label="Effacer la recherche"
+                  aria-label={t("Effacer la recherche")}
                   onClick={() => {
                     setText("");
                     update({ query: "" });
@@ -105,11 +106,11 @@ const EventListPage = () => {
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              aria-label="Filtres"
+              aria-label={t("Filtres")}
               className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-ink-200 hover:bg-ink-50 sm:w-auto sm:gap-2 sm:px-5"
             >
               <SlidersHorizontal className="h-5 w-5" />
-              <span className="hidden text-sm font-medium sm:inline">Filtres</span>
+              <span className="hidden text-sm font-medium sm:inline">{t("Filtres")}</span>
               {active > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-coral text-[11px] font-bold text-white">
                   {active}
@@ -119,11 +120,11 @@ const EventListPage = () => {
           </div>
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1 [&>div]:mr-0 [&>div]:pr-0">
-              <ChipRow label="Période" items={DATE_CHIPS} activeKey={filters.date} onSelect={(date) => update({ date })} />
+              <ChipRow label={t("Période")} items={DATE_CHIPS} activeKey={filters.date} onSelect={(date) => update({ date })} />
             </div>
             {/* Fil photo / vidéo des événements, à faire défiler */}
             <Link to="/fil" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sunset px-3.5 py-2 text-sm font-semibold text-white shadow-glow transition active:scale-95">
-              <PlaySquare className="h-4 w-4" /> Voir le fil
+              <PlaySquare className="h-4 w-4" />{" "}{t("Voir le fil")}
             </Link>
           </div>
         </div>
@@ -132,15 +133,15 @@ const EventListPage = () => {
       <div className="page pt-6">
         <div className="mb-5 flex items-baseline justify-between gap-4">
           <h1 className="page-title">{title}</h1>
-          {!isLoading && <p className="shrink-0 text-sm text-ink-500">{total} résultat{total > 1 ? "s" : ""}</p>}
+          {!isLoading && <p className="shrink-0 text-sm text-ink-500">{total}{" "}{t("résultat")}{total > 1 ? "s" : ""}</p>}
         </div>
 
         {isError ? (
           <EmptyState
             icon={SearchX}
-            title="Impossible de charger les événements"
+            title={t("Impossible de charger les événements")}
             text={error?.message}
-            action={<Button type="button" onClick={() => refetch()} variant="outline">Réessayer</Button>}
+            action={<Button type="button" onClick={() => refetch()} variant="outline">{t("Réessayer")}</Button>}
           />
         ) : isLoading ? (
           <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
@@ -149,11 +150,11 @@ const EventListPage = () => {
         ) : results.length === 0 ? (
           <EmptyState
             icon={SearchX}
-            title="Aucun événement trouvé"
-            text="Modifiez votre recherche ou retirez des filtres."
+            title={t("Aucun événement trouvé")}
+            text={t("Modifiez votre recherche ou retirez des filtres.")}
             action={
               <Button type="button" onClick={() => { setText(""); setSearchParams({}, { replace: true }); }} variant="outline">
-                Tout effacer
+                {t("Tout effacer")}
               </Button>
             }
           />
@@ -173,7 +174,7 @@ const EventListPage = () => {
               <div className="mt-8 text-center">
                 <Button type="button" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} variant="outline">
                   {isFetchingNextPage ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Afficher plus ({total - results.length} restant{total - results.length > 1 ? "s" : ""})
+                  {t("Afficher plus (")}{total - results.length} restant{total - results.length > 1 ? "s" : ""})
                 </Button>
               </div>
             )}
@@ -181,7 +182,7 @@ const EventListPage = () => {
         )}
 
         <Link to="/past-events" className="mt-10 flex items-center justify-center gap-2 text-sm font-medium text-ink-500 hover:text-ink-900">
-          <History className="h-4 w-4" /> Voir les événements passés
+          <History className="h-4 w-4" />{" "}{t("Voir les événements passés")}
         </Link>
       </div>
 

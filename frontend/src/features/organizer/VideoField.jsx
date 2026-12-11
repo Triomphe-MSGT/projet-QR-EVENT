@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Film, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 export const VIDEO_MAX_MB = 40;
 export const VIDEO_MAX_SECONDS = 60;
@@ -44,11 +45,11 @@ const VideoField = ({ file, existingUrl, removed, onChange, onRemove }) => {
     e.target.value = "";
     if (!chosen) return;
     setError("");
-    if (!ACCEPT.split(",").includes(chosen.type)) return setError("Format non pris en charge : utilisez une vidéo MP4, MOV ou WebM.");
-    if (chosen.size > VIDEO_MAX_MB * 1024 * 1024) return setError(`Vidéo trop lourde : ${VIDEO_MAX_MB} Mo au maximum.`);
+    if (!ACCEPT.split(",").includes(chosen.type)) return setError(t("Format non pris en charge : utilisez une vidéo MP4, MOV ou WebM."));
+    if (chosen.size > VIDEO_MAX_MB * 1024 * 1024) return setError(t("Vidéo trop lourde : {0} Mo au maximum.", VIDEO_MAX_MB));
     const duration = await readDuration(chosen);
     if (duration && duration > VIDEO_MAX_SECONDS + 1) {
-      setError(`Cette vidéo dure ${Math.round(duration)} s : seules les ${VIDEO_MAX_SECONDS} premières secondes seront gardées.`);
+      setError(t("Cette vidéo dure {0} s : seules les {1} premières secondes seront gardées.", Math.round(duration), VIDEO_MAX_SECONDS));
     }
     onChange(chosen);
     return undefined;
@@ -67,17 +68,17 @@ const VideoField = ({ file, existingUrl, removed, onChange, onRemove }) => {
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-coral"><Film className="h-6 w-6" /></span>
           <span>
-            <span className="block text-sm font-semibold text-foreground">Ajouter une vidéo (facultatif)</span>
-            <span className="block text-xs text-muted-foreground">MP4, MOV ou WebM, {VIDEO_MAX_SECONDS} s et {VIDEO_MAX_MB} Mo au maximum</span>
+            <span className="block text-sm font-semibold text-foreground">{t("Ajouter une vidéo (facultatif)")}</span>
+            <span className="block text-xs text-muted-foreground">{t("MP4, MOV ou WebM,")}{" "}{VIDEO_MAX_SECONDS}{" "}{t("s et")}{" "}{VIDEO_MAX_MB}{" "}{t("Mo au maximum")}</span>
           </span>
         </label>
       )}
       <input id="field-video" type="file" accept={ACCEPT} onChange={pick} className="sr-only" />
       {current && (
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById("field-video")?.click()}>Changer la vidéo</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById("field-video")?.click()}>{t("Changer la vidéo")}</Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(null); onRemove(); }}>
-            <Trash2 className="h-4 w-4" /> Retirer
+            <Trash2 className="h-4 w-4" />{" "}{t("Retirer")}
           </Button>
         </div>
       )}

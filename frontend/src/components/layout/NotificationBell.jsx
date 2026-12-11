@@ -9,6 +9,7 @@ import {
   useDeleteAllNotifications,
 } from "../../hooks/useNotifications";
 import { Button } from "@/components/ui/button";
+import { t, LOCALE } from "@/i18n";
 
 const idOf = (n) => n.id || n._id;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,13 +18,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const timeAgo = (date) => {
   if (!date) return "";
   const minutes = Math.round((Date.now() - new Date(date).getTime()) / 60000);
-  if (minutes < 1) return "à l'instant";
+  if (minutes < 1) return t("à l'instant");
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h`;
   const days = Math.round(hours / 24);
   if (days < 7) return `${days} j`;
-  return new Date(date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return new Date(date).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
 };
 
 /** Pastille d'icône selon la page ouverte par la notification. */
@@ -51,11 +52,11 @@ const NotificationItem = ({ notification: n, onOpen, onDelete }) => {
           <span className={`line-clamp-3 text-[14px] leading-snug ${n.isRead ? "text-ink-600" : "font-medium text-ink-950"}`}>{n.message}</span>
           <span className={`mt-0.5 block text-xs ${n.isRead ? "text-ink-400" : "font-semibold text-coral"}`}>{timeAgo(n.createdAt)}</span>
         </span>
-        {!n.isRead && <span className="h-3 w-3 shrink-0 rounded-full bg-coral" aria-label="Non lue" />}
+        {!n.isRead && <span className="h-3 w-3 shrink-0 rounded-full bg-coral" aria-label={t("Non lue")} />}
       </button>
       <button
         type="button"
-        aria-label="Supprimer cette notification"
+        aria-label={t("Supprimer cette notification")}
         onClick={() => onDelete(n)}
         className="mr-1 rounded-full p-2 text-ink-400 transition hover:bg-ink-100 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
       >
@@ -104,7 +105,7 @@ const NotificationBell = () => {
   };
   const remove = (n) => removeOne.mutate(idOf(n));
   const clearAll = () => {
-    if (window.confirm("Supprimer toutes vos notifications ?")) removeAll.mutate();
+    if (window.confirm(t("Supprimer toutes vos notifications ?"))) removeAll.mutate();
   };
 
   const section = (title, items) =>
@@ -122,7 +123,7 @@ const NotificationBell = () => {
       <Button
         variant="ghost"
         size="icon"
-        aria-label={unread ? `Notifications, ${unread} non lue${unread > 1 ? "s" : ""}` : "Notifications"}
+        aria-label={unread ? t("Notifications, {0} non lue{1}", unread, unread > 1 ? "s" : "") : t("Notifications")}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="relative"
@@ -140,29 +141,29 @@ const NotificationBell = () => {
           <div className="fixed inset-0 z-40 hidden sm:block" onClick={() => setOpen(false)} aria-hidden="true" />
           <div
             role="dialog"
-            aria-label="Notifications"
+            aria-label={t("Notifications")}
             className="fixed inset-0 z-50 flex flex-col bg-surface sm:absolute sm:inset-auto sm:right-0 sm:top-12 sm:max-h-[32rem] sm:w-[25rem] sm:rounded-2xl sm:border sm:border-ink-100 sm:shadow-lift"
             style={{ paddingTop: "var(--sat)" }}
           >
             <header className="flex items-center gap-1 px-2 pt-2 sm:px-3">
-              <Button variant="ghost" size="icon" aria-label="Fermer" className="sm:hidden" onClick={() => setOpen(false)}>
+              <Button variant="ghost" size="icon" aria-label={t("Fermer")} className="sm:hidden" onClick={() => setOpen(false)}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
-              <h2 className="flex-1 px-1 font-sans text-2xl font-bold text-ink-950">Notifications</h2>
+              <h2 className="flex-1 px-1 font-sans text-2xl font-bold text-ink-950">{t("Notifications")}</h2>
               {unread > 0 && (
-                <Button variant="ghost" size="icon" aria-label="Tout marquer comme lu" title="Tout marquer comme lu" onClick={() => markAll.mutate()}>
+                <Button variant="ghost" size="icon" aria-label={t("Tout marquer comme lu")} title={t("Tout marquer comme lu")} onClick={() => markAll.mutate()}>
                   <CheckCheck className="h-5 w-5" />
                 </Button>
               )}
               {list.length > 0 && (
-                <Button variant="ghost" size="icon" aria-label="Tout effacer" title="Tout effacer" onClick={clearAll} disabled={removeAll.isPending}>
+                <Button variant="ghost" size="icon" aria-label={t("Tout effacer")} title={t("Tout effacer")} onClick={clearAll} disabled={removeAll.isPending}>
                   <Trash2 className="h-5 w-5" />
                 </Button>
               )}
             </header>
 
-            <div className="flex gap-2 px-4 pb-1 pt-2" role="tablist" aria-label="Filtrer les notifications">
-              {[["Toutes", false], ["Non lues", true]].map(([label, value]) => (
+            <div className="flex gap-2 px-4 pb-1 pt-2" role="tablist" aria-label={t("Filtrer les notifications")}>
+              {[[t("Toutes"), false], [t("Non lues"), true]].map(([label, value]) => (
                 <button
                   key={label}
                   type="button"
@@ -180,13 +181,13 @@ const NotificationBell = () => {
               {visible.length === 0 ? (
                 <div className="flex flex-col items-center px-6 py-16 text-center">
                   <span className="flex h-16 w-16 items-center justify-center rounded-full bg-ink-100 text-ink-500"><Bell className="h-7 w-7" /></span>
-                  <p className="mt-4 font-semibold text-ink-900">{onlyUnread ? "Tout est lu" : "Aucune notification"}</p>
-                  <p className="mt-1 text-sm text-ink-500">Vos billets, rappels et nouveautés apparaîtront ici.</p>
+                  <p className="mt-4 font-semibold text-ink-900">{onlyUnread ? t("Tout est lu") : t("Aucune notification")}</p>
+                  <p className="mt-1 text-sm text-ink-500">{t("Vos billets, rappels et nouveautés apparaîtront ici.")}</p>
                 </div>
               ) : (
                 <>
-                  {section("Nouvelles", recent)}
-                  {section("Plus anciennes", older)}
+                  {section(t("Nouvelles"), recent)}
+                  {section(t("Plus anciennes"), older)}
                 </>
               )}
             </div>

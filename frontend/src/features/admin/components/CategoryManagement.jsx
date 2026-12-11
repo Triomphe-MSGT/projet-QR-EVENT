@@ -11,6 +11,7 @@ import CategoryIcon from "../../categories/CategoryIcon";
 import { Loading } from "../../../components/ui/States";
 import CategoryFormModal from "./CategoryFormModal";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 const CategoryManagement = () => {
   const { data: categories = [], isLoading } = useCategories();
@@ -22,7 +23,7 @@ const CategoryManagement = () => {
   const [categoryToEdit, setCategoryToEdit] = useState(null);
 
   const handleDelete = (catId, catName) => {
-    if (window.confirm(`Supprimer la catégorie "${catName}" ?`)) {
+    if (window.confirm(t("Supprimer la catégorie \"{0}\" ?", catName))) {
       deleteCatMutation.mutate(catId);
     }
   };
@@ -43,7 +44,7 @@ const CategoryManagement = () => {
 
     mutation.mutate(actionData, {
       onSuccess: () => setIsModalOpen(false),
-      onError: (err) => alert(`Erreur: ${err.response?.data?.error || err.message}`),
+      onError: (err) => alert(t("Erreur: {0}", err.response?.data?.error || err.message)),
     });
   };
 
@@ -52,9 +53,9 @@ const CategoryManagement = () => {
   return (
     <div>
       <AdminHeader
-        title="Catégories"
-        count={`${categories.length} catégories`}
-        action={<Button type="button" onClick={handleCreate} size="sm"><Plus className="h-4 w-4" /> Ajouter</Button>}
+        title={t("Catégories")}
+        count={t("{0} catégories", categories.length)}
+        action={<Button type="button" onClick={handleCreate} size="sm"><Plus className="h-4 w-4" />{" "}{t("Ajouter")}</Button>}
       />
       <ul className="divide-y divide-ink-100">
         {categories.map((cat) => (
@@ -62,7 +63,7 @@ const CategoryManagement = () => {
             key={cat.id || cat._id}
             leading={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-coral"><CategoryIcon category={cat} className="h-5 w-5" /></span>}
             title={cat.name}
-            subtitle={cat.description || `${cat.eventsCount ?? cat.events?.length ?? 0} événement(s)`}
+            subtitle={cat.description || t("{0} événement(s)", cat.eventsCount ?? cat.events?.length ?? 0)}
             onEdit={() => handleEdit(cat)}
             onDelete={() => handleDelete(cat.id || cat._id, cat.name)}
             deleting={deleteCatMutation.isPending}

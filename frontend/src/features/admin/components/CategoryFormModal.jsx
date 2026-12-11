@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { t } from "@/i18n";
 
 const CategoryFormModal = ({
   isOpen,
@@ -49,24 +50,24 @@ const CategoryFormModal = ({
     <Modal
       open={isOpen}
       onClose={onClose}
-      title={initialData ? "Modifier la catégorie" : "Nouvelle catégorie"}
+      title={initialData ? t("Modifier la catégorie") : t("Nouvelle catégorie")}
       footer={
         <Button type="submit" form="category-form" disabled={isSubmitting} size="lg" className="w-full">
-          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Enregistrer"}
+          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Enregistrer")}
         </Button>
       }
     >
       <form id="category-form" onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <Label htmlFor="cf-name">Nom</Label>
+          <Label htmlFor="cf-name">{t("Nom")}</Label>
           <Input id="cf-name" name="name" value={formData.name} onChange={handleChange} required />
         </div>
         <div>
-          <p className="label">Icône</p>
+          <p className="label">{t("Icône")}</p>
           <IconPicker value={formData.icon} onChange={(icon) => setFormData((prev) => ({ ...prev, icon }))} />
         </div>
         <div>
-          <Label htmlFor="cf-desc">Description</Label>
+          <Label htmlFor="cf-desc">{t("Description")}</Label>
           <Textarea id="cf-desc" name="description" rows={3} value={formData.description} onChange={handleChange} />
         </div>
       </form>

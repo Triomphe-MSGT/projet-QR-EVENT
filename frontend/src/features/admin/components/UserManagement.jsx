@@ -10,6 +10,7 @@ import AdminRow, { AdminHeader } from "./AdminRow";
 import { Loading } from "../../../components/ui/States";
 import UserFormModal from "./UserFormModal";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 const UserManagement = () => {
   const { data: users = [], isLoading } = useAllUsers();
@@ -21,7 +22,7 @@ const UserManagement = () => {
   const [userToEdit, setUserToEdit] = useState(null);
 
   const handleDelete = (userId, userName) => {
-    if (window.confirm(`Supprimer l'utilisateur "${userName}" ?`)) {
+    if (window.confirm(t("Supprimer l'utilisateur \"{0}\" ?", userName))) {
       deleteUserMutation.mutate(userId);
     }
   };
@@ -44,7 +45,7 @@ const UserManagement = () => {
 
     mutation.mutate(actionData, {
       onSuccess: () => setIsModalOpen(false),
-      onError: (err) => alert(`Erreur: ${err.response?.data?.error || err.message}`),
+      onError: (err) => alert(t("Erreur: {0}", err.response?.data?.error || err.message)),
     });
   };
 
@@ -54,9 +55,9 @@ const UserManagement = () => {
   return (
     <div>
       <AdminHeader
-        title="Utilisateurs"
+        title={t("Utilisateurs")}
         count={`${users.length} comptes`}
-        action={<Button type="button" onClick={handleCreate} size="sm"><Plus className="h-4 w-4" /> Ajouter</Button>}
+        action={<Button type="button" onClick={handleCreate} size="sm"><Plus className="h-4 w-4" />{" "}{t("Ajouter")}</Button>}
       />
       <ul className="divide-y divide-ink-100">
         {users.map((user) => (

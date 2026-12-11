@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 // src/components/admin/UserCards.jsx
 import { useAllUsers } from "../../../hooks/useAdmin"; // Utilise le hook admin
 
@@ -12,12 +13,12 @@ const UserCards = () => {
   const adminCount = users.filter((u) => u.role === "Administrateur").length;
 
   if (isLoading) return <div className="h-24 animate-pulse rounded-2xl bg-ink-100" />;
-  if (isError) return <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">Erreur de chargement des utilisateurs.</p>;
+  if (isError) return <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{t("Erreur de chargement des utilisateurs.")}</p>;
 
   const segments = [
-    { label: "Participants", count: participantCount, color: "bg-ink-400" },
-    { label: "Organisateurs", count: organizerCount, color: "bg-coral" },
-    { label: "Administrateurs", count: adminCount, color: "bg-night" },
+    { label: t("Participants"), count: participantCount, color: "bg-ink-400" },
+    { label: t("Organisateurs"), count: organizerCount, color: "bg-coral" },
+    { label: t("Administrateurs"), count: adminCount, color: "bg-night" },
   ];
   return (
     <div className="card p-5">

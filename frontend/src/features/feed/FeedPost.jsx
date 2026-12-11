@@ -10,6 +10,7 @@ import { formatEventWhen, eventPath, getEventId, priceLabelOf } from "../events/
 import { organizerLabel } from "../events/utils/relayContact";
 import { eventShareUrl } from "../organizer/eventValidation";
 import { resolveMediaUrl } from "../../utils/mediaUrl";
+import { t } from "@/i18n";
 
 /** Partage natif du téléphone, ou copie du lien. */
 const share = async (event) => {
@@ -18,7 +19,7 @@ const share = async (event) => {
     if (navigator.share) await navigator.share({ title: getEventTitle(event), url });
     else {
       await navigator.clipboard.writeText(url);
-      alert("Lien copié !");
+      alert(t("Lien copié !"));
     }
   } catch {
     /* partage annulé */
@@ -41,7 +42,7 @@ const FeedPost = ({ event }) => {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold text-ink-950">{organizerLabel(event)}</p>
           <p className="flex items-center gap-1 truncate text-[13px] text-ink-500">
-            {event.relayed && "Événement relayé · "}{formatEventWhen(event)}
+            {event.relayed && t("Événement relayé · ")}{formatEventWhen(event)}
           </p>
         </div>
         {event.category?.name && (
@@ -64,7 +65,7 @@ const FeedPost = ({ event }) => {
       {event.videoUrl ? (
         <EventVideo src={event.videoUrl} poster={resolveMediaUrl(getEventCover(event))} title={title} className="rounded-none sm:rounded-none" />
       ) : (
-        <Link to={eventPath(event)} aria-label={`Voir « ${title} »`} className="block">
+        <Link to={eventPath(event)} aria-label={t("Voir « {0} »", title)} className="block">
           <EventCover event={event} alt={title} className="aspect-[4/5] max-h-[70vh] w-full object-cover sm:aspect-[16/10]" />
         </Link>
       )}
@@ -72,11 +73,11 @@ const FeedPost = ({ event }) => {
       <footer className="flex items-center gap-1 px-2 pt-1.5">
         <LikeButton event={event} eventId={id} />
         <SaveButton event={event} eventId={id} />
-        <button type="button" onClick={() => share(event)} aria-label="Partager" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-700 transition hover:bg-ink-100 active:scale-95">
+        <button type="button" onClick={() => share(event)} aria-label={t("Partager")} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-700 transition hover:bg-ink-100 active:scale-95">
           <Share2 className="h-[18px] w-[18px]" />
         </button>
         <Link to={eventPath(event)} className="ml-auto rounded-full bg-ink-100 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-ink-200 active:scale-95">
-          Voir l'événement
+          {t("Voir l'événement")}
         </Link>
       </footer>
     </article>

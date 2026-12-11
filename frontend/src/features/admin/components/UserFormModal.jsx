@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import OptionSelect from "@/components/forms/OptionSelect";
+import { t } from "@/i18n";
 
 // Constantes sorties du composant : elles ne sont plus recréées à chaque rendu
 const ROLES = ["Participant", "Organisateur", "Administrateur"];
@@ -82,23 +83,23 @@ const UserFormModal = ({
     <Modal
       open={isOpen}
       onClose={onClose}
-      title={initialData ? "Modifier l'utilisateur" : "Nouvel utilisateur"}
+      title={initialData ? t("Modifier l'utilisateur") : t("Nouvel utilisateur")}
       footer={
         <Button type="submit" form="user-form" disabled={isSubmitting} size="lg" className="w-full">
-          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Enregistrer"}
+          {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Enregistrer")}
         </Button>
       }
     >
       <form id="user-form" onSubmit={handleSubmit} className="space-y-4">
-        {input("nom", "Nom complet")}
-        {input("email", "Email", "email")}
+        {input("nom", t("Nom complet"))}
+        {input("email", t("Email"), "email")}
         <div className="grid grid-cols-2 gap-3">
-          {select("role", "Rôle", ROLES)}
-          {select("sexe", "Sexe", SEXES)}
+          {select("role", t("Rôle"), ROLES)}
+          {select("sexe", t("Sexe"), SEXES)}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {input("profession", "Métier")}
-          {input("phone", "Téléphone", "tel")}
+          {input("profession", t("Métier"))}
+          {input("phone", t("Téléphone"), "tel")}
         </div>
       </form>
     </Modal>

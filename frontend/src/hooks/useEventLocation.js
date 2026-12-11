@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api from "../slices/axiosInstance";
+import { t } from "@/i18n";
 
 /** Coordonnées GPS d'un événement via le géocodeur du backend (/api/geocode). */
 export const useEventLocation = (event) => {
@@ -9,7 +10,7 @@ export const useEventLocation = (event) => {
   useEffect(() => {
     let cancelled = false;
     if (!address) {
-      setState({ coords: null, loading: false, error: "Adresse non précisée." });
+      setState({ coords: null, loading: false, error: t("Adresse non précisée.") });
       return undefined;
     }
     setState({ coords: null, loading: true, error: "" });
@@ -21,7 +22,7 @@ export const useEventLocation = (event) => {
         const [lng, lat] = geometry.coordinates;
         if (!cancelled) setState({ coords: { lat, lng }, loading: false, error: "" });
       })
-      .catch(() => !cancelled && setState({ coords: null, loading: false, error: "Carte indisponible pour cette adresse." }));
+      .catch(() => !cancelled && setState({ coords: null, loading: false, error: t("Carte indisponible pour cette adresse.") }));
     return () => {
       cancelled = true;
     };

@@ -19,6 +19,7 @@ import HeroTicket from "../../features/home/components/HeroTicket";
 import { PERIODS } from "../../features/home/periods";
 import { firstNameOf, salutationFor, todayLabel } from "../../features/home/greeting";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 const FEATURED_COUNT = 3;
 const UPCOMING_COUNT = 8;
@@ -71,9 +72,9 @@ const HomePage = () => {
             </p>
             <p className="text-xs text-ink-500">{todayLabel()}</p>
             <h1 className="mt-3 max-w-3xl text-[26px] font-extrabold leading-[1.1] sm:text-6xl sm:leading-[1.05]">
-              Vivez les meilleurs moments <span className="text-gradient">près de chez vous</span>
+              {t("Vivez les meilleurs moments")}{" "}<span className="text-gradient">{t("près de chez vous")}</span>
             </h1>
-            <p className="mt-2 hidden max-w-xl text-ink-500 sm:mt-3 sm:block sm:text-lg">Concerts, ateliers, salons, festivals : réservez en un geste et entrez avec votre billet QR.</p>
+            <p className="mt-2 hidden max-w-xl text-ink-500 sm:mt-3 sm:block sm:text-lg">{t("Concerts, ateliers, salons, festivals : réservez en un geste et entrez avec votre billet QR.")}</p>
             <div className="mt-4 max-w-3xl sm:mt-6">
               <SearchBar query={query} setQuery={setQuery} city={city} setCity={setCity} onSubmit={submitSearch} />
             </div>
@@ -92,15 +93,15 @@ const HomePage = () => {
         {/* À la une */}
         <section>
           <SectionHeader
-            title="À la une"
+            title={t("À la une")}
             action={
               <Link to="/events" className="flex items-center text-sm font-semibold text-coral hover:underline">
-                Tout voir <ChevronRight className="h-4 w-4" />
+                {t("Tout voir")}{" "}<ChevronRight className="h-4 w-4" />
               </Link>
             }
           />
           <div className="mb-4 sm:mb-5">
-            <ChipRow label="Période" items={PERIODS} activeKey={period} onSelect={setPeriod} />
+            <ChipRow label={t("Période")} items={PERIODS} activeKey={period} onSelect={setPeriod} />
           </div>
           {isLoading ? (
             <HorizontalRail>
@@ -109,9 +110,9 @@ const HomePage = () => {
           ) : featured.length === 0 ? (
             <EmptyState
               icon={CalendarX2}
-              title="Aucun événement sur cette période"
-              text="Essayez une autre période ou explorez tous les événements."
-              action={<Button asChild variant="outline"><Link to="/events">Explorer</Link></Button>}
+              title={t("Aucun événement sur cette période")}
+              text={t("Essayez une autre période ou explorez tous les événements.")}
+              action={<Button asChild variant="outline"><Link to="/events">{t("Explorer")}</Link></Button>}
               className="rounded-3xl bg-surface"
             />
           ) : (
@@ -128,7 +129,7 @@ const HomePage = () => {
         {/* Prochainement */}
         {next.length > 0 && (
           <section>
-            <SectionHeader title="Prochainement" subtitle="Les dates qui arrivent" />
+            <SectionHeader title={t("Prochainement")} subtitle={t("Les dates qui arrivent")} />
             <div className="card divide-y divide-ink-100 px-3 sm:hidden">
               {next.map((event) => (
                 <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-2.5" />
@@ -140,7 +141,7 @@ const HomePage = () => {
               ))}
             </div>
             <div className="mt-8 text-center">
-              <Button asChild variant="dark"><Link to="/events">Voir tous les événements</Link></Button>
+              <Button asChild variant="dark"><Link to="/events">{t("Voir tous les événements")}</Link></Button>
             </div>
           </section>
         )}
@@ -148,7 +149,7 @@ const HomePage = () => {
         {/* Gratuits */}
         {free.length > 0 && (
           <section>
-            <SectionHeader title="Gratuits" subtitle="Entrée libre, sur inscription" />
+            <SectionHeader title={t("Gratuits")} subtitle={t("Entrée libre, sur inscription")} />
             <HorizontalRail columns={4}>
               {free.map((event) => (
                 <RailItem key={getEventId(event)}>

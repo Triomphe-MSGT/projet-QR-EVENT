@@ -7,6 +7,7 @@ import EventDetails from "../../features/events/components/EventDetails";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { useEventDetails } from "../../hooks/useEvents";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 const EventDetailsPage = () => {
   const { id } = useParams();
@@ -27,13 +28,13 @@ const EventDetailsPage = () => {
 
   return (
     <MainLayout noPadding immersive={!!event} hideTabs={!!event} title={event ? event.name || event.title : undefined}>
-      {isLoading && <Loading label="Chargement de l'événement…" className="pt-32" />}
+      {isLoading && <Loading label={t("Chargement de l'événement…")} className="pt-32" />}
       {isError && (
         <EmptyState
           icon={CalendarX2}
-          title="Événement introuvable"
-          text="Il a peut-être été supprimé, ou il est sur invitation : ouvrez le lien complet que l'organisateur vous a envoyé."
-          action={<Button type="button" onClick={() => navigate("/events")} variant="outline">Explorer les événements</Button>}
+          title={t("Événement introuvable")}
+          text={t("Il a peut-être été supprimé, ou il est sur invitation : ouvrez le lien complet que l'organisateur vous a envoyé.")}
+          action={<Button type="button" onClick={() => navigate("/events")} variant="outline">{t("Explorer les événements")}</Button>}
           className="pt-32"
         />
       )}

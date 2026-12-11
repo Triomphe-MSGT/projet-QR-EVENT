@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 /**
  * Réduit une photo avant l'envoi : une photo de téléphone (4 à 12 Mo) passe à ~300 Ko–1 Mo.
  * Envoi plus rapide en 3G/4G et plus de refus « image trop lourde ».
@@ -22,7 +23,7 @@ const loadImage = (file) =>
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Image illisible"));
+      reject(new Error(t("Image illisible")));
     };
     img.src = url;
   });

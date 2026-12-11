@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { useCategories } from "@/hooks/useCategories";
 import { readEventFile, EVENT_TEMPLATE_CSV } from "@/features/relay/importEvents";
 import { discoverEvents, extractEventsFromText, getRelayStatus, publishEvents, reviewEvents } from "@/services/relayService";
+import { t } from "@/i18n";
 
 const CITIES = ["Douala", "Yaoundé", "Bafoussam", "Dschang", "Kribi", "Limbé", "Buea", "Garoua", "Bamenda"];
-const errorText = (err) => err?.response?.data?.error || err?.message || "Erreur inattendue.";
+const errorText = (err) => err?.response?.data?.error || err?.message || t("Erreur inattendue.");
 
 /** Une ligne est cochée d'office si elle est complète et pas déjà sur QR-Event. */
 const withSelection = (list) => list.map((c, i) => ({ ...c, _key: `${Date.now()}-${i}`, _selected: !c.errors?.length && !c.duplicateOf }));
@@ -35,23 +36,23 @@ const CandidateCard = ({ item, categories, onChange }) => {
           checked={item._selected}
           disabled={blocked}
           onChange={(e) => onChange({ ...item, _selected: e.target.checked })}
-          aria-label={`Publier « ${item.name || "sans nom"} »`}
+          aria-label={t("Publier « {0} »", item.name || "sans nom")}
         />
         <div className="min-w-0 flex-1 space-y-3">
           <div className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_0.7fr]">
-            <Field label="Nom" value={item.name} onChange={set("name")} />
-            <Field label="Date" value={item.startDate} onChange={set("startDate")} />
-            <Field label="Fin (facultatif)" value={item.endDate} onChange={set("endDate")} />
-            <Field label="Heure" value={item.time} onChange={set("time")} />
+            <Field label={t("Nom")} value={item.name} onChange={set("name")} />
+            <Field label={t("Date")} value={item.startDate} onChange={set("startDate")} />
+            <Field label={t("Fin (facultatif)")} value={item.endDate} onChange={set("endDate")} />
+            <Field label={t("Heure")} value={item.time} onChange={set("time")} />
           </div>
           <div className="grid gap-2 sm:grid-cols-4">
-            <Field label="Ville" value={item.city} onChange={set("city")} />
-            <Field label="Lieu" value={item.venue} onChange={set("venue")} />
-            <Field label="Prix (tel qu'annoncé)" value={item.price} onChange={set("price")} />
+            <Field label={t("Ville")} value={item.city} onChange={set("city")} />
+            <Field label={t("Lieu")} value={item.venue} onChange={set("venue")} />
+            <Field label={t("Prix (tel qu'annoncé)")} value={item.price} onChange={set("price")} />
             <label className="block text-xs text-ink-500">
-              Catégorie
+              {t("Catégorie")}
               <select value={item.category || ""} onChange={(e) => set("category")(e.target.value)} className="mt-0.5 h-9 w-full rounded-md border border-input bg-surface px-2 text-sm text-ink-900">
-                <option value="">Automatique</option>
+                <option value="">{t("Automatique")}</option>
                 {(categories || []).map((c) => (
                   <option key={c._id} value={c._id}>{c.name}</option>
                 ))}
@@ -59,25 +60,25 @@ const CandidateCard = ({ item, categories, onChange }) => {
             </label>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
-            <Field label="Organisateur" value={item.organizerName} onChange={set("organizerName")} />
-            <Field label="E-mail de l'organisateur" value={item.organizerEmail} onChange={set("organizerEmail")} type="email" />
-            <Field label="WhatsApp de l'organisateur" value={item.organizerWhatsapp} onChange={set("organizerWhatsapp")} />
+            <Field label={t("Organisateur")} value={item.organizerName} onChange={set("organizerName")} />
+            <Field label={t("E-mail de l'organisateur")} value={item.organizerEmail} onChange={set("organizerEmail")} type="email" />
+            <Field label={t("WhatsApp de l'organisateur")} value={item.organizerWhatsapp} onChange={set("organizerWhatsapp")} />
           </div>
-          <Field label="Lien de l'annonce (où le bouton « Je suis intéressé » envoie)" value={item.externalUrl} onChange={set("externalUrl")} />
+          <Field label={t("Lien de l'annonce (où le bouton « Je suis intéressé » envoie)")} value={item.externalUrl} onChange={set("externalUrl")} />
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             {(item.sourceUrl || item.externalUrl) && (
               <a href={item.sourceUrl || item.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-coral underline">
-                <ExternalLink className="h-3.5 w-3.5" /> Vérifier sur l'annonce d'origine
+                <ExternalLink className="h-3.5 w-3.5" />{" "}{t("Vérifier sur l'annonce d'origine")}
               </a>
             )}
             {item.duplicateOf && (
-              <Link to={`/events/${item.duplicateOf}`} className="font-semibold text-amber-700 underline">Déjà sur QR-Event</Link>
+              <Link to={`/events/${item.duplicateOf}`} className="font-semibold text-amber-700 underline">{t("Déjà sur QR-Event")}</Link>
             )}
-            {item.social && <span className="text-ink-500">Lien Facebook/Instagram : vérifiez-le vous-même.</span>}
+            {item.social && <span className="text-ink-500">{t("Lien Facebook/Instagram : vérifiez-le vous-même.")}</span>}
           </div>
           {blocked && (
-            <p className="flex items-start gap-1.5 text-sm text-red-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> À corriger : {item.errors.join(", ")}</p>
+            <p className="flex items-start gap-1.5 text-sm text-red-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{" "}{t("À corriger :")}{" "}{item.errors.join(", ")}</p>
           )}
           {!blocked && item.warnings?.length > 0 && <p className="text-xs text-ink-500">{item.warnings.join(" · ")}</p>}
         </div>
@@ -124,7 +125,7 @@ const RelayEventsPage = () => {
       setItems(withSelection(data.candidates));
       setMessage({
         tone: "info",
-        text: `${data.candidates.length} événement${data.candidates.length > 1 ? "s" : ""} trouvé${data.candidates.length > 1 ? "s" : ""} sur ${data.stats.pagesRead} page${data.stats.pagesRead > 1 ? "s" : ""} lue${data.stats.pagesRead > 1 ? "s" : ""} (${data.stats.seconds} s). Vérifiez chaque ligne avant de publier.`,
+        text: t("{0} événement{1} trouvé{2} sur {3} page{4} lue{5} ({6} s). Vérifiez chaque ligne avant de publier.", data.candidates.length, data.candidates.length > 1 ? "s" : "", data.candidates.length > 1 ? "s" : "", data.stats.pagesRead, data.stats.pagesRead > 1 ? "s" : "", data.stats.pagesRead > 1 ? "s" : "", data.stats.seconds),
       });
     });
 
@@ -133,13 +134,13 @@ const RelayEventsPage = () => {
       const read = await readEventFile(file);
       let candidates = read.candidates;
       if (!candidates && read.pdfText) {
-        if (!status?.ai) throw new Error("Pour lire un PDF libre, la clé IA doit être configurée. Sinon, utilisez le modèle Excel/CSV, ou un PDF en tableau avec les mêmes colonnes.");
+        if (!status?.ai) throw new Error(t("Pour lire un PDF libre, la clé IA doit être configurée. Sinon, utilisez le modèle Excel/CSV, ou un PDF en tableau avec les mêmes colonnes."));
         candidates = (await extractEventsFromText(read.pdfText)).candidates;
       } else {
         candidates = (await reviewEvents(candidates)).candidates;
       }
       setItems(withSelection(candidates));
-      setMessage({ tone: "info", text: `${candidates.length} ligne${candidates.length > 1 ? "s" : ""} lue${candidates.length > 1 ? "s" : ""} dans « ${file.name} ».` });
+      setMessage({ tone: "info", text: t("{0} ligne{1} lue{2} dans « {3} ».", candidates.length, candidates.length > 1 ? "s" : "", candidates.length > 1 ? "s" : "", file.name) });
     });
 
   const recheck = () =>
@@ -167,49 +168,48 @@ const RelayEventsPage = () => {
   };
 
   return (
-    <MainLayout title="Événements relayés">
+    <MainLayout title={t("Événements relayés")}>
       <div className="mx-auto max-w-5xl">
-        <Button asChild variant="ghost" className="-ml-3 mb-2"><Link to="/admin"><ArrowLeft /> Administration</Link></Button>
-        <h1 className="page-title flex items-center gap-2"><Megaphone className="h-7 w-7 text-coral" /> Événements relayés</h1>
+        <Button asChild variant="ghost" className="-ml-3 mb-2"><Link to="/admin"><ArrowLeft />{" "}{t("Administration")}</Link></Button>
+        <h1 className="page-title flex items-center gap-2"><Megaphone className="h-7 w-7 text-coral" />{" "}{t("Événements relayés")}</h1>
         <p className="mt-1 max-w-3xl text-sm text-ink-500">
-          Publiez des événements réels dont l'organisateur n'est pas encore sur QR-Event. Les visiteurs touchent « Je suis intéressé(e) » :
-          l'annonce d'origine s'ouvre et l'organisateur reçoit un e-mail (au plus un par jour, avec un lien pour se désinscrire ou retirer l'événement).
+          {t("Publiez des événements réels dont l'organisateur n'est pas encore sur QR-Event. Les visiteurs touchent « Je suis intéressé(e) » : l'annonce d'origine s'ouvre et l'organisateur reçoit un e-mail (au plus un par jour, avec un lien pour se désinscrire ou retirer l'événement).")}
         </p>
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <section className="card space-y-3 p-5">
-            <p className="flex items-center gap-2 font-semibold"><Globe className="h-5 w-5 text-coral" /> Chercher en ligne</p>
+            <p className="flex items-center gap-2 font-semibold"><Globe className="h-5 w-5 text-coral" />{" "}{t("Chercher en ligne")}</p>
             {!searchReady && (
               <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                Pas encore configuré : ajoutez sur Render {!status?.search && <code>BRAVE_SEARCH_API_KEY</code>}
+                {t("Pas encore configuré : ajoutez sur Render")}{" "}{!status?.search && <code>{t("BRAVE_SEARCH_API_KEY")}</code>}
                 {!status?.search && !status?.ai && " et "}
-                {!status?.ai && <code>GEMINI_API_KEY</code>} (voir RELAIS.md). En attendant, importez un fichier.
+                {!status?.ai && <code>{t("GEMINI_API_KEY")}</code>}{" "}{t("(voir RELAIS.md). En attendant, importez un fichier.")}
               </p>
             )}
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block text-xs text-ink-500">
-                Ville
+                {t("Ville")}
                 <select value={city} onChange={(e) => setCity(e.target.value)} className="mt-0.5 h-10 w-full rounded-md border border-input bg-surface px-2 text-sm text-ink-900">
-                  <option value="">Tout le Cameroun</option>
+                  <option value="">{t("Tout le Cameroun")}</option>
                   {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </label>
               <label className="block text-xs text-ink-500">
-                Mot-clé (facultatif)
-                <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="ex. jazz, salon de l'auto" className="mt-0.5" />
+                {t("Mot-clé (facultatif)")}
+                <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={t("ex. jazz, salon de l'auto")} className="mt-0.5" />
               </label>
             </div>
             <Button type="button" onClick={search} disabled={!searchReady || Boolean(busy)} className="w-full">
-              {busy === "search" ? <Loader2 className="animate-spin" /> : <Search />} {busy === "search" ? "Recherche en cours (jusqu'à 1 min 30)…" : "Chercher des événements"}
+              {busy === "search" ? <Loader2 className="animate-spin" /> : <Search />} {busy === "search" ? t("Recherche en cours (jusqu'à 1 min 30)…") : t("Chercher des événements")}
             </Button>
-            <p className="text-xs text-ink-400">Facebook et Instagram ne peuvent pas être lus automatiquement : la recherche porte sur les sites web (agendas, billetteries, presse…).</p>
+            <p className="text-xs text-ink-400">{t("Facebook et Instagram ne peuvent pas être lus automatiquement : la recherche porte sur les sites web (agendas, billetteries, presse…).")}</p>
           </section>
 
           <section className="card space-y-3 p-5">
-            <p className="flex items-center gap-2 font-semibold"><FileUp className="h-5 w-5 text-coral" /> Importer un fichier</p>
+            <p className="flex items-center gap-2 font-semibold"><FileUp className="h-5 w-5 text-coral" />{" "}{t("Importer un fichier")}</p>
             <p className="text-sm text-ink-600">
-              Excel (.xlsx) ou CSV : une ligne par événement, avec au moins les colonnes <strong>Nom</strong>, <strong>Date</strong>, <strong>Ville</strong>,
-              <strong> Organisateur</strong> et <strong>Lien</strong>. PDF : lu par l'IA (ou comme un tableau s'il a les mêmes colonnes).
+              {t("Excel (.xlsx) ou CSV : une ligne par événement, avec au moins les colonnes")}{" "}<strong>{t("Nom")}</strong>, <strong>{t("Date")}</strong>, <strong>{t("Ville")}</strong>,
+              <strong>{" "}{t("Organisateur")}</strong> et <strong>{t("Lien")}</strong>{t(". PDF : lu par l'IA (ou comme un tableau s'il a les mêmes colonnes).")}
             </p>
             <input
               ref={fileRef}
@@ -224,9 +224,9 @@ const RelayEventsPage = () => {
             />
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={() => fileRef.current?.click()} disabled={Boolean(busy)}>
-                {busy === "file" ? <Loader2 className="animate-spin" /> : <FileUp />} Choisir un fichier
+                {busy === "file" ? <Loader2 className="animate-spin" /> : <FileUp />}{" "}{t("Choisir un fichier")}
               </Button>
-              <Button type="button" variant="outline" onClick={downloadTemplate}><Download /> Modèle CSV</Button>
+              <Button type="button" variant="outline" onClick={downloadTemplate}><Download />{" "}{t("Modèle CSV")}</Button>
             </div>
           </section>
         </div>
@@ -237,15 +237,15 @@ const RelayEventsPage = () => {
 
         {result && (
           <section className="mt-6 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-950">
-            <p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5" /> {result.created.length} événement{result.created.length > 1 ? "s" : ""} publié{result.created.length > 1 ? "s" : ""}</p>
+            <p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5" /> {result.created.length}{" "}{t("événement")}{result.created.length > 1 ? "s" : ""}{" "}{t("publié")}{result.created.length > 1 ? "s" : ""}</p>
             {result.created.length > 0 && (
               <ul className="mt-2 list-inside list-disc">
                 {result.created.slice(0, 10).map((c) => <li key={c.id}><Link to={`/events/${c.id}`} className="underline">{c.name}</Link></li>)}
-                {result.created.length > 10 && <li>… et {result.created.length - 10} autres</li>}
+                {result.created.length > 10 && <li>{t("… et")}{" "}{result.created.length - 10} autres</li>}
               </ul>
             )}
             {result.skipped.length > 0 && (
-              <p className="mt-2 text-amber-900">Non publiés : {result.skipped.map((s) => `${s.name} (${s.reason})`).join(" ; ")}</p>
+              <p className="mt-2 text-amber-900">{t("Non publiés :")}{" "}{result.skipped.map((s) => `${s.name} (${s.reason})`).join(" ; ")}</p>
             )}
           </section>
         )}
@@ -253,12 +253,12 @@ const RelayEventsPage = () => {
         {items.length > 0 && (
           <section className="mt-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="section-title">À vérifier ({items.length})</h2>
+              <h2 className="section-title">{t("À vérifier (")}{items.length})</h2>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setItems((l) => l.map((i) => ({ ...i, _selected: !i.errors?.length && !i.duplicateOf })))}>Tout cocher</Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setItems((l) => l.map((i) => ({ ...i, _selected: false })))}>Tout décocher</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setItems((l) => l.map((i) => ({ ...i, _selected: !i.errors?.length && !i.duplicateOf })))}>{t("Tout cocher")}</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setItems((l) => l.map((i) => ({ ...i, _selected: false })))}>{t("Tout décocher")}</Button>
                 <Button type="button" variant="outline" size="sm" onClick={recheck} disabled={Boolean(busy)}>
-                  {busy === "review" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Revérifier après correction
+                  {busy === "review" ? <Loader2 className="animate-spin" /> : <RefreshCw />}{" "}{t("Revérifier après correction")}
                 </Button>
               </div>
             </div>
@@ -272,12 +272,11 @@ const RelayEventsPage = () => {
               {withContacts > 0 && (
                 <label className="mb-3 flex items-start gap-2 text-sm text-ink-700">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#FF4D3D]" checked={contactVerified} onChange={(e) => setContactVerified(e.target.checked)} />
-                  J'ai vérifié que les e-mails et numéros WhatsApp ({withContacts}) ont été publiés par les organisateurs eux-mêmes.
-                  Sans cette case, les événements sont publiés mais aucun e-mail n'est envoyé aux organisateurs.
+                  {t("J'ai vérifié que les e-mails et numéros WhatsApp (")}{withContacts}{t(") ont été publiés par les organisateurs eux-mêmes. Sans cette case, les événements sont publiés mais aucun e-mail n'est envoyé aux organisateurs.")}
                 </label>
               )}
               <Button type="button" size="lg" className="w-full" disabled={!selected.length || Boolean(busy)} onClick={publish}>
-                {busy === "publish" ? <Loader2 className="animate-spin" /> : <Megaphone />} Publier {selected.length} événement{selected.length > 1 ? "s" : ""}
+                {busy === "publish" ? <Loader2 className="animate-spin" /> : <Megaphone />}{" "}{t("Publier")}{" "}{selected.length}{" "}{t("événement")}{selected.length > 1 ? "s" : ""}
               </Button>
             </div>
           </section>

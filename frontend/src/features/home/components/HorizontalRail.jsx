@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { t } from "@/i18n";
 
 const ArrowButton = ({ direction, onClick, disabled }) => {
   const Icon = direction === "left" ? ChevronLeft : ChevronRight;
@@ -8,7 +9,7 @@ const ArrowButton = ({ direction, onClick, disabled }) => {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={direction === "left" ? "Événement précédent" : "Événement suivant"}
+      aria-label={direction === "left" ? t("Événement précédent") : t("Événement suivant")}
       className={`absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-surface/95 text-ink-950 shadow-lift transition active:scale-95 disabled:pointer-events-none disabled:opacity-0 sm:hidden ${
         direction === "left" ? "left-1" : "right-1"
       }`}

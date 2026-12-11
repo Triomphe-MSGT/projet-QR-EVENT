@@ -6,6 +6,7 @@
 import { Capacitor } from "@capacitor/core";
 import { SocialLogin } from "@capgo/capacitor-social-login";
 import { GOOGLE_WEB_CLIENT_ID } from "../../config/google";
+import { t } from "@/i18n";
 
 export const hasNativeGoogle = () => Capacitor.isNativePlatform();
 
@@ -23,7 +24,7 @@ export const signInWithNativeGoogle = async () => {
   await init();
   try {
     const { result } = await SocialLogin.login({ provider: "google", options: { style: "bottom" } });
-    if (!result?.idToken) throw new Error("Google n'a pas renvoyé de jeton.");
+    if (!result?.idToken) throw new Error(t("Google n'a pas renvoyé de jeton."));
     return result.idToken;
   } catch (err) {
     // Fenêtre fermée par l'utilisateur : pas une erreur à afficher

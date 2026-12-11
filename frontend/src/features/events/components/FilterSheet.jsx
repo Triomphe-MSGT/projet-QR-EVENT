@@ -4,14 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import CategoryIcon from "@/features/categories/CategoryIcon";
+import { t } from "@/i18n";
 
 const TYPES = [
-  { key: "free", label: "Gratuit" },
-  { key: "paid", label: "Payant" },
+  { key: "free", label: t("Gratuit") },
+  { key: "paid", label: t("Payant") },
 ];
 const FORMATS = [
-  { key: "Présentiel", label: "Présentiel" },
-  { key: "En ligne", label: "En ligne" },
+  { key: "Présentiel", label: t("Présentiel") },
+  { key: "En ligne", label: t("En ligne") },
 ];
 const toggle = (arr, key) => (arr.includes(key) ? arr.filter((k) => k !== key) : [...arr, key]);
 
@@ -45,27 +46,27 @@ const FilterSheet = ({ open, initial, categories = [], cities = [], onApply, onC
     <Modal
       open={open}
       onClose={onClose}
-      title="Filtres"
+      title={t("Filtres")}
       footer={
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={clear}>Effacer</Button>
-          <Button className="flex-1" size="lg" onClick={() => onApply(draft)}>Afficher les résultats</Button>
+          <Button variant="ghost" onClick={clear}>{t("Effacer")}</Button>
+          <Button className="flex-1" size="lg" onClick={() => onApply(draft)}>{t("Afficher les résultats")}</Button>
         </div>
       }
     >
       <div className="space-y-7 pt-2">
-        <Group title="Prix">
-          {TYPES.map((t) => (
-            <Pill key={t.key} active={draft.types.includes(t.key)} onClick={() => set("types", toggle(draft.types, t.key))}>{t.label}</Pill>
+        <Group title={t("Prix")}>
+          {TYPES.map((opt) => (
+            <Pill key={opt.key} active={draft.types.includes(opt.key)} onClick={() => set("types", toggle(draft.types, opt.key))}>{opt.label}</Pill>
           ))}
         </Group>
-        <Group title="Format">
-          {FORMATS.map((t) => (
-            <Pill key={t.key} active={draft.formats.includes(t.key)} onClick={() => set("formats", toggle(draft.formats, t.key))}>{t.label}</Pill>
+        <Group title={t("Format")}>
+          {FORMATS.map((opt) => (
+            <Pill key={opt.key} active={draft.formats.includes(opt.key)} onClick={() => set("formats", toggle(draft.formats, opt.key))}>{opt.label}</Pill>
           ))}
         </Group>
         {categories.length > 0 && (
-          <Group title="Catégorie">
+          <Group title={t("Catégorie")}>
             {categories.map((c) => {
               const id = c._id || c.id;
               return (
@@ -77,14 +78,14 @@ const FilterSheet = ({ open, initial, categories = [], cities = [], onApply, onC
           </Group>
         )}
         {cities.length > 0 && (
-          <Group title="Ville">
+          <Group title={t("Ville")}>
             {cities.map((city) => (
               <Pill key={city} active={draft.cities.includes(city)} onClick={() => set("cities", toggle(draft.cities, city))}>{city}</Pill>
             ))}
           </Group>
         )}
         <div className="space-y-3">
-          <Label htmlFor="filter-day">Date précise</Label>
+          <Label htmlFor="filter-day">{t("Date précise")}</Label>
           <Input id="filter-day" type="date" value={draft.day} onChange={(e) => set("day", e.target.value)} />
         </div>
       </div>

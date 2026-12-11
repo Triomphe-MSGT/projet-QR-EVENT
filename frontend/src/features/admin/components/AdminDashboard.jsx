@@ -12,6 +12,7 @@ import UserCards from "./UserCards";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadAdminReport } from "../../../services/dashboardService";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 const AdminDashboard = () => {
   const [params] = useSearchParams();
@@ -25,11 +26,11 @@ const AdminDashboard = () => {
   const [isDownloading, setIsDownloading] = useState(false);
 
   const TABS = [
-    { id: "stats", label: "Statistiques", icon: BarChart3 },
-    { id: "users", label: "Utilisateurs", icon: Users },
-    { id: "events", label: "Événements", icon: Calendar },
-    { id: "categories", label: "Catégories", icon: Grid },
-    { id: "trust", label: "Confiance", icon: ShieldCheck },
+    { id: "stats", label: t("Statistiques"), icon: BarChart3 },
+    { id: "users", label: t("Utilisateurs"), icon: Users },
+    { id: "events", label: t("Événements"), icon: Calendar },
+    { id: "categories", label: t("Catégories"), icon: Grid },
+    { id: "trust", label: t("Confiance"), icon: ShieldCheck },
   ];
 
   /**
@@ -42,7 +43,7 @@ const AdminDashboard = () => {
       await downloadAdminReport(format);
     } catch (error) {
       console.error("Erreur lors du téléchargement du rapport:", error);
-      alert("Le téléchargement a échoué.");
+      alert(t("Le téléchargement a échoué."));
     } finally {
       setIsDownloading(false);
     }
@@ -52,14 +53,14 @@ const AdminDashboard = () => {
     <MainLayout>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-ink-500">Administration</p>
-          <h1 className="page-title">Vue d'ensemble</h1>
+          <p className="text-sm text-ink-500">{t("Administration")}</p>
+          <h1 className="page-title">{t("Vue d'ensemble")}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild size="sm"><Link to="/admin/relais"><Megaphone className="h-4 w-4" /> Événements relayés</Link></Button>
+          <Button asChild size="sm"><Link to="/admin/relais"><Megaphone className="h-4 w-4" />{" "}{t("Événements relayés")}</Link></Button>
           {["pdf", "csv"].map((format) => (
             <Button key={format} type="button" disabled={isDownloading} onClick={() => handleDownload(format)} variant="outline" size="sm">
-              {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Rapport {format.toUpperCase()}
+              {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{" "}{t("Rapport")}{" "}{format.toUpperCase()}
             </Button>
           ))}
         </div>
@@ -82,18 +83,18 @@ const AdminDashboard = () => {
               {isLoadingStats ? (
                 [0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-ink-100" />)
               ) : isStatsError ? (
-                <p className="col-span-full rounded-xl bg-red-50 p-4 text-sm text-red-700">Erreur : {statsError?.message}</p>
+                <p className="col-span-full rounded-xl bg-red-50 p-4 text-sm text-red-700">{t("Erreur :")}{" "}{statsError?.message}</p>
               ) : (
                 <>
-                  <StatCard highlight title="Événements" value={stats?.totalEvents ?? 0} icon={Calendar} hint="Publiés" />
-                  <StatCard title="Inscriptions" value={stats?.totalRegistrations ?? 0} icon={Users} hint="Toutes plateformes" />
-                  <StatCard title="Entrées validées" value={stats?.qrValidated ?? 0} icon={ShieldCheck} hint="Billets scannés" />
-                  <StatCard title="Inscrits / événement" value={Number(stats?.avgPerEvent || 0).toFixed(1)} icon={BarChart3} hint="Moyenne" />
+                  <StatCard highlight title={t("Événements")} value={stats?.totalEvents ?? 0} icon={Calendar} hint={t("Publiés")} />
+                  <StatCard title={t("Inscriptions")} value={stats?.totalRegistrations ?? 0} icon={Users} hint={t("Toutes plateformes")} />
+                  <StatCard title={t("Entrées validées")} value={stats?.qrValidated ?? 0} icon={ShieldCheck} hint={t("Billets scannés")} />
+                  <StatCard title={t("Inscrits / événement")} value={Number(stats?.avgPerEvent || 0).toFixed(1)} icon={BarChart3} hint={t("Moyenne")} />
                 </>
               )}
             </div>
             <section>
-              <h2 className="section-title mb-3">Utilisateurs par rôle</h2>
+              <h2 className="section-title mb-3">{t("Utilisateurs par rôle")}</h2>
               <UserCards />
             </section>
           </div>

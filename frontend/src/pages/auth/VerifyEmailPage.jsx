@@ -8,6 +8,7 @@ import authService from "../../services/authService";
 import { login } from "../../slices/authSlice";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 
 const CODE_LENGTH = 6;
 
@@ -80,7 +81,7 @@ const VerifyEmailPage = () => {
     try {
       const { retryIn } = await authService.resendCode(email);
       setWait(retryIn);
-      setNotice("Un nouveau code vous a été envoyé.");
+      setNotice(t("Un nouveau code vous a été envoyé."));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -90,13 +91,13 @@ const VerifyEmailPage = () => {
 
   return (
     <AuthShell
-      title="Vérifiez votre e-mail"
+      title={t("Vérifiez votre e-mail")}
       subtitle={
         <>
-          Saisissez le code à 6 chiffres envoyé à <span className="font-semibold text-ink-900">{email}</span>.
+          {t("Saisissez le code à 6 chiffres envoyé à")}{" "}<span className="font-semibold text-ink-900">{email}</span>.
         </>
       }
-      footer={<Link to="/login" className="font-semibold text-coral hover:underline">Utiliser une autre adresse</Link>}
+      footer={<Link to="/login" className="font-semibold text-coral hover:underline">{t("Utiliser une autre adresse")}</Link>}
     >
       <form
         onSubmit={(e) => {
@@ -107,7 +108,7 @@ const VerifyEmailPage = () => {
         noValidate
       >
         <div>
-          <Label htmlFor="verification-code" className="sr-only">Code de vérification</Label>
+          <Label htmlFor="verification-code" className="sr-only">{t("Code de vérification")}</Label>
           <input
             ref={inputRef}
             id="verification-code"
@@ -125,7 +126,7 @@ const VerifyEmailPage = () => {
             className="block w-full rounded-2xl border border-ink-200 bg-surface px-4 py-4 text-center font-display text-3xl font-bold tracking-[0.5em] text-ink-950 placeholder:text-ink-300 focus:border-coral focus:outline-none focus:ring-4 focus:ring-coral/15 disabled:opacity-60"
           />
           <p id="verification-help" className="mt-2 text-xs text-ink-500">
-            Le code expire au bout de 10 minutes. Pensez à regarder dans les courriers indésirables.
+            {t("Le code expire au bout de 10 minutes. Pensez à regarder dans les courriers indésirables.")}
           </p>
         </div>
 
@@ -138,16 +139,16 @@ const VerifyEmailPage = () => {
 
         <Button type="submit" size="lg" className="w-full" disabled={code.length !== CODE_LENGTH || submitting}>
           {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-          Vérifier
+          {t("Vérifier")}
         </Button>
 
         <p className="text-center text-sm text-ink-500">
-          Vous n'avez rien reçu ?{" "}
+          {t("Vous n'avez rien reçu ?")}{" "}
           {wait > 0 ? (
-            <span>Nouveau code dans {wait} s</span>
+            <span>{t("Nouveau code dans")}{" "}{wait} s</span>
           ) : (
             <button type="button" onClick={resend} disabled={resending} className="font-semibold text-coral hover:underline disabled:opacity-60">
-              Renvoyer le code
+              {t("Renvoyer le code")}
             </button>
           )}
         </p>

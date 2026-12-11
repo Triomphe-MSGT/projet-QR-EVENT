@@ -2,6 +2,9 @@
 // Ce fichier était déclaré dans la configuration mais absent du dépôt :
 // la commande `npm test` échouait avant même d'exécuter un test.
 import "@testing-library/jest-dom/vitest";
+
+// Les tests vérifient les textes en français, la langue de référence (sinon jsdom, en anglais, choisirait l'anglais)
+localStorage.setItem("qrevent.lang", "fr");
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 

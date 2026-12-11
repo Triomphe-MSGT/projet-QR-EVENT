@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getEventId } from "@/features/events/utils/eventFormat";
+import { t } from "@/i18n";
 
 const ParticipantManagementModal = ({ event, onClose }) => {
   // Les événements du tableau de bord arrivent bruts (_id) ; ailleurs, sérialisés (id).
@@ -27,12 +28,12 @@ const ParticipantManagementModal = ({ event, onClose }) => {
    * Handles the removal of a participant from the event.
    */
   const handleRemove = (participantId, participantName) => {
-    if (window.confirm(`Retirer "${participantName}" de cet événement ?`)) {
+    if (window.confirm(t("Retirer \"{0}\" de cet événement ?", participantName))) {
       removeMutation.mutate(
         { eventId, participantId },
         {
           onError: (err) =>
-            alert(`Erreur: ${err.response?.data?.error || err.message}`),
+            alert(t("Erreur: {0}", err.response?.data?.error || err.message)),
         }
       );
     }
@@ -47,7 +48,7 @@ const ParticipantManagementModal = ({ event, onClose }) => {
         (p) => p._id === participant._id || p.id === participant.id
       )
     ) {
-      alert(`${participant.nom} est déjà inscrit.`);
+      alert(t("{0} est déjà inscrit.", participant.nom));
       setSearchQuery("");
       setSearchResults([]);
       return;
@@ -63,7 +64,7 @@ const ParticipantManagementModal = ({ event, onClose }) => {
           participantsListRef.current?.scrollIntoView({ behavior: "smooth" });
         },
         onError: (err) =>
-          alert(`Erreur: ${err.response?.data?.error || err.message}`),
+          alert(t("Erreur: {0}", err.response?.data?.error || err.message)),
       }
     );
   };
@@ -99,10 +100,10 @@ const ParticipantManagementModal = ({ event, onClose }) => {
     debouncedSearch(query);
   };
 
-  const nameOf = (p) => p.nom || p.name || "Participant";
+  const nameOf = (p) => p.nom || p.name || t("Participant");
 
   return (
-    <Modal open onClose={onClose} title="Inscrits" size="lg">
+    <Modal open onClose={onClose} title={t("Inscrits")} size="lg">
       <p className="-mt-1 mb-4 text-sm text-ink-500">{event.name} · {participants.length} inscrit{participants.length > 1 ? "s" : ""}</p>
 
       {/* Ajouter */}
@@ -111,8 +112,8 @@ const ParticipantManagementModal = ({ event, onClose }) => {
         <Input
           value={searchQuery}
           onChange={handleSearchChange}
-          placeholder="Ajouter quelqu'un (nom ou email)"
-          aria-label="Rechercher un utilisateur à ajouter"
+          placeholder={t("Ajouter quelqu'un (nom ou email)")}
+          aria-label={t("Rechercher un utilisateur à ajouter")}
           className="pl-10"
         />
         {isSearching && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-ink-400" />}
@@ -125,7 +126,7 @@ const ParticipantManagementModal = ({ event, onClose }) => {
                 <p className="truncate text-sm font-medium">{nameOf(u)}</p>
               </div>
               <Button type="button" disabled={addMutation.isPending} onClick={() => handleAdd(u)} variant="secondary" size="sm">
-                <Plus className="h-4 w-4" /> Ajouter
+                <Plus className="h-4 w-4" />{" "}{t("Ajouter")}
               </Button>
             </li>
           ))}

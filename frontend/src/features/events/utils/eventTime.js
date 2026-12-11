@@ -1,3 +1,5 @@
+import { t, LOCALE } from "@/i18n";
+
 /**
  * Horaires d'un événement en heure du Cameroun (UTC+1, sans heure d'été) — même calcul que le
  * serveur (qrevent-backend/utils/eventTime.js). Le serveur renvoie aussi startsAt / endsAt /
@@ -66,7 +68,7 @@ const viewerZone = () => {
   }
 };
 
-const fmt = (date, zone, opts) => date.toLocaleString("fr-FR", { timeZone: zone, ...opts });
+const fmt = (date, zone, opts) => date.toLocaleString(LOCALE, { timeZone: zone, ...opts });
 
 /**
  * « 10:00 à Douala » et, si le visiteur est ailleurs, « 10:00 à Paris ».
@@ -92,8 +94,8 @@ export const formatCountdown = (date, now = new Date()) => {
   const ms = new Date(date).getTime() - now.getTime();
   if (ms <= 0) return "maintenant";
   const min = Math.ceil(ms / MIN);
-  if (min < 60) return `dans ${min} min`;
+  if (min < 60) return t("dans {0} min", min);
   const h = Math.floor(min / 60);
   if (h < 24) return `dans ${h} h ${String(min % 60).padStart(2, "0")}`;
-  return `dans ${Math.floor(h / 24)} j ${h % 24} h`;
+  return t("dans {0} j {1} h", Math.floor(h / 24), h % 24);
 };

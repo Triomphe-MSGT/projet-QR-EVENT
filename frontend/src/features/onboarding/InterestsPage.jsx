@@ -6,6 +6,7 @@ import { useCategories } from "../../hooks/useCategories";
 import { usePreferences, useUpdatePreferences } from "../../hooks/usePreferences";
 import { Loading } from "../../components/ui/States";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 const DEFAULT_MINIMUM = 3;
 const idOf = (c) => String(c.id || c._id);
@@ -46,7 +47,7 @@ const InterestsPage = () => {
       await save.mutateAsync([...selected]);
       navigate(state?.next || "/home", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.error || "Enregistrement impossible. Réessayez.");
+      setError(err.response?.data?.error || t("Enregistrement impossible. Réessayez."));
     }
   };
 
@@ -56,10 +57,10 @@ const InterestsPage = () => {
     <main className="min-h-screen bg-surface pb-32" style={{ paddingTop: "calc(var(--sat) + 1.5rem)" }}>
       <div className="mx-auto w-full max-w-lg px-5">
         <h1 className="font-display text-[26px] font-extrabold leading-tight text-ink-950">
-          {firstTime ? "Qu'est-ce qui vous intéresse ?" : "Vos centres d'intérêt"}
+          {firstTime ? t("Qu'est-ce qui vous intéresse ?") : t("Vos centres d'intérêt")}
         </h1>
         <p className="mt-2 text-[15px] text-ink-500">
-          Choisissez au moins {minimum} catégories. Nous mettrons ces événements en avant pour vous.
+          {t("Choisissez au moins")}{" "}{minimum}{" "}{t("catégories. Nous mettrons ces événements en avant pour vous.")}
         </p>
 
         {isLoading ? (
@@ -101,7 +102,7 @@ const InterestsPage = () => {
           {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
           <Button size="lg" className="w-full" disabled={missing > 0 || save.isPending} onClick={submit}>
             {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {missing > 0 ? `Encore ${missing} à choisir` : firstTime ? "Continuer" : "Enregistrer"}
+            {missing > 0 ? t("Encore {0} à choisir", missing) : firstTime ? t("Continuer") : t("Enregistrer")}
           </Button>
         </div>
       </div>

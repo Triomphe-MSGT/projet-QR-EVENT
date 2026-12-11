@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 /**
  * Règles de sélection des événements affichés (fonctions pures, testées unitairement).
  */
@@ -5,10 +6,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Filtres rapides par période proposés sur l'accueil mobile. */
 export const DATE_PERIODS = [
-  { key: "month", label: "Ce mois" },
-  { key: "week", label: "Cette semaine" },
-  { key: "today", label: "Aujourd'hui" },
-  { key: "tomorrow", label: "Demain" },
+  { key: "month", label: t("Ce mois") },
+  { key: "week", label: t("Cette semaine") },
+  { key: "today", label: t("Aujourd'hui") },
+  { key: "tomorrow", label: t("Demain") },
 ];
 
 export const getEventDate = (event) => new Date(event.startDate || event.date);
@@ -37,14 +38,14 @@ export const getUpcomingEvents = (events, { category = "Tout", now = new Date() 
 /** Bornes [début, fin] de chaque période, calculées à partir d'aujourd'hui. */
 const periodRange = (period, now) => {
   const today = startOfDay(now);
-  const t = today.getTime();
+  const ms = today.getTime();
   switch (period) {
     case "today":
-      return [today, new Date(t + DAY_MS - 1)];
+      return [today, new Date(ms + DAY_MS - 1)];
     case "tomorrow":
-      return [new Date(t + DAY_MS), new Date(t + 2 * DAY_MS - 1)];
+      return [new Date(ms + DAY_MS), new Date(ms + 2 * DAY_MS - 1)];
     case "week":
-      return [today, new Date(t + 7 * DAY_MS)];
+      return [today, new Date(ms + 7 * DAY_MS)];
     case "month":
       return [today, new Date(today.getFullYear(), today.getMonth() + 1, today.getDate())];
     default:
@@ -64,4 +65,4 @@ export const filterByPeriod = (events, period, now = new Date()) => {
 export const getEventTitle = (event) => event.title || event.name;
 export const getEventInitial = (event, fallback = "E") => (getEventTitle(event) || fallback).charAt(0).toUpperCase();
 export const getEventCover = (event) => event.coverImage || event.imageUrl;
-export const getEventPlace = (event) => event.location || event.city || "Lieu à confirmer";
+export const getEventPlace = (event) => event.location || event.city || t("Lieu à confirmer");

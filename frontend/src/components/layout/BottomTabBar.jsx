@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useNavigation, isTabActive } from "./useNavigation";
+import { t } from "@/i18n";
 
 /**
  * Barre d'onglets du bas (mobile uniquement), à la manière des applications de messagerie :
@@ -11,7 +12,7 @@ const BottomTabBar = () => {
   const { tabs } = useNavigation();
   return (
     <nav
-      aria-label="Navigation principale"
+      aria-label={t("Navigation principale")}
       className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-surface md:hidden"
       style={{ paddingBottom: "var(--sab)" }}
     >

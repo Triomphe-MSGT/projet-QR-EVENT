@@ -1,4 +1,5 @@
 import api from "../slices/axiosInstance";
+import { t } from "@/i18n";
 
 /** Ma demande pour devenir organisateur + règles en vigueur. */
 export const getMyVerification = async () => (await api.get("/trust/me")).data;
@@ -16,12 +17,12 @@ export const setVerified = async ({ userId, verified }) => (await api.post(`/tru
 export const setSuspended = async ({ userId, suspended }) => (await api.post(`/trust/admin/suspension/${userId}`, { suspended })).data;
 export const resolveReports = async ({ eventId, action }) => (await api.post(`/trust/admin/reports/${eventId}`, { action })).data;
 
-export const errorText = (err) => err?.response?.data?.error || err?.response?.data?.message || "L'action a échoué. Vérifiez votre connexion et réessayez.";
+export const errorText = (err) => err?.response?.data?.error || err?.response?.data?.message || t("L'action a échoué. Vérifiez votre connexion et réessayez.");
 
 export const REASON_LABELS = {
-  fake: "Faux événement",
-  scam: "Arnaque ou demande d'argent suspecte",
-  wrong_info: "Informations fausses (date, lieu, prix)",
-  inappropriate: "Contenu choquant ou interdit",
-  other: "Autre raison",
+  fake: t("Faux événement"),
+  scam: t("Arnaque ou demande d'argent suspecte"),
+  wrong_info: t("Informations fausses (date, lieu, prix)"),
+  inappropriate: t("Contenu choquant ou interdit"),
+  other: t("Autre raison"),
 };

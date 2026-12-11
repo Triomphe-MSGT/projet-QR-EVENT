@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { getStoredTheme, setTheme } from "./theme";
+import { t } from "@/i18n";
 
 const OPTIONS = [
-  { value: "system", label: "Comme le téléphone", icon: Monitor },
-  { value: "light", label: "Clair", icon: Sun },
-  { value: "dark", label: "Sombre", icon: Moon },
+  { value: "system", label: t("Comme le téléphone"), icon: Monitor },
+  { value: "light", label: t("Clair"), icon: Sun },
+  { value: "dark", label: t("Sombre"), icon: Moon },
 ];
 
 /** Choix du thème (Paramètres), à la manière de WhatsApp. */
@@ -17,7 +18,7 @@ const ThemeSetting = () => {
   };
   return (
     <fieldset>
-      <legend className="sr-only">Thème</legend>
+      <legend className="sr-only">{t("Thème")}</legend>
       <ul className="divide-y divide-ink-100 overflow-hidden rounded-2xl border border-ink-100 bg-surface">
         {OPTIONS.map(({ value, label, icon: Icon }) => {
           const active = theme === value;

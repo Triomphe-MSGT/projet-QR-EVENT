@@ -1,9 +1,10 @@
 import { CATEGORY_ICONS } from "./categoryIcons";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 /** Grille de choix d'icône pour une catégorie. */
 const IconPicker = ({ value, onChange }) => (
-  <div role="radiogroup" aria-label="Icône" className="grid grid-cols-6 gap-2 sm:grid-cols-7">
+  <div role="radiogroup" aria-label={t("Icône")} className="grid grid-cols-6 gap-2 sm:grid-cols-7">
     {Object.entries(CATEGORY_ICONS).map(([name, { icon: Icon, label }]) => (
       <button
         key={name}

@@ -1,6 +1,7 @@
 import { CalendarPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { eventEnd, eventStart, isOnlineOnly } from "../events/utils/eventTime";
+import { t } from "@/i18n";
 
 const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -51,10 +52,10 @@ const AddToCalendar = ({ event, pageUrl, className = "" }) => {
   return (
     <div className={`flex flex-wrap gap-2 ${className}`}>
       <Button asChild variant="outline" size="sm">
-        <a href={google} target="_blank" rel="noopener noreferrer"><CalendarPlus /> Google Agenda</a>
+        <a href={google} target="_blank" rel="noopener noreferrer"><CalendarPlus />{" "}{t("Google Agenda")}</a>
       </Button>
       <Button type="button" variant="outline" size="sm" onClick={downloadIcs}>
-        <CalendarPlus /> Agenda du téléphone
+        <CalendarPlus />{" "}{t("Agenda du téléphone")}
       </Button>
     </div>
   );

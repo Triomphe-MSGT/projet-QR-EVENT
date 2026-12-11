@@ -34,6 +34,7 @@ import { contactRelayOrganizer, joinEvent, recordInterest, regenerateInviteToken
 import { useGoBack } from "../../../components/layout/Navbar";
 import { isOrganizerUnknown, organizerLabel, relayContactOf } from "../utils/relayContact";
 import { useQueryClient } from "@tanstack/react-query";
+import { t } from "@/i18n";
 
 // La carte (Leaflet) est chargée seulement quand elle s'affiche
 const LocalisationCart = lazy(() => import("./Localisationcart"));
@@ -61,27 +62,27 @@ const needsInvitation = (event) =>
 const ticketStateOf = (event, justRegistered) => {
   const viewer = event.viewer || {};
   if (viewer.registered || justRegistered) {
-    return { kind: "registered", label: isOnlineOnly(event) ? "Mon accès" : "Voir mon billet" };
+    return { kind: "registered", label: isOnlineOnly(event) ? t("Mon accès") : t("Voir mon billet") };
   }
-  if (isEventPast(event)) return { kind: "past", label: "Événement terminé" };
-  if (viewer.isOrganizer) return { kind: "organizer", label: "Vous organisez" };
+  if (isEventPast(event)) return { kind: "past", label: t("Événement terminé") };
+  if (viewer.isOrganizer) return { kind: "organizer", label: t("Vous organisez") };
   if (needsInvitation(event)) {
-    if (viewer.invitationStatus === "requested") return { kind: "pending", label: "Demande envoyée" };
-    if (viewer.invitationStatus === "invited") return { kind: "pending", label: "Vous êtes invité(e)" };
-    return { kind: "invite", label: "Demander une invitation" };
+    if (viewer.invitationStatus === "requested") return { kind: "pending", label: t("Demande envoyée") };
+    if (viewer.invitationStatus === "invited") return { kind: "pending", label: t("Vous êtes invité(e)") };
+    return { kind: "invite", label: t("Demander une invitation") };
   }
-  if (event.placesLeft === 0) return { kind: "full", label: "Complet" };
-  return { kind: "open", label: event.price ? "Réserver" : "S'inscrire" };
+  if (event.placesLeft === 0) return { kind: "full", label: t("Complet") };
+  return { kind: "open", label: event.price ? t("Réserver") : t("S'inscrire") };
 };
 
 /** « 10:00 (Douala) · 10:00 à Paris » */
 const timeLine = (event) => {
   const start = eventStart(event);
-  if (!event.time || !start) return "Heure à confirmer";
-  const t = formatTimes(start);
+  if (!event.time || !start) return t("Heure à confirmer");
+  const times = formatTimes(start);
   const range = event.endTime ? ` – ${event.endTime}` : "";
-  const prefix = isMultiDay(event) ? "Chaque jour, " : "";
-  return `${prefix}${t.douala}${range} (heure du Cameroun)${t.local ? ` · ${t.local} à ${t.localCity}` : ""}`;
+  const prefix = isMultiDay(event) ? t("Chaque jour, ") : "";
+  return t("{0}{1}{2} (heure du Cameroun){3}", prefix, times.douala, range, times.local ? ` · ${times.local} à ${times.localCity}` : "");
 };
 
 /**
@@ -126,7 +127,7 @@ const EventDetails = ({ event, inviteKey }) => {
     } catch (err) {
       if (err.response?.status === 409) return setMailState("sent");
       setMailState("idle");
-      alert(err.response?.data?.error || err.response?.data?.message || "Le message n'a pas pu être envoyé.");
+      alert(err.response?.data?.error || err.response?.data?.message || t("Le message n'a pas pu être envoyé."));
     }
     return undefined;
   };
@@ -196,7 +197,7 @@ const EventDetails = ({ event, inviteKey }) => {
       window.location.assign(result.paymentUrl);
     } catch (err) {
       setPaying(false);
-      alert(`Paiement impossible : ${err.response?.data?.error || err.message}`);
+      alert(t("Paiement impossible : {0}", err.response?.data?.error || err.message));
     }
   };
 
@@ -210,7 +211,7 @@ const EventDetails = ({ event, inviteKey }) => {
               setFormOpen(false);
               setTicketQr(data?.qrCode || "ok");
             },
-            onError: (err) => alert(`Inscription impossible : ${err.response?.data?.error || err.message}`),
+            onError: (err) => alert(t("Inscription impossible : {0}", err.response?.data?.error || err.message)),
           }
         );
 
@@ -219,7 +220,7 @@ const EventDetails = ({ event, inviteKey }) => {
       if (navigator.share) await navigator.share({ title, text: event.description, url: shareUrl });
       else {
         await navigator.clipboard.writeText(shareUrl);
-        alert("Lien copié !");
+        alert(t("Lien copié !"));
       }
     } catch {
       /* partage annulé */
@@ -227,7 +228,7 @@ const EventDetails = ({ event, inviteKey }) => {
   };
 
   const renewLink = async () => {
-    if (!window.confirm("Créer un nouveau lien d'invitation ? L'ancien lien ne fonctionnera plus.")) return;
+    if (!window.confirm(t("Créer un nouveau lien d'invitation ? L'ancien lien ne fonctionnera plus."))) return;
     try {
       await regenerateInviteToken(getEventId(event));
       queryClient.invalidateQueries({ queryKey: ["event"] });
@@ -243,7 +244,7 @@ const EventDetails = ({ event, inviteKey }) => {
       return (
         <Button type="button" size="lg" className={extra} onClick={contactByMail} disabled={mailState !== "idle"} variant={mailState === "sent" ? "secondary" : "default"}>
           {mailState === "sent" ? <Check /> : <Mail />}
-          {mailState === "sent" ? "Message envoyé" : mailState === "sending" ? "Envoi…" : "Je suis intéressé(e)"}
+          {mailState === "sent" ? t("Message envoyé") : mailState === "sending" ? t("Envoi…") : t("Je suis intéressé(e)")}
         </Button>
       );
     }
@@ -251,7 +252,7 @@ const EventDetails = ({ event, inviteKey }) => {
     return (
       <Button asChild size="lg" className={extra}>
         <a href={relayContact.url} target="_blank" rel="noopener noreferrer" onClick={markInterest}>
-          {relayContact.kind === "whatsapp" ? <MessageCircle /> : <ExternalLink />} Je suis intéressé(e)
+          {relayContact.kind === "whatsapp" ? <MessageCircle /> : <ExternalLink />}{" "}{t("Je suis intéressé(e)")}
         </a>
       </Button>
     );
@@ -275,16 +276,16 @@ const EventDetails = ({ event, inviteKey }) => {
     );
 
   const placesNote =
-    event.placesLeft === 0 ? "Complet" : event.placesLeft != null && event.placesLeft <= FEW_PLACES ? `Plus que ${event.placesLeft} place${event.placesLeft > 1 ? "s" : ""}` : null;
+    event.placesLeft === 0 ? t("Complet") : event.placesLeft != null && event.placesLeft <= FEW_PLACES ? t("Plus que {0} place{1}", event.placesLeft, event.placesLeft > 1 ? "s" : "") : null;
 
-  const formatLabel = isOnlineOnly(event) ? "En ligne" : isHybrid(event) ? "Sur place et en ligne" : null;
+  const formatLabel = isOnlineOnly(event) ? t("En ligne") : isHybrid(event) ? t("Sur place et en ligne") : null;
 
   return (
     <>
       <div className="md:page md:pt-8">
         {/* Retour (web) */}
         <Button type="button" onClick={goBack} variant="ghost" className="-ml-3 mb-4 hidden md:inline-flex">
-          <ArrowLeft className="h-4 w-4" /> Retour
+          <ArrowLeft className="h-4 w-4" />{" "}{t("Retour")}
         </Button>
 
         <div className="md:grid md:grid-cols-[1fr_360px] md:gap-10 lg:gap-14">
@@ -297,22 +298,22 @@ const EventDetails = ({ event, inviteKey }) => {
               {posterSrc && (
                 <button
                   type="button"
-                  aria-label="Voir l'affiche en grand"
+                  aria-label={t("Voir l'affiche en grand")}
                   onClick={() => setPosterOpen(true)}
                   className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/70"
                 />
               )}
               <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-4 md:justify-end md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
-                <button type="button" aria-label="Retour" onClick={goBack} className="glass-icon pointer-events-auto md:hidden">
+                <button type="button" aria-label={t("Retour")} onClick={goBack} className="glass-icon pointer-events-auto md:hidden">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
                 <div className="pointer-events-auto flex gap-2">
                   {posterSrc && (
-                    <button type="button" aria-label="Agrandir l'affiche" onClick={() => setPosterOpen(true)} className="glass-icon">
+                    <button type="button" aria-label={t("Agrandir l'affiche")} onClick={() => setPosterOpen(true)} className="glass-icon">
                       <Maximize2 className="h-[18px] w-[18px]" />
                     </button>
                   )}
-                  <button type="button" aria-label="Partager" onClick={share} className="glass-icon">
+                  <button type="button" aria-label={t("Partager")} onClick={share} className="glass-icon">
                     <Share2 className="h-[18px] w-[18px]" />
                   </button>
                   <LikeButton event={event} eventId={getEventId(event)} variant="glass" />
@@ -333,14 +334,14 @@ const EventDetails = ({ event, inviteKey }) => {
                     </span>
                   )}
                   {event.visibility === "private" && (
-                    <span className="badge badge-glass"><Lock className="h-3.5 w-3.5" /> Sur invitation</span>
+                    <span className="badge badge-glass"><Lock className="h-3.5 w-3.5" />{" "}{t("Sur invitation")}</span>
                   )}
-                  {relayed && <span className="badge badge-glass"><Megaphone className="h-3.5 w-3.5" /> Relayé par QR-Event</span>}
+                  {relayed && <span className="badge badge-glass"><Megaphone className="h-3.5 w-3.5" />{" "}{t("Relayé par QR-Event")}</span>}
                 </div>
                 <h1 className="mt-3 text-[32px] font-extrabold leading-[1.05] text-white sm:text-5xl">{title}</h1>
                 <p className="mt-2 text-white/80">{formatEventLongDate(event)}{event.time ? ` · ${event.time}` : ""}</p>
                 {event.imageSource === "announce" && (
-                  <p className="mt-1 text-xs text-white/60">Image : annonce publique de l'organisateur</p>
+                  <p className="mt-1 text-xs text-white/60">{t("Image : annonce publique de l'organisateur")}</p>
                 )}
               </div>
             </div>
@@ -350,20 +351,20 @@ const EventDetails = ({ event, inviteKey }) => {
               <div className="mt-6 space-y-4">
                 <InfoRow icon={CalendarDays} title={formatEventLongDate(event)} text={timeLine(event)} />
                 {venue && (
-                  <InfoRow icon={MapPin} title={event.city || "Lieu à confirmer"} text={[event.neighborhood, event.country].filter(Boolean).join(", ")} />
+                  <InfoRow icon={MapPin} title={event.city || t("Lieu à confirmer")} text={[event.neighborhood, event.country].filter(Boolean).join(", ")} />
                 )}
                 {online && (
                   <InfoRow
                     icon={Video}
-                    title={`En ligne${event.onlinePlatform ? ` · ${event.onlinePlatform}` : ""}`}
-                    text={viewer.registered ? "Rejoignez depuis votre téléphone ou votre ordinateur." : "Le lien de connexion est donné aux inscrits, 15 minutes avant le début."}
+                    title={t("En ligne{0}", event.onlinePlatform ? ` · ${event.onlinePlatform}` : "")}
+                    text={viewer.registered ? t("Rejoignez depuis votre téléphone ou votre ordinateur.") : t("Le lien de connexion est donné aux inscrits, 15 minutes avant le début.")}
                   />
                 )}
                 {(viewer.isOrganizer || placesNote) && (
                   <InfoRow
                     icon={Users}
-                    title={viewer.isOrganizer ? `${event.participantsCount || 0} inscrit${(event.participantsCount || 0) > 1 ? "s" : ""}${event.capacity ? ` sur ${event.capacity} places` : ""}` : placesNote}
-                    text={viewer.isOrganizer ? "Visible par l'organisateur uniquement" : undefined}
+                    title={viewer.isOrganizer ? t("{0} inscrit{1}", event.participantsCount || 0, (event.participantsCount || 0) > 1 ? "s" : "") + (event.capacity ? t(" sur {0} places", event.capacity) : "") : placesNote}
+                    text={viewer.isOrganizer ? t("Visible par l'organisateur uniquement") : undefined}
                   />
                 )}
               </div>
@@ -371,27 +372,27 @@ const EventDetails = ({ event, inviteKey }) => {
               {/* Espace organisateur */}
               {viewer.isOrganizer && (
                 <section className="card mt-6 space-y-4 p-5">
-                  <p className="font-semibold">Vous organisez cet événement</p>
+                  <p className="font-semibold">{t("Vous organisez cet événement")}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button asChild variant="outline" size="sm"><Link to={`/createevent?edit=${getEventId(event)}`}><Pencil /> Modifier</Link></Button>
+                    <Button asChild variant="outline" size="sm"><Link to={`/createevent?edit=${getEventId(event)}`}><Pencil />{" "}{t("Modifier")}</Link></Button>
                     {event.visibility === "private" && (
-                      <Button asChild variant="outline" size="sm"><Link to={`/dashboard/events/${getEventId(event)}/invites`}><Users /> Invités et demandes</Link></Button>
+                      <Button asChild variant="outline" size="sm"><Link to={`/dashboard/events/${getEventId(event)}/invites`}><Users />{" "}{t("Invités et demandes")}</Link></Button>
                     )}
                     {viaWhatsapp && (
-                      <Button asChild variant="outline" size="sm"><Link to={`/dashboard/events/${getEventId(event)}/paiements`}><Wallet /> Paiements à valider</Link></Button>
+                      <Button asChild variant="outline" size="sm"><Link to={`/dashboard/events/${getEventId(event)}/paiements`}><Wallet />{" "}{t("Paiements à valider")}</Link></Button>
                     )}
                     {online && event.onlineLink && (
-                      <Button asChild variant="outline" size="sm"><a href={event.onlineLink} target="_blank" rel="noopener noreferrer"><Video /> Tester mon lien</a></Button>
+                      <Button asChild variant="outline" size="sm"><a href={event.onlineLink} target="_blank" rel="noopener noreferrer"><Video />{" "}{t("Tester mon lien")}</a></Button>
                     )}
                   </div>
                   {online && !event.onlineLink && (
-                    <p className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">Le lien de connexion n'est pas encore ajouté : vos inscrits ne pourront pas rejoindre.</p>
+                    <p className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">{t("Le lien de connexion n'est pas encore ajouté : vos inscrits ne pourront pas rejoindre.")}</p>
                   )}
                   {event.visibility === "private" && (
                     <div>
                       <p className="mb-2 flex items-center justify-between text-sm font-medium">
-                        <span className="flex items-center gap-1.5"><Link2 className="h-4 w-4" /> {event.privateAccess === "link" || !event.privateAccess ? "Lien d'invitation" : "Lien pour demander une invitation"}</span>
-                        <button type="button" onClick={renewLink} className="flex items-center gap-1 text-xs font-semibold text-coral hover:underline"><RefreshCw className="h-3.5 w-3.5" /> Changer le lien</button>
+                        <span className="flex items-center gap-1.5"><Link2 className="h-4 w-4" /> {event.privateAccess === "link" || !event.privateAccess ? t("Lien d'invitation") : t("Lien pour demander une invitation")}</span>
+                        <button type="button" onClick={renewLink} className="flex items-center gap-1 text-xs font-semibold text-coral hover:underline"><RefreshCw className="h-3.5 w-3.5" />{" "}{t("Changer le lien")}</button>
                       </p>
                       <ShareLink url={shareUrl} title={title} />
                     </div>
@@ -407,49 +408,49 @@ const EventDetails = ({ event, inviteKey }) => {
               )}
               {online && viewer.invitationToken && (
                 <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
-                  <p className="font-semibold">Vous êtes invité(e)</p>
-                  <p className="mt-1 text-sm text-ink-500">Votre accès (billet et bouton « Rejoindre ») est sur votre page d'invitation.</p>
-                  <Button asChild className="mt-3 w-full"><Link to={`/i/${viewer.invitationToken}`}>Ouvrir mon invitation</Link></Button>
+                  <p className="font-semibold">{t("Vous êtes invité(e)")}</p>
+                  <p className="mt-1 text-sm text-ink-500">{t("Votre accès (billet et bouton « Rejoindre ») est sur votre page d'invitation.")}</p>
+                  <Button asChild className="mt-3 w-full"><Link to={`/i/${viewer.invitationToken}`}>{t("Ouvrir mon invitation")}</Link></Button>
                 </section>
               )}
 
               {/* Événement relayé : explication, contact WhatsApp, source */}
               {relayed && (
                 <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
-                  <p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-coral" /> Événement relayé par QR-Event</p>
+                  <p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-coral" />{" "}{t("Événement relayé par QR-Event")}</p>
                   <p className="mt-1 text-sm text-ink-600">
                     {organizerUnknown
-                      ? "L'organisateur n'est pas précisé dans l'annonce : vérifiez les informations avant de payer. "
-                      : `${event.externalOrganizer?.name || "L'organisateur"} n'est pas encore sur QR-Event : billets et inscriptions se font auprès de lui. `}
-                    {organizerUnknown && relayContact?.kind === "link" ? "« Je suis intéressé(e) » ouvre l'annonce d'origine." : relayContact?.kind === "whatsapp"
-                      ? "« Je suis intéressé(e) » ouvre WhatsApp avec un message prêt à lui envoyer."
+                      ? t("L'organisateur n'est pas précisé dans l'annonce : vérifiez les informations avant de payer. ")
+                      : t("{0} n'est pas encore sur QR-Event : billets et inscriptions se font auprès de lui. ", event.externalOrganizer?.name || "L'organisateur")}
+                    {organizerUnknown && relayContact?.kind === "link" ? t("« Je suis intéressé(e) » ouvre l'annonce d'origine.") : relayContact?.kind === "whatsapp"
+                      ? t("« Je suis intéressé(e) » ouvre WhatsApp avec un message prêt à lui envoyer.")
                       : relayContact?.kind === "email"
-                        ? "« Je suis intéressé(e) » lui envoie un e-mail de votre part ; il vous répondra directement."
-                        : "« Je suis intéressé(e) » ouvre son annonce, et il est informé de votre intérêt."}
+                        ? t("« Je suis intéressé(e) » lui envoie un e-mail de votre part ; il vous répondra directement.")
+                        : t("« Je suis intéressé(e) » ouvre son annonce, et il est informé de votre intérêt.")}
                   </p>
                   {interestCount > 0 && (
-                    <p className="mt-2 text-sm font-semibold text-coral">{interestCount} personne{interestCount > 1 ? "s" : ""} intéressée{interestCount > 1 ? "s" : ""}</p>
+                    <p className="mt-2 text-sm font-semibold text-coral">{interestCount} personne{interestCount > 1 ? "s" : ""}{" "}{t("intéressée")}{interestCount > 1 ? "s" : ""}</p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
                     {mainButton()}
                     {relayContact?.kind !== "link" && event.externalUrl && (
                       <Button asChild variant="outline" size="lg">
                         <a href={event.externalUrl} target="_blank" rel="noopener noreferrer" onClick={markInterest}>
-                          <ExternalLink /> Voir l'annonce
+                          <ExternalLink />{" "}{t("Voir l'annonce")}
                         </a>
                       </Button>
                     )}
                   </div>
                   {event.sourceUrl && event.sourceUrl !== event.externalUrl && (
                     <p className="mt-3 text-xs text-ink-400">
-                      Source : <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{(() => { try { return new URL(event.sourceUrl).hostname; } catch { return event.sourceUrl; } })()}</a>
+                      {t("Source :")}{" "}<a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">{(() => { try { return new URL(event.sourceUrl).hostname; } catch { return event.sourceUrl; } })()}</a>
                     </p>
                   )}
                 </section>
               )}
 
               {viewer.isOrganizer && event.hidden && (
-                <p role="status" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-700">Cet événement est masqué : le public ne peut plus le voir ni s'y inscrire. Contactez QR-Event pour en savoir plus.</p>
+                <p role="status" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{t("Cet événement est masqué : le public ne peut plus le voir ni s'y inscrire. Contactez QR-Event pour en savoir plus.")}</p>
               )}
 
               {/* Organisateur */}
@@ -458,26 +459,26 @@ const EventDetails = ({ event, inviteKey }) => {
                   {organizerUnknown ? "?" : organizerName.charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-ink-500">{relayed ? "Événement relayé" : "Organisé par"}</p>
+                  <p className="text-xs text-ink-500">{relayed ? t("Événement relayé") : t("Organisé par")}</p>
                   <p className="flex items-center gap-1 truncate font-semibold">
                     {organizerName}
-                    {event.organizerVerified && !relayed && <span className="flex shrink-0 items-center gap-1 text-xs text-coral"><BadgeCheck className="h-4 w-4" /> Vérifié</span>}
+                    {event.organizerVerified && !relayed && <span className="flex shrink-0 items-center gap-1 text-xs text-coral"><BadgeCheck className="h-4 w-4" />{" "}{t("Vérifié")}</span>}
                   </p>
                 </div>
-                {organizerCount > 0 && <span className="text-xs text-ink-500">{organizerCount} événement{organizerCount > 1 ? "s" : ""}</span>}
+                {organizerCount > 0 && <span className="text-xs text-ink-500">{organizerCount}{" "}{t("événement")}{organizerCount > 1 ? "s" : ""}</span>}
               </div>
 
               {/* Description */}
               <section className="mt-8">
-                <h2 className="section-title">À propos</h2>
-                <p className="mt-3 whitespace-pre-line leading-relaxed text-ink-700">{event.description || "Aucune description."}</p>
+                <h2 className="section-title">{t("À propos")}</h2>
+                <p className="mt-3 whitespace-pre-line leading-relaxed text-ink-700">{event.description || t("Aucune description.")}</p>
                 {event.videoUrl && <EventVideo src={event.videoUrl} poster={resolveMediaUrl(getEventCover(event))} title={title} className="mt-5" />}
               </section>
 
               {/* Agenda */}
               {!isEventPast(event) && (
                 <section className="mt-8">
-                  <h2 className="section-title">Ne pas oublier</h2>
+                  <h2 className="section-title">{t("Ne pas oublier")}</h2>
                   <AddToCalendar event={event} pageUrl={pageUrl} className="mt-3" />
                 </section>
               )}
@@ -485,8 +486,8 @@ const EventDetails = ({ event, inviteKey }) => {
               {/* Lieu */}
               {venue && (
                 <section className="mt-8">
-                  <h2 className="section-title">Lieu</h2>
-                  <p className="mt-1 text-sm text-ink-500">{location.address || "Adresse à confirmer"}</p>
+                  <h2 className="section-title">{t("Lieu")}</h2>
+                  <p className="mt-1 text-sm text-ink-500">{location.address || t("Adresse à confirmer")}</p>
                   <div className="relative z-0 mt-3 h-56 overflow-hidden rounded-3xl bg-ink-100 sm:h-72">
                     {location.coords ? (
                       <Suspense fallback={null}>
@@ -495,7 +496,7 @@ const EventDetails = ({ event, inviteKey }) => {
                     ) : (
                       <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-ink-500">
                         <MapPinOff className="h-6 w-6" />
-                        {location.loading ? "Chargement de la carte…" : location.error}
+                        {location.loading ? t("Chargement de la carte…") : location.error}
                       </div>
                     )}
                   </div>
@@ -509,31 +510,31 @@ const EventDetails = ({ event, inviteKey }) => {
           <aside className="hidden md:block">
             <div className="card sticky top-24 space-y-5 p-6 shadow-lift">
               <div>
-                <p className="text-sm text-ink-500">Prix</p>
+                <p className="text-sm text-ink-500">{t("Prix")}</p>
                 <p className="font-display text-3xl font-extrabold">{priceLabelOf(event)}</p>
                 {placesNote && <p className={`mt-1 text-sm font-semibold ${event.placesLeft === 0 ? "text-red-600" : "text-coral"}`}>{placesNote}</p>}
               </div>
               <div className="space-y-2 text-sm text-ink-700">
                 <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-ink-400" /> {formatEventLongDate(event)}</p>
-                <p className="flex items-center gap-2"><Clock className="h-4 w-4 text-ink-400" /> {event.time ? `${event.time}${event.endTime ? ` – ${event.endTime}` : ""}` : "Heure à confirmer"}</p>
+                <p className="flex items-center gap-2"><Clock className="h-4 w-4 text-ink-400" /> {event.time ? `${event.time}${event.endTime ? ` – ${event.endTime}` : ""}` : t("Heure à confirmer")}</p>
                 <p className="flex items-center gap-2">
                   {online && !venue ? <Video className="h-4 w-4 text-ink-400" /> : <MapPin className="h-4 w-4 text-ink-400" />}
-                  {isOnlineOnly(event) ? `En ligne${event.onlinePlatform ? ` · ${event.onlinePlatform}` : ""}` : isHybrid(event) ? `${event.city} + en ligne` : event.city}
+                  {isOnlineOnly(event) ? t("En ligne{0}", event.onlinePlatform ? ` · ${event.onlinePlatform}` : "") : isHybrid(event) ? t("{0} + en ligne", event.city) : event.city}
                 </p>
               </div>
               {mainButton("w-full")}
               <p className="text-center text-xs text-ink-500">
                 {relayed
-                  ? organizerUnknown ? "Billets et inscriptions sur l'annonce d'origine." : "Billets et inscriptions sur le site de l'organisateur. Il est informé de votre intérêt."
+                  ? organizerUnknown ? t("Billets et inscriptions sur l'annonce d'origine.") : t("Billets et inscriptions sur le site de l'organisateur. Il est informé de votre intérêt.")
                   : ticket.kind === "invite"
-                  ? "Événement sur invitation : l'organisateur valide chaque demande."
+                  ? t("Événement sur invitation : l'organisateur valide chaque demande.")
                   : isOnlineOnly(event)
-                    ? "Bouton « Rejoindre » disponible 15 minutes avant le début."
+                    ? t("Bouton « Rejoindre » disponible 15 minutes avant le début.")
                     : isPaid
                       ? viaWhatsapp
-                        ? "Paiement à l'organisateur, convenu sur WhatsApp. Billet QR envoyé dès qu'il valide."
-                        : "Paiement MTN MoMo, Orange Money ou carte. Billet QR envoyé dès le paiement confirmé."
-                      : "Billet QR envoyé immédiatement, à présenter à l'entrée."}
+                        ? t("Paiement à l'organisateur, convenu sur WhatsApp. Billet QR envoyé dès qu'il valide.")
+                        : t("Paiement MTN MoMo, Orange Money ou carte. Billet QR envoyé dès le paiement confirmé.")
+                      : t("Billet QR envoyé immédiatement, à présenter à l'entrée.")}
               </p>
             </div>
           </aside>
@@ -543,12 +544,12 @@ const EventDetails = ({ event, inviteKey }) => {
         <section className="page mt-12 md:px-0">
           <div className="flex flex-col items-start gap-4 rounded-3xl bg-ink-50 p-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-display text-lg font-bold text-ink-900">D'autres sorties vous attendent</p>
-              <p className="mt-1 text-sm text-ink-600">Concerts, ateliers, festivals… près de chez vous, sur QR-Event.</p>
+              <p className="font-display text-lg font-bold text-ink-900">{t("D'autres sorties vous attendent")}</p>
+              <p className="mt-1 text-sm text-ink-600">{t("Concerts, ateliers, festivals… près de chez vous, sur QR-Event.")}</p>
             </div>
             <Button asChild size="lg" variant="secondary">
               <Link to="/events">
-                <Compass /> Voir plus d'événements
+                <Compass />{" "}{t("Voir plus d'événements")}
               </Link>
             </Button>
           </div>
@@ -557,7 +558,7 @@ const EventDetails = ({ event, inviteKey }) => {
         {/* Similaires */}
         {similar.length > 0 && (
           <section className="page mt-12 md:px-0">
-            <SectionHeader title="Dans la même catégorie" />
+            <SectionHeader title={t("Dans la même catégorie")} />
             <HorizontalRail>
               {similar.map((e) => (
                 <RailItem key={getEventId(e)}>
@@ -573,7 +574,7 @@ const EventDetails = ({ event, inviteKey }) => {
       <div className="fixed inset-x-3 z-40 rounded-full border border-white/60 bg-surface/85 py-2 pl-5 pr-2 shadow-float backdrop-blur-xl md:hidden" style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="font-display text-lg font-extrabold leading-tight">{placesNote === "Complet" ? "Complet" : priceLabelOf(event)}</p>
+            <p className="font-display text-lg font-extrabold leading-tight">{event.placesLeft === 0 ? t("Complet") : priceLabelOf(event)}</p>
             <p className="text-xs text-ink-500">{formatEventWhen(event)}</p>
           </div>
           {mainButton("min-w-[150px]")}
@@ -595,20 +596,20 @@ const EventDetails = ({ event, inviteKey }) => {
 
       <RequestInvitationModal open={requestOpen} onClose={() => setRequestOpen(false)} event={event} inviteKey={inviteKey} user={user} />
 
-      <Modal open={!!ticketQr && ticketQr !== "seen"} onClose={() => setTicketQr("seen")} title="Inscription confirmée" size="sm">
+      <Modal open={!!ticketQr && ticketQr !== "seen"} onClose={() => setTicketQr("seen")} title={t("Inscription confirmée")} size="sm">
         <div className="flex flex-col items-center text-center">
           {ticketQr && ticketQr.startsWith?.("data:image") && (
             <>
-              <TicketVisual event={event} qrImage={ticketQr} holder={user?.nom || user?.name} label="Participant" />
-              <TicketActions ticket={{ event, qrImage: ticketQr, holder: user?.nom || user?.name, label: "Participant" }} shareLabel="Partager" />
+              <TicketVisual event={event} qrImage={ticketQr} holder={user?.nom || user?.name} label={t("Participant")} />
+              <TicketActions ticket={{ event, qrImage: ticketQr, holder: user?.nom || user?.name, label: t("Participant") }} shareLabel={t("Partager")} />
             </>
           )}
           <p className="mt-3 text-sm text-ink-500">
             {isOnlineOnly(event)
-              ? "Vous êtes inscrit. Le bouton « Rejoindre » apparaîtra sur cette page et dans « Billets » 15 minutes avant le début. Vous recevrez aussi un rappel."
-              : "Présentez ce QR code à l'entrée. Il reste disponible dans l'onglet « Billets »."}
+              ? t("Vous êtes inscrit. Le bouton « Rejoindre » apparaîtra sur cette page et dans « Billets » 15 minutes avant le début. Vous recevrez aussi un rappel.")
+              : t("Présentez ce QR code à l'entrée. Il reste disponible dans l'onglet « Billets ».")}
           </p>
-          <Button asChild className="mt-5 w-full"><Link to="/my-qrcodes">Voir mes billets</Link></Button>
+          <Button asChild className="mt-5 w-full"><Link to="/my-qrcodes">{t("Voir mes billets")}</Link></Button>
         </div>
       </Modal>
     </>

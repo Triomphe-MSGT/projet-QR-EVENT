@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bookmark, ThumbsUp } from "lucide-react";
 import { toggleLikeEvent, toggleSaveEvent } from "../../../services/eventService";
+import { t } from "@/i18n";
 
 /**
  * Réaction à bascule avec réponse immédiate (l'écran change tout de suite,
@@ -58,7 +59,7 @@ export const LikeButton = ({ event, eventId, variant = "plain", className = "" }
       type="button"
       onClick={toggle}
       aria-pressed={active}
-      aria-label={active ? `Ne plus aimer (${count} J'aime)` : `J'aime (${count})`}
+      aria-label={active ? t("Ne plus aimer ({0} J'aime)", count) : t("J'aime ({0})", count)}
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition active:scale-95 ${
         glass ? "bg-black/35 text-white backdrop-blur" : active ? "text-coral" : "text-ink-700 hover:bg-ink-100"
       } ${className}`}
@@ -84,8 +85,8 @@ export const SaveButton = ({ event, eventId, variant = "plain", className = "" }
       type="button"
       onClick={toggle}
       aria-pressed={active}
-      aria-label={active ? "Retirer des favoris" : "Ajouter aux favoris"}
-      title={active ? "Retirer des favoris" : "Ajouter aux favoris"}
+      aria-label={active ? t("Retirer des favoris") : t("Ajouter aux favoris")}
+      title={active ? t("Retirer des favoris") : t("Ajouter aux favoris")}
       className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
         glass ? "bg-black/35 text-white backdrop-blur" : "text-ink-700 hover:bg-ink-100"
       } ${className}`}

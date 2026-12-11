@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 /**
  * Informations publiques du site, utilisées par le pied de page, la page Contact
  * et les pages légales.
@@ -24,9 +25,9 @@ export const whatsappLink = (text = "") =>
 
 /** Pages légales et contact (pied de page, aide). Les contenus sont dans pages/public/LegalPage.jsx. */
 export const LEGAL_LINKS = [
-  { to: "/a-propos", label: "À propos" },
-  { to: "/mentions-legales", label: "Mentions légales" },
-  { to: "/cgu", label: "Conditions d'utilisation" },
-  { to: "/confidentialite", label: "Politique de confidentialité" },
-  { to: "/contact", label: "Nous contacter" },
+  { to: "/a-propos", label: t("À propos") },
+  { to: "/mentions-legales", label: t("Mentions légales") },
+  { to: "/cgu", label: t("Conditions d'utilisation") },
+  { to: "/confidentialite", label: t("Politique de confidentialité") },
+  { to: "/contact", label: t("Nous contacter") },
 ];

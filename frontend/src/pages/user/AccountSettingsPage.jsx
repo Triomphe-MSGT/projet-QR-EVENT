@@ -7,6 +7,7 @@ import { isStrongPassword, PASSWORD_HINT } from "../../features/auth/password";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t } from "@/i18n";
 
 
 const Notice = ({ type, children }) =>
@@ -34,11 +35,11 @@ const AccountSettingsPage = () => {
       { oldPassword, newPassword },
       {
         onSuccess: () => {
-          setFeedback({ type: "success", message: "Mot de passe mis à jour." });
+          setFeedback({ type: "success", message: t("Mot de passe mis à jour.") });
           setOldPassword("");
           setNewPassword("");
         },
-        onError: (err) => setFeedback({ type: "error", message: err.response?.data?.error || "La mise à jour a échoué." }),
+        onError: (err) => setFeedback({ type: "error", message: err.response?.data?.error || t("La mise à jour a échoué.") }),
       }
     );
   };
@@ -47,30 +48,30 @@ const AccountSettingsPage = () => {
     if (confirmText !== "SUPPRIMER") return;
     deleteAccount.mutate(undefined, {
       onSuccess: () => navigate("/", { replace: true }),
-      onError: (err) => alert(err.response?.data?.error || "La suppression a échoué."),
+      onError: (err) => alert(err.response?.data?.error || t("La suppression a échoué.")),
     });
   };
 
   return (
-    <MainLayout title="Paramètres du compte">
+    <MainLayout title={t("Paramètres du compte")}>
       <div className="mx-auto max-w-xl">
         <Button type="button" onClick={() => navigate(-1)} variant="ghost" className="-ml-3 mb-2 hidden md:inline-flex">
-          <ArrowLeft className="h-4 w-4" /> Retour
+          <ArrowLeft className="h-4 w-4" />{" "}{t("Retour")}
         </Button>
-        <h1 className="page-title">Paramètres</h1>
+        <h1 className="page-title">{t("Paramètres")}</h1>
 
         <section className="card mt-6 p-5 sm:p-6">
-          <h2 className="text-base font-semibold">Mot de passe</h2>
+          <h2 className="text-base font-semibold">{t("Mot de passe")}</h2>
           <form onSubmit={submitPassword} className="mt-4 space-y-4">
             <div>
-              <Label htmlFor="old-pw">Mot de passe actuel</Label>
+              <Label htmlFor="old-pw">{t("Mot de passe actuel")}</Label>
               <Input id="old-pw" type={visible ? "text" : "password"} value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} autoComplete="current-password" required />
             </div>
             <div>
-              <Label htmlFor="new-pw">Nouveau mot de passe</Label>
+              <Label htmlFor="new-pw">{t("Nouveau mot de passe")}</Label>
               <div className="relative">
                 <Input id="new-pw" type={visible ? "text" : "password"} className="pr-11" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required />
-                <button type="button" aria-label={visible ? "Masquer" : "Afficher"} onClick={() => setVisible((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-ink-400">
+                <button type="button" aria-label={visible ? t("Masquer") : t("Afficher")} onClick={() => setVisible((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-ink-400">
                   {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
@@ -78,19 +79,19 @@ const AccountSettingsPage = () => {
             </div>
             <Notice type={feedback.type}>{feedback.message}</Notice>
             <Button type="submit" disabled={changePassword.isPending}>
-              {changePassword.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Mettre à jour"}
+              {changePassword.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Mettre à jour")}
             </Button>
           </form>
         </section>
 
         <section className="mt-6 rounded-2xl border border-red-200 p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-red-700">Supprimer le compte</h2>
-          <p className="mt-1 text-sm text-ink-600">Votre profil, vos billets et vos événements seront définitivement effacés.</p>
-          <label htmlFor="confirm-delete" className="label mt-4">Tapez <span className="font-mono font-semibold">SUPPRIMER</span> pour confirmer</label>
+          <h2 className="text-base font-semibold text-red-700">{t("Supprimer le compte")}</h2>
+          <p className="mt-1 text-sm text-ink-600">{t("Votre profil, vos billets et vos événements seront définitivement effacés.")}</p>
+          <label htmlFor="confirm-delete" className="label mt-4">{t("Tapez")}{" "}<span className="font-mono font-semibold">SUPPRIMER</span>{" "}{t("pour confirmer")}</label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input id="confirm-delete" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
             <Button type="button" onClick={removeAccount} disabled={confirmText !== "SUPPRIMER" || deleteAccount.isPending} variant="destructive" className="shrink-0">
-              {deleteAccount.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Supprimer"}
+              {deleteAccount.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Supprimer")}
             </Button>
           </div>
         </section>

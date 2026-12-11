@@ -12,6 +12,7 @@ import OrganizerEventList from "@/features/dashboard/components/OrganizerEventLi
 import { getDashboardStats, getMyOrganizedEvents } from "@/services/dashboardService";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { isEventPast } from "@/features/events/utils/eventFormat";
+import { t } from "@/i18n";
 
 /** Tableau de bord organisateur : chiffres clés, actions rapides, événements à venir / terminés. */
 const DashboardPage = () => {
@@ -31,33 +32,33 @@ const DashboardPage = () => {
   const create = () => navigate("/createevent");
 
   return (
-    <MainLayout title="Tableau de bord">
-      <p className="text-sm text-muted-foreground">Bonjour {(user?.nom || user?.name || "").split(" ")[0]}</p>
-      <h1 className="page-title">Tableau de bord</h1>
-      {user?.organizerVerified && <p className="mt-1 flex items-center gap-1 text-sm font-semibold text-coral"><BadgeCheck className="h-4 w-4" /> Organisateur vérifié</p>}
+    <MainLayout title={t("Tableau de bord")}>
+      <p className="text-sm text-muted-foreground">{t("Bonjour")}{" "}{(user?.nom || user?.name || "").split(" ")[0]}</p>
+      <h1 className="page-title">{t("Tableau de bord")}</h1>
+      {user?.organizerVerified && <p className="mt-1 flex items-center gap-1 text-sm font-semibold text-coral"><BadgeCheck className="h-4 w-4" />{" "}{t("Organisateur vérifié")}</p>}
 
       {loadingStats || loadingEvents ? (
         <Loading />
       ) : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard highlight title="Événements" value={stats?.totalEvents || 0} icon={CalendarDays} hint={`${upcoming.length} à venir`} />
-            <StatCard title="Inscriptions" value={registrations} icon={Users} hint="Tous événements" />
-            <StatCard title="Entrées validées" value={validated} icon={ShieldCheck} hint="Billets scannés" />
-            <StatCard title="Taux de présence" value={`${rate} %`} icon={ScanLine} hint="Validées / inscriptions" />
+            <StatCard highlight title={t("Événements")} value={stats?.totalEvents || 0} icon={CalendarDays} hint={t("{0} à venir", upcoming.length)} />
+            <StatCard title={t("Inscriptions")} value={registrations} icon={Users} hint={t("Tous événements")} />
+            <StatCard title={t("Entrées validées")} value={validated} icon={ShieldCheck} hint={t("Billets scannés")} />
+            <StatCard title={t("Taux de présence")} value={`${rate} %`} icon={ScanLine} hint={t("Validées / inscriptions")} />
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 sm:hidden">
-            <Button size="lg" onClick={create}><Plus /> Créer</Button>
-            <Button size="lg" variant="secondary" asChild><Link to="/scan"><ScanLine /> Scanner</Link></Button>
+            <Button size="lg" onClick={create}><Plus />{" "}{t("Créer")}</Button>
+            <Button size="lg" variant="secondary" asChild><Link to="/scan"><ScanLine />{" "}{t("Scanner")}</Link></Button>
           </div>
 
           <Tabs defaultValue="upcoming" className="mt-10">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="section-title">Mes événements</h2>
+              <h2 className="section-title">{t("Mes événements")}</h2>
               <TabsList>
-                <TabsTrigger value="upcoming">À venir</TabsTrigger>
-                <TabsTrigger value="past">Terminés</TabsTrigger>
+                <TabsTrigger value="upcoming">{t("À venir")}</TabsTrigger>
+                <TabsTrigger value="past">{t("Terminés")}</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="upcoming" className="mt-2">

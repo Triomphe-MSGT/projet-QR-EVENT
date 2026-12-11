@@ -1,5 +1,6 @@
 import api from "../slices/axiosInstance";
 import { saveAs } from "file-saver";
+import { t } from "@/i18n";
 
 export const getDashboardStats = async () => {
   try {
@@ -49,7 +50,7 @@ export const downloadEventReport = async (
   } catch (error) {
     console.error("Échec téléchargement du rapport:", error);
     // Gérer l'erreur (par exemple, afficher une notification)
-    alert("Impossible de télécharger le rapport.");
+    alert(t("Impossible de télécharger le rapport."));
   }
 };
 
@@ -76,7 +77,7 @@ export const downloadAdminReport = async (format = "csv") => {
     return { success: true };
   } catch (error) {
     console.error("Échec téléchargement du rapport admin:", error);
-    alert("Impossible de télécharger le rapport.");
+    alert(t("Impossible de télécharger le rapport."));
     return { success: false };
   }
 };

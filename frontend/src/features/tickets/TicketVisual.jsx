@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { resolveMediaUrl } from "@/utils/mediaUrl";
 import { formatEventLongDate } from "../events/utils/eventFormat";
 import { isOnlineOnly } from "../events/utils/eventTime";
+import { t } from "@/i18n";
 
 export const DEFAULT_TICKET_COLOR = "#FF4D3D";
 export const TICKET_COLORS = ["#FF4D3D", "#E5246B", "#7C3AED", "#2563EB", "#0F766E", "#15803D", "#B45309", "#111827"];
@@ -16,7 +17,7 @@ export const ticketDesignOf = (event = {}) => ({
 });
 
 const placeOf = (event) =>
-  isOnlineOnly(event) ? "En ligne" : [event.neighborhood, event.city].filter(Boolean).join(", ") || "";
+  isOnlineOnly(event) ? t("En ligne") : [event.neighborhood, event.city].filter(Boolean).join(", ") || "";
 
 const whenOf = (event) => `${formatEventLongDate(event)}${event.time ? ` · ${event.time}` : ""}`;
 
@@ -49,10 +50,10 @@ const TicketVisual = ({ event, qrImage, holder, label, design: override, classNa
       </div>
       <div className="flex flex-col items-center px-5 pb-5 pt-2 text-center">
         {qrImage ? (
-          <img src={qrImage} alt="QR code du billet" className="h-44 w-44" />
+          <img src={qrImage} alt={t("QR code du billet")} className="h-44 w-44" />
         ) : (
           <div className="flex h-24 w-full items-center justify-center gap-2 rounded-2xl bg-ink-50 text-sm text-ink-600">
-            <Video className="h-5 w-5" /> Accès en ligne : bouton « Rejoindre »
+            <Video className="h-5 w-5" />{" "}{t("Accès en ligne : bouton « Rejoindre »")}
           </div>
         )}
         {holder && <p className="mt-2 font-semibold">{holder}</p>}
@@ -187,7 +188,7 @@ export const renderTicketPng = async ({ event, qrImage, holder, label, design: o
   } else {
     ctx.fillStyle = "#3F3F46";
     ctx.font = font(40, 600);
-    ctx.fillText("Accès en ligne : bouton « Rejoindre »", W / 2, by + 60);
+    ctx.fillText(t("Accès en ligne : bouton « Rejoindre »"), W / 2, by + 60);
     by += 130;
   }
   ctx.fillStyle = "#111827";
@@ -232,7 +233,7 @@ export const shareTicket = async (props) => {
   const file = new File([blob], fileName(props.event, props.holder), { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: props.event.name, text: `Billet : ${props.event.name}` });
+      await navigator.share({ files: [file], title: props.event.name, text: t("Billet : {0}", props.event.name) });
       return;
     } catch {
       /* partage annulé : on télécharge */
@@ -242,7 +243,7 @@ export const shareTicket = async (props) => {
 };
 
 /** Boutons « Enregistrer l'image » et « Envoyer ». */
-export const TicketActions = ({ ticket, shareLabel = "Envoyer" }) => {
+export const TicketActions = ({ ticket, shareLabel = t("Envoyer") }) => {
   const [busy, setBusy] = useState(null);
   const run = (kind, fn) => async () => {
     setBusy(kind);
@@ -256,7 +257,7 @@ export const TicketActions = ({ ticket, shareLabel = "Envoyer" }) => {
   return (
     <div className="mt-3 flex w-full max-w-[340px] gap-2">
       <Button type="button" variant="outline" className="flex-1" onClick={run("dl", downloadTicket)} disabled={!!busy}>
-        {busy === "dl" ? <Loader2 className="animate-spin" /> : <Download />} Image
+        {busy === "dl" ? <Loader2 className="animate-spin" /> : <Download />}{" "}{t("Image")}
       </Button>
       {canShareFiles && (
         <Button type="button" className="flex-1" onClick={run("share", shareTicket)} disabled={!!busy}>

@@ -1,4 +1,5 @@
 import api from "../slices/axiosInstance";
+import { t } from "@/i18n";
 
 /** Session à enregistrer dans Redux après une connexion réussie. */
 const toSession = ({ token, user }) => ({
@@ -12,7 +13,7 @@ const toSession = ({ token, user }) => ({
  */
 const toAuthError = (err, fallback) => {
   const data = err.response?.data || {};
-  const error = new Error(err.response ? data.message || data.error || fallback : "Serveur injoignable. Vérifiez votre connexion.");
+  const error = new Error(err.response ? data.message || data.error || fallback : t("Serveur injoignable. Vérifiez votre connexion."));
   error.code = data.code;
   error.email = data.email;
   error.retryIn = data.retryIn;
@@ -26,7 +27,7 @@ const authService = {
       const res = await api.post(`/auth/login`, { email, password });
       return toSession(res.data);
     } catch (err) {
-      throw toAuthError(err, "Email ou mot de passe incorrect");
+      throw toAuthError(err, t("Email ou mot de passe incorrect"));
     }
   },
 
@@ -46,7 +47,7 @@ const authService = {
       const { data } = await api.post(`/auth/register`, formData);
       return { email: data.email, retryIn: data.retryIn };
     } catch (err) {
-      throw toAuthError(err, "Erreur lors de l'inscription");
+      throw toAuthError(err, t("Erreur lors de l'inscription"));
     }
   },
 
@@ -56,7 +57,7 @@ const authService = {
       const res = await api.post(`/auth/verify-email`, { email, code });
       return toSession(res.data);
     } catch (err) {
-      throw toAuthError(err, "Code incorrect");
+      throw toAuthError(err, t("Code incorrect"));
     }
   },
 
@@ -66,7 +67,7 @@ const authService = {
       const { data } = await api.post(`/auth/resend-code`, { email });
       return { retryIn: data.retryIn ?? 60 };
     } catch (err) {
-      throw toAuthError(err, "Impossible de renvoyer le code");
+      throw toAuthError(err, t("Impossible de renvoyer le code"));
     }
   },
 
@@ -78,7 +79,7 @@ const authService = {
       const res = await api.post(`/auth/google`, { token: googleToken });
       return { ...toSession(res.data), isNewAccount: Boolean(res.data.isNewAccount) };
     } catch (err) {
-      throw toAuthError(err, "Connexion Google impossible");
+      throw toAuthError(err, t("Connexion Google impossible"));
     }
   },
 };

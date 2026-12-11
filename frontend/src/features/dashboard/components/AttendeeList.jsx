@@ -4,8 +4,9 @@ import { CheckCircle2, Loader2, Search, Trash2, UserX } from "lucide-react";
 import Avatar from "../../../components/ui/Avatar";
 import { getAttendees } from "../../../services/eventService";
 import { Button } from "@/components/ui/button";
+import { t, LOCALE } from "@/i18n";
 
-const timeOf = (date) => (date ? new Date(date).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "");
+const timeOf = (date) => (date ? new Date(date).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : "");
 
 /**
  * Liste des inscrits, à la manière d'un répertoire WhatsApp :
@@ -28,19 +29,19 @@ const AttendeeList = ({ eventId, onRemove, removing }) => {
   }, [list, query, filter]);
 
   if (isLoading) return <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-ink-400" /></div>;
-  if (isError) return <p className="py-8 text-center text-sm text-red-700">Impossible de charger les inscrits.</p>;
+  if (isError) return <p className="py-8 text-center text-sm text-red-700">{t("Impossible de charger les inscrits.")}</p>;
   if (!list.length) {
     return (
       <div className="flex flex-col items-center py-10 text-center text-sm text-ink-500">
-        <UserX className="mb-2 h-6 w-6" /> Personne n'est encore inscrit.
+        <UserX className="mb-2 h-6 w-6" />{" "}{t("Personne n'est encore inscrit.")}
       </div>
     );
   }
 
   const tabs = [
-    ["all", `Tous (${list.length})`],
-    ["in", `Entrés (${checkedIn})`],
-    ["out", `Pas encore (${list.length - checkedIn})`],
+    ["all", t("Tous ({0})", list.length)],
+    ["in", t("Entrés ({0})", checkedIn)],
+    ["out", t("Pas encore ({0})", list.length - checkedIn)],
   ];
 
   return (
@@ -50,12 +51,12 @@ const AttendeeList = ({ eventId, onRemove, removing }) => {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Rechercher un inscrit"
-          aria-label="Rechercher un inscrit"
+          placeholder={t("Rechercher un inscrit")}
+          aria-label={t("Rechercher un inscrit")}
           className="h-10 w-full rounded-full bg-ink-100 pl-10 pr-4 text-sm text-ink-900 outline-none placeholder:text-ink-400 focus:ring-2 focus:ring-coral/40"
         />
       </div>
-      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto" role="tablist" aria-label="Filtrer les inscrits">
+      <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto" role="tablist" aria-label={t("Filtrer les inscrits")}>
         {tabs.map(([key, label]) => (
           <button
             key={key}
@@ -75,12 +76,12 @@ const AttendeeList = ({ eventId, onRemove, removing }) => {
           <li key={a.id} className="flex items-center gap-3 py-2">
             <Avatar user={a} size={48} />
             <div className="min-w-0 flex-1 border-b border-ink-100 py-2">
-              <p className="truncate text-[16px] font-medium text-ink-950">{a.nom || "Participant"}</p>
+              <p className="truncate text-[16px] font-medium text-ink-950">{a.nom || t("Participant")}</p>
               <p className={`flex items-center gap-1 text-[13px] ${a.checkedIn ? "text-emerald-700" : "text-ink-500"}`}>
                 {a.checkedIn ? (
-                  <><CheckCircle2 className="h-3.5 w-3.5" /> Entré{a.checkedInAt ? ` à ${timeOf(a.checkedInAt)}` : ""}</>
+                  <><CheckCircle2 className="h-3.5 w-3.5" />{" "}{t("Entré")}{a.checkedInAt ? t(" à {0}", timeOf(a.checkedInAt)) : ""}</>
                 ) : (
-                  "Inscrit, pas encore entré"
+                  t("Inscrit, pas encore entré")
                 )}
               </p>
             </div>
@@ -89,7 +90,7 @@ const AttendeeList = ({ eventId, onRemove, removing }) => {
                 variant="ghost"
                 size="icon"
                 type="button"
-                aria-label={`Retirer ${a.nom}`}
+                aria-label={t("Retirer {0}", a.nom)}
                 className="h-9 w-9 text-ink-400 hover:bg-red-50 hover:text-red-600"
                 disabled={removing}
                 onClick={() => onRemove(a.id, a.nom)}
@@ -99,7 +100,7 @@ const AttendeeList = ({ eventId, onRemove, removing }) => {
             )}
           </li>
         ))}
-        {!visible.length && <li className="py-8 text-center text-sm text-ink-500">Aucun résultat.</li>}
+        {!visible.length && <li className="py-8 text-center text-sm text-ink-500">{t("Aucun résultat.")}</li>}
       </ul>
     </div>
   );

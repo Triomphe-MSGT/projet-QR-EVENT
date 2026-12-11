@@ -4,6 +4,7 @@ import { useValidateQrCode } from "../../../hooks/useEvents";
 import { Loader2, CheckCircle, AlertTriangle, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { t } from "@/i18n";
 
 /**
  * Scanner de billets. Le contenu brut du QR (chiffré) est envoyé tel quel au serveur,
@@ -15,7 +16,7 @@ const QrScanner = ({ eventId, eventName }) => {
 
   const [feedback, setFeedback] = useState({
     status: "idle",
-    message: "Initialisation du scanner...",
+    message: t("Initialisation du scanner..."),
   });
 
   const feedbackRef = useRef(feedback);
@@ -42,13 +43,13 @@ const QrScanner = ({ eventId, eventName }) => {
 
       // Pause scan during validation
       scannerRef.current?.pause(true);
-      setFeedback({ status: "validating", message: "Validation du ticket..." });
+      setFeedback({ status: "validating", message: t("Validation du ticket...") });
 
       const qrCode = decodedText?.trim();
       if (!qrCode) {
         setFeedback({
           status: "error",
-          message: "QR code invalide ou vide.",
+          message: t("QR code invalide ou vide."),
         });
         return;
       }
@@ -60,14 +61,14 @@ const QrScanner = ({ eventId, eventName }) => {
           onSuccess: (res) => {
             setFeedback({
               status: "success",
-              message: res.participant?.nom || "Participant",
+              message: res.participant?.nom || t("Participant"),
             });
             // Do not restart scan automatically
           },
           onError: (err) => {
             setFeedback({
               status: "error",
-              message: err.response?.data?.error || err.message || "Erreur inconnue",
+              message: err.response?.data?.error || err.message || t("Erreur inconnue"),
             });
             // Do not restart scan automatically
           },
@@ -88,7 +89,7 @@ const QrScanner = ({ eventId, eventName }) => {
       scannerRef.current = html5QrcodeScanner;
       setFeedback({
         status: "scanning",
-        message: "Scanner un QR code pour valider le ticket...",
+        message: t("Scanner un QR code pour valider le ticket..."),
       });
     }, 500);
   }, [eventId, eventName, validateQrCode]);
@@ -116,7 +117,7 @@ const QrScanner = ({ eventId, eventName }) => {
     stopScanner();
     setFeedback({
       status: "idle",
-      message: "Préparation du scanner...",
+      message: t("Préparation du scanner..."),
     });
     setTimeout(() => {
       startScanner();
@@ -128,12 +129,12 @@ const QrScanner = ({ eventId, eventName }) => {
     const qrCode = new FormData(e.currentTarget).get("code")?.toString().trim();
     if (!qrCode) return;
     scannerRef.current?.pause(true);
-    setFeedback({ status: "validating", message: "Validation du billet…" });
+    setFeedback({ status: "validating", message: t("Validation du billet…") });
     validateQrCode(
       { qrCode, eventId, eventName },
       {
-        onSuccess: (res) => setFeedback({ status: "success", message: res.participant?.nom || "Participant" }),
-        onError: (err) => setFeedback({ status: "error", message: err.response?.data?.error || err.message || "Billet refusé" }),
+        onSuccess: (res) => setFeedback({ status: "success", message: res.participant?.nom || t("Participant") }),
+        onError: (err) => setFeedback({ status: "error", message: err.response?.data?.error || err.message || t("Billet refusé") }),
       }
     );
   };
@@ -147,7 +148,7 @@ const QrScanner = ({ eventId, eventName }) => {
         <div id="qr-reader-element" className="aspect-square w-full [&_button]:!rounded-lg [&_button]:!bg-white [&_button]:!px-3 [&_button]:!py-1.5 [&_button]:!text-sm [&_select]:!rounded-lg [&_span]:!text-white/80" />
         {feedback.status === "scanning" && (
           <span className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-white">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> Caméra active
+            <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />{" "}{t("Caméra active")}
           </span>
         )}
         {(done || feedback.status === "validating") && (
@@ -159,7 +160,7 @@ const QrScanner = ({ eventId, eventName }) => {
             ) : (
               <AlertTriangle className="h-16 w-16" />
             )}
-            <p className="mt-4 text-2xl font-bold text-white">{feedback.status === "validating" ? "Vérification…" : ok ? "Entrée validée" : "Billet refusé"}</p>
+            <p className="mt-4 text-2xl font-bold text-white">{feedback.status === "validating" ? t("Vérification…") : ok ? t("Entrée validée") : t("Billet refusé")}</p>
             {done && <p className="mt-1 text-white/90">{feedback.message}</p>}
           </div>
         )}
@@ -167,15 +168,15 @@ const QrScanner = ({ eventId, eventName }) => {
 
       {done ? (
         <Button type="button" onClick={handleNextScan} size="lg" className="w-full">
-          <ScanLine className="h-5 w-5" /> Scanner le billet suivant
+          <ScanLine className="h-5 w-5" />{" "}{t("Scanner le billet suivant")}
         </Button>
       ) : (
         <p className="text-center text-sm text-ink-500">{feedback.message}</p>
       )}
 
       <form onSubmit={validateManually} className="flex gap-2">
-        <Input name="code" aria-label="Contenu du QR code" placeholder="Ou coller le contenu du QR code" autoComplete="off" />
-        <Button type="submit" variant="secondary" className="shrink-0">Valider</Button>
+        <Input name="code" aria-label={t("Contenu du QR code")} placeholder={t("Ou coller le contenu du QR code")} autoComplete="off" />
+        <Button type="submit" variant="secondary" className="shrink-0">{t("Valider")}</Button>
       </form>
     </div>
   );

@@ -1,5 +1,6 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /** Ligne de liste d'administration : vignette, textes, boutons Modifier / Supprimer toujours visibles. */
 const AdminRow = ({ leading, title, subtitle, meta, onEdit, onDelete, deleting }) => (
@@ -11,12 +12,12 @@ const AdminRow = ({ leading, title, subtitle, meta, onEdit, onDelete, deleting }
     </div>
     {meta && <div className="hidden shrink-0 sm:block">{meta}</div>}
     {onEdit && (
-      <Button variant="ghost" size="icon" type="button" aria-label={`Modifier ${title}`} onClick={onEdit} className="h-9 w-9">
+      <Button variant="ghost" size="icon" type="button" aria-label={t("Modifier {0}", title)} onClick={onEdit} className="h-9 w-9">
         <Pencil className="h-4 w-4" />
       </Button>
     )}
     {onDelete && (
-      <Button variant="ghost" size="icon" type="button" aria-label={`Supprimer ${title}`} onClick={onDelete} disabled={deleting} className="h-9 w-9 hover:bg-red-50 hover:text-red-600">
+      <Button variant="ghost" size="icon" type="button" aria-label={t("Supprimer {0}", title)} onClick={onDelete} disabled={deleting} className="h-9 w-9 hover:bg-red-50 hover:text-red-600">
         <Trash2 className="h-4 w-4" />
       </Button>
     )}

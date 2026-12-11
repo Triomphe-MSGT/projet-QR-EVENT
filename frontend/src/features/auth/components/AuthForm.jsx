@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { t, LOCALE, lang } from "@/i18n";
 
 /** Logo « G » de Google (couleurs officielles), pour le bouton de l'application Android. */
 const GoogleMark = () => (
@@ -74,7 +75,7 @@ const AuthFormRegisterConnection = () => {
       goAfterAuth(data.user.role);
     } catch (err) {
       if (err.code === "EMAIL_NOT_VERIFIED") return goToVerification({ email: err.email || loginEmail, retryIn: err.retryIn });
-      setError(err.message || "Erreur lors de la connexion");
+      setError(err.message || t("Erreur lors de la connexion"));
     } finally {
       setLoading(false);
     }
@@ -85,7 +86,7 @@ const AuthFormRegisterConnection = () => {
     setError("");
 
     if (registerPassword !== confirmPassword) {
-      setError("Les mots de passe ne correspondent pas");
+      setError(t("Les mots de passe ne correspondent pas"));
       return;
     }
 
@@ -105,7 +106,7 @@ const AuthFormRegisterConnection = () => {
       const pending = await authService.register(payload);
       goToVerification(pending);
     } catch (err) {
-      setError(err.message || "Erreur lors de l'inscription");
+      setError(err.message || t("Erreur lors de l'inscription"));
     } finally {
       setLoading(false);
     }
@@ -114,7 +115,7 @@ const AuthFormRegisterConnection = () => {
   /** Bouton Google du site : le jeton arrive dans credentialResponse.credential. */
   const handleGoogle = (credentialResponse) => {
     if (!credentialResponse?.credential) {
-      setError("Impossible de récupérer le token Google");
+      setError(t("Impossible de récupérer le token Google"));
       return;
     }
     return finishGoogle(credentialResponse.credential);
@@ -128,7 +129,7 @@ const AuthFormRegisterConnection = () => {
       if (idToken) await finishGoogle(idToken);
     } catch (err) {
       console.error(err);
-      setError("Connexion Google impossible sur ce téléphone. Réessayez, ou utilisez votre e-mail.");
+      setError(t("Connexion Google impossible sur ce téléphone. Réessayez, ou utilisez votre e-mail."));
     }
   };
 
@@ -150,8 +151,8 @@ const AuthFormRegisterConnection = () => {
       const errorMessage = err.response?.data?.message || err.message;
       setError(
         activeTab === "Inscription"
-          ? `Erreur inscription Google: ${errorMessage}`
-          : `Erreur connexion Google: ${errorMessage}`
+          ? t("Erreur inscription Google: {0}", errorMessage)
+          : t("Erreur connexion Google: {0}", errorMessage)
       );
     } finally {
       setLoading(false);
@@ -164,7 +165,7 @@ const AuthFormRegisterConnection = () => {
     setError("");
   };
   const passwordToggle = (
-    <button type="button" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} onClick={() => setShowPassword((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-ink-400">
+    <button type="button" aria-label={showPassword ? t("Masquer le mot de passe") : t("Afficher le mot de passe")} onClick={() => setShowPassword((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-ink-400">
       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
     </button>
   );
@@ -178,34 +179,34 @@ const AuthFormRegisterConnection = () => {
         <div className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-berry opacity-30 blur-3xl" />
         <Link to="/home" className="relative"><Logo size={36} light /></Link>
         <div className="relative max-w-md">
-          <h2 className="text-5xl font-extrabold leading-[1.05] text-white">Vos événements, un QR code, <span className="text-gradient">et c'est parti.</span></h2>
+          <h2 className="text-5xl font-extrabold leading-[1.05] text-white">{t("Vos événements, un QR code,")}{" "}<span className="text-gradient">{t("et c'est parti.")}</span></h2>
           <ul className="mt-8 space-y-3 text-white/80">
-            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><Ticket className="h-4 w-4" /></span> Réservez en quelques secondes</li>
-            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><QrCode className="h-4 w-4" /></span> Votre billet toujours dans la poche</li>
-            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><ScanLine className="h-4 w-4" /></span> Contrôle des entrées pour les organisateurs</li>
+            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><Ticket className="h-4 w-4" /></span>{" "}{t("Réservez en quelques secondes")}</li>
+            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><QrCode className="h-4 w-4" /></span>{" "}{t("Votre billet toujours dans la poche")}</li>
+            <li className="flex items-center gap-3"><span className="glass-icon h-9 w-9"><ScanLine className="h-4 w-4" /></span>{" "}{t("Contrôle des entrées pour les organisateurs")}</li>
           </ul>
         </div>
-        <p className="relative text-sm text-white/50">© {new Date().getFullYear()} QR-Event</p>
+        <p className="relative text-sm text-white/50">© {new Date().getFullYear()}{" "}{t("QR-Event")}</p>
       </aside>
 
       {/* Formulaire */}
       <main className="flex items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-sm">
           <Link to="/home" className="mb-10 inline-block lg:hidden"><Logo size={36} /></Link>
-          <h1 className="text-[32px] font-extrabold leading-tight">{isLogin ? "Bon retour parmi nous" : "Créer un compte"}</h1>
-          <p className="mt-1 text-sm text-ink-500">{isLogin ? "Connectez-vous pour retrouver vos billets." : "Gratuit, en moins d'une minute."}</p>
+          <h1 className="text-[32px] font-extrabold leading-tight">{isLogin ? t("Bon retour parmi nous") : t("Créer un compte")}</h1>
+          <p className="mt-1 text-sm text-ink-500">{isLogin ? t("Connectez-vous pour retrouver vos billets.") : t("Gratuit, en moins d'une minute.")}</p>
           {returnTo && (
             <p className="mt-4 rounded-xl bg-orange-50 p-3 text-sm text-ink-700">
               {reason === "register"
-                ? "Connectez-vous ou créez un compte gratuit pour recevoir votre billet QR. Vous reviendrez ensuite directement sur l'événement."
-                : "Connectez-vous pour continuer. Vous reviendrez ensuite sur la page demandée."}
+                ? t("Connectez-vous ou créez un compte gratuit pour recevoir votre billet QR. Vous reviendrez ensuite directement sur l'événement.")
+                : t("Connectez-vous pour continuer. Vous reviendrez ensuite sur la page demandée.")}
             </p>
           )}
 
           <Tabs value={activeTab} onValueChange={switchTab} className="mt-6">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="Connexion">Connexion</TabsTrigger>
-              <TabsTrigger value="Inscription">Inscription</TabsTrigger>
+              <TabsTrigger value="Connexion">{t("Connexion")}</TabsTrigger>
+              <TabsTrigger value="Inscription">{t("Inscription")}</TabsTrigger>
             </TabsList>
           </Tabs>
 
@@ -214,13 +215,13 @@ const AuthFormRegisterConnection = () => {
           {isLogin ? (
             <form onSubmit={handleLogin} className="mt-6 space-y-4">
               <div>
-                <Label htmlFor="login-email">Email</Label>
+                <Label htmlFor="login-email">{t("Email")}</Label>
                 <Input id="login-email" type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} autoComplete="email" required />
               </div>
               <div>
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="login-password">Mot de passe</Label>
-                  <Link to="/forgot-password" className="mb-1.5 text-xs font-semibold text-coral hover:underline">Mot de passe oublié ?</Link>
+                  <Label htmlFor="login-password">{t("Mot de passe")}</Label>
+                  <Link to="/forgot-password" className="mb-1.5 text-xs font-semibold text-coral hover:underline">{t("Mot de passe oublié ?")}</Link>
                 </div>
                 <div className="relative">
                   <Input id="login-password" type={pwType} className="pr-11" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} autoComplete="current-password" required />
@@ -228,21 +229,21 @@ const AuthFormRegisterConnection = () => {
                 </div>
               </div>
               <Button type="submit" disabled={loading} size="lg" className="w-full">
-                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Se connecter"}
+                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Se connecter")}
               </Button>
             </form>
           ) : (
             <form onSubmit={handleRegister} className="mt-6 space-y-4">
               <div>
-                <Label htmlFor="reg-name">Nom complet</Label>
+                <Label htmlFor="reg-name">{t("Nom complet")}</Label>
                 <Input id="reg-name" value={registerUsername} onChange={(e) => setRegisterUsername(e.target.value)} autoComplete="name" required />
               </div>
               <div>
-                <Label htmlFor="reg-email">Email</Label>
+                <Label htmlFor="reg-email">{t("Email")}</Label>
                 <Input id="reg-email" type="email" value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} autoComplete="email" required />
               </div>
               <div>
-                <Label htmlFor="reg-password">Mot de passe</Label>
+                <Label htmlFor="reg-password">{t("Mot de passe")}</Label>
                 <div className="relative">
                   <Input id="reg-password" type={pwType} className="pr-11" value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} autoComplete="new-password" required />
                   {passwordToggle}
@@ -250,11 +251,11 @@ const AuthFormRegisterConnection = () => {
                 <p className="mt-1 text-xs text-ink-500">{PASSWORD_HINT}</p>
               </div>
               <div>
-                <Label htmlFor="reg-confirm">Confirmer le mot de passe</Label>
+                <Label htmlFor="reg-confirm">{t("Confirmer le mot de passe")}</Label>
                 <Input id="reg-confirm" type={pwType} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required />
               </div>
               <Button type="submit" disabled={loading} size="lg" className="w-full">
-                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Créer mon compte"}
+                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : t("Créer mon compte")}
               </Button>
             </form>
           )}
@@ -271,21 +272,21 @@ const AuthFormRegisterConnection = () => {
                 className="flex h-11 w-full max-w-[320px] items-center justify-center gap-3 rounded-full border border-ink-200 bg-surface px-5 text-sm font-medium text-ink-800 transition hover:bg-ink-50 disabled:opacity-60"
               >
                 <GoogleMark />
-                {isLogin ? "Se connecter avec Google" : "S'inscrire avec Google"}
+                {isLogin ? t("Se connecter avec Google") : t("S'inscrire avec Google")}
               </button>
             ) : (
-              <GoogleLogin onSuccess={handleGoogle} onError={() => setError("Connexion Google impossible")} shape="pill" width="320" locale="fr" text={isLogin ? "signin_with" : "signup_with"} />
+              <GoogleLogin onSuccess={handleGoogle} onError={() => setError(t("Connexion Google impossible"))} shape="pill" width="320" locale={lang} text={isLogin ? "signin_with" : "signup_with"} />
             )}
           </div>
 
           {!isLogin && (
             <p className="mt-6 text-center text-xs leading-relaxed text-ink-500">
-              En créant un compte, vous acceptez les <Link to="/cgu" className="underline">conditions d'utilisation</Link> et la <Link to="/confidentialite" className="underline">politique de confidentialité</Link>.
+              {t("En créant un compte, vous acceptez les")}{" "}<Link to="/cgu" className="underline">{t("conditions d'utilisation")}</Link>{" "}{t("et la")}{" "}<Link to="/confidentialite" className="underline">{t("politique de confidentialité")}</Link>.
             </p>
           )}
 
           <p className="mt-8 text-center text-sm text-ink-500">
-            <Link to={returnTo || "/home"} className="font-medium text-ink-700 hover:underline">{returnTo ? "Revenir sans me connecter" : "Continuer sans compte"}</Link>
+            <Link to={returnTo || "/home"} className="font-medium text-ink-700 hover:underline">{returnTo ? t("Revenir sans me connecter") : t("Continuer sans compte")}</Link>
           </p>
         </div>
       </main>

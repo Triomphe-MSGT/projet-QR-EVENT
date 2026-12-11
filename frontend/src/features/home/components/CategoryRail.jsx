@@ -1,4 +1,5 @@
 import CategoryIcon from "../../categories/CategoryIcon";
+import { t } from "@/i18n";
 
 /** Catégories en tuiles : icône dans un carré teinté, nom dessous. */
 const TINTS = [
@@ -10,7 +11,7 @@ const TINTS = [
 ];
 
 const CategoryRail = ({ categories, onSelect }) => (
-  <div role="group" aria-label="Catégories" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto sm:gap-3 px-4 pb-1 sm:mx-0 sm:px-0">
+  <div role="group" aria-label={t("Catégories")} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto sm:gap-3 px-4 pb-1 sm:mx-0 sm:px-0">
     {categories.map((c, i) => (
       <button
         key={c._id || c.id}
