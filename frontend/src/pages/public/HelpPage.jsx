@@ -27,7 +27,7 @@ const GUIDES = [
 const FAQ = [
   { q: "Faut-il un compte pour s'inscrire ?", a: "Oui : le billet QR est rattaché à votre compte pour qu'il ne puisse servir qu'une fois. La création prend moins d'une minute, ou un clic avec Google. Mot de passe : " + PASSWORD_HINT.charAt(0).toLowerCase() + PASSWORD_HINT.slice(1) },
   { q: "Mon billet ne s'affiche pas, que faire ?", a: "Vérifiez que vous êtes connecté avec le bon compte, puis ouvrez l'onglet « Billets ». Les billets restent disponibles hors des heures de l'événement." },
-  { q: "Comment devenir organisateur ?", a: "Dans « Profil », touchez « Devenir organisateur » et complétez les trois informations demandées." },
+  { q: "Comment devenir organisateur ?", a: "Dans « Profil », touchez « Devenir organisateur », remplissez le formulaire, puis saisissez le code reçu par e-mail. Il faut avoir 18 ans." },
   { q: "Le scan ne fonctionne pas ?", a: "Autorisez l'accès à la caméra, augmentez la luminosité du téléphone du participant ou saisissez le code du billet à la main." },
   { q: "Puis-je annuler mon inscription ?", a: "Oui, depuis le billet dans l'onglet « Billets », tant que l'événement n'a pas commencé." },
 ];

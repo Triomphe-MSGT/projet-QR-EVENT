@@ -1,6 +1,7 @@
 const express = require("express");
 const { sanitizeInput } = require("./utils/sanitizeInput");
 const { ensureBaseCategories } = require("./utils/baseCategories");
+const { ensureSlugs, isSlug, isObjectId } = require("./utils/eventSlug");
 const Category = require("./models/category");
 require("express-async-errors");
 const app = express();
@@ -36,6 +37,8 @@ mongoose
     // Catégories de base : créées une fois si elles manquent (aucune modification sinon)
     const created = await ensureBaseCategories(Category).catch((err) => logger.error("catégories de base :", err.message));
     if (created) logger.info(`catégories de base créées : ${created}`);
+    const named = await ensureSlugs(Event).catch((err) => logger.error("adresses des événements :", err.message));
+    if (named) logger.info(`adresses lisibles créées : ${named}`);
   })
   .catch((err) => logger.error("error connecting to MongoDB:", err.message));
 
@@ -65,6 +68,8 @@ app.use("/api/geocode", geocodeRoutes);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/payments", paymentsRouter);
 app.use("/api/invitations", invitationsRouter);
+app.use("/api/contact", require("./routes/contact"));
+app.use("/api/trust", require("./routes/trust"));
 app.use("/api/relay", require("./routes/relay"));
 
 // Retour du guichet de paiement : un fournisseur peut y revenir en POST ; la page React
@@ -100,16 +105,19 @@ app.get("*", async (req, res, next) => {
   const url = `${baseUrl}${req.path}`;
   let meta = defaultMeta({ baseUrl, url });
 
-  const SHARE_FIELDS = "name description startDate endDate time city price imageUrl visibility inviteToken format";
+  const SHARE_FIELDS = "name slug description startDate endDate time city price imageUrl visibility inviteToken format hidden";
   try {
-    const eventMatch = req.path.match(/^\/events\/([a-f0-9]{24})\/?$/i);
+    const eventMatch = req.path.match(/^\/events\/([A-Za-z0-9-]+)\/?$/);
     const inviteMatch = req.path.match(/^\/i\/([A-Za-z0-9_-]{8,40})\/?$/);
     if (eventMatch) {
-      const event = await Event.findById(eventMatch[1]).select(SHARE_FIELDS).lean();
+      const ref = eventMatch[1];
+      const found = isObjectId(ref) ? Event.findById(ref) : isSlug(ref) ? Event.findOne({ slug: ref }) : null;
+      const event = found && (await found.select(SHARE_FIELDS).lean());
       // Événement privé : aperçu seulement avec le lien secret (?k=…)
       const k = String(req.query.k || "");
-      if (event && (event.visibility !== "private" || (k && k === event.inviteToken))) {
-        meta = eventMeta(event, { baseUrl, url: k ? `${url}?k=${encodeURIComponent(k)}` : url, invited: event.visibility === "private" });
+      if (event && !event.hidden && (event.visibility !== "private" || (k && k === event.inviteToken))) {
+        const pageUrl = `${baseUrl}/events/${event.slug || ref}`;
+        meta = eventMeta(event, { baseUrl, url: k ? `${pageUrl}?k=${encodeURIComponent(k)}` : pageUrl, invited: event.visibility === "private" });
       }
     } else if (inviteMatch) {
       const invitation = await Invitation.findOne({ token: inviteMatch[1] }).select("event").lean();

@@ -50,6 +50,7 @@ const GuestsPage = lazy(() => import("../pages/organizer/GuestsPage"));
 const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage"));
 const InterestsPage = lazy(() => import("../features/onboarding/InterestsPage"));
 const SettingsPage = lazy(() => import("../pages/user/SettingsPage"));
+const BecomeOrganizerPage = lazy(() => import("../pages/organizer/BecomeOrganizerPage"));
 const FeedPage = lazy(() => import("../pages/participant/FeedPage"));
 const HistoryPage = lazy(() => import("../pages/organizer/HistoryPage"));
 
@@ -93,6 +94,7 @@ const AppRouter = () => {
         <Route path="/unauthorized" element={<Unauthorized />} />
         <Route path="/qrevent_help" element={<HelpPage />} />
         <Route path="/aide" element={<HelpPage />} />
+        <Route path="/a-propos" element={<LegalPage page="a-propos" />} />
         <Route path="/mentions-legales" element={<LegalPage page="mentions-legales" />} />
         <Route path="/cgu" element={<LegalPage page="cgu" />} />
         <Route path="/confidentialite" element={<LegalPage page="confidentialite" />} />
@@ -160,6 +162,14 @@ const AppRouter = () => {
           element={
             <PrivateRoute allowedRoles={["Organisateur", "Administrateur"]}>
               <DashboardPage />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/devenir-organisateur"
+          element={
+            <PrivateRoute allowedRoles={["Participant", "Organisateur", "Administrateur"]}>
+              <BecomeOrganizerPage />
             </PrivateRoute>
           }
         />

@@ -8,10 +8,9 @@ import Avatar from "../../components/ui/Avatar";
 import EventTile from "../../components/ui/EventTile";
 import { EmptyState, Loading } from "../../components/ui/States";
 import ProfileEditModal from "../../features/user/components/ProfileEditModal";
-import UpgradeToOrganizerModal from "../../features/dashboard/components/UpgradeToOrganizerModal";
 import { useUpdateProfile, useUploadAvatar, useUserEvents, useUserProfile } from "../../hooks/useUserProfile";
 import { logout } from "../../slices/authSlice";
-import { getEventId } from "../../features/events/utils/eventFormat";
+import { eventPath, getEventId } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
 
 const MenuItem = ({ to, icon: Icon, label, onClick, danger }) => {
@@ -37,7 +36,6 @@ const ProfilePage = () => {
   const update = useUpdateProfile();
   const upload = useUploadAvatar();
   const [editing, setEditing] = useState(false);
-  const [upgrading, setUpgrading] = useState(false);
 
   const counts = useMemo(
     () => ({ organized: eventsData?.organized?.length || 0, participated: eventsData?.participated?.length || 0 }),
@@ -102,7 +100,7 @@ const ProfilePage = () => {
         </div>
 
         {role === "Participant" && (
-          <button type="button" onClick={() => setUpgrading(true)} className="mt-4 flex w-full items-center gap-4 rounded-3xl bg-orange-50 p-4 text-left transition hover:bg-orange-100">
+          <button type="button" onClick={() => navigate("/devenir-organisateur")} className="mt-4 flex w-full items-center gap-4 rounded-3xl bg-orange-50 p-4 text-left transition hover:bg-orange-100">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sunset text-white shadow-glow"><Sparkles className="h-5 w-5" /></span>
             <span className="flex-1">
               <span className="block font-semibold">Devenir organisateur</span>
@@ -129,7 +127,7 @@ const ProfilePage = () => {
             <h2 className="section-title mb-2">Dernières inscriptions</h2>
             <div className="divide-y divide-ink-100">
               {recent.map((e) => (
-                <EventTile key={getEventId(e)} event={e} layout="row" showPrice={false} className="py-3" onOpen={() => navigate(`/events/${getEventId(e)}`)} />
+                <EventTile key={getEventId(e)} event={e} layout="row" showPrice={false} className="py-3" onOpen={() => navigate(eventPath(e))} />
               ))}
             </div>
           </section>
@@ -147,7 +145,6 @@ const ProfilePage = () => {
           isUpdateSuccess={update.isSuccess}
         />
       )}
-      {upgrading && <UpgradeToOrganizerModal user={user} onClose={() => setUpgrading(false)} />}
     </MainLayout>
   );
 };

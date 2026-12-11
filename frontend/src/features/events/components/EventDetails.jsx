@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Check, Compass, Mail, Clock, ExternalLink, Megaphone, MessageCircle, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
+  ArrowLeft, BadgeCheck, Maximize2, CalendarDays, Check, Compass, Mail, Clock, ExternalLink, Megaphone, MessageCircle, Link2, Lock, MapPin, MapPinOff, MonitorPlay, Pencil, RefreshCw, Share2, Shuffle, Ticket, UserPlus, Users, Video, Wallet,
 } from "lucide-react";
 import CategoryIcon from "../../categories/CategoryIcon";
 import EventCover from "../../../components/ui/EventCover";
@@ -9,6 +9,7 @@ import EventTile from "../../../components/ui/EventTile";
 import Modal from "../../../components/ui/modal";
 import { SectionHeader } from "../../../components/ui/States";
 import HorizontalRail, { RailItem } from "../../home/components/HorizontalRail";
+import PosterViewer from "./PosterViewer";
 import ParticipationFormModal from "./ParticipationFormModal";
 import TicketVisual, { TicketActions } from "../../tickets/TicketVisual";
 import JoinPanel from "../../online/JoinPanel";
@@ -17,12 +18,13 @@ import RequestInvitationModal from "../../invitations/RequestInvitationModal";
 import ShareLink from "../../organizer/ShareLink";
 import { useEventsPage, useRegisterToEvent } from "../../../hooks/useEvents";
 import { LikeButton, SaveButton } from "./EventReactions";
+import ReportEvent from "../../trust/ReportEvent";
 import EventVideo from "./EventVideo";
 import { useUserProfile } from "../../../hooks/useUserProfile";
 import { useEventLocation } from "../../../hooks/useEventLocation";
 import { getEventCover, getEventTitle } from "../utils/eventFilters";
 import { resolveMediaUrl } from "../../../utils/mediaUrl";
-import { formatEventLongDate, formatEventWhen, formatPrice, getEventId, isEventPast, isMultiDay, priceLabelOf } from "../utils/eventFormat";
+import { formatEventLongDate, formatEventWhen, formatPrice, eventPath, getEventId, isEventPast, isMultiDay, priceLabelOf } from "../utils/eventFormat";
 import { eventStart, formatTimes, isHybrid, isOnline, isOnlineOnly } from "../utils/eventTime";
 import { siteOrigin } from "../../../config/siteOrigin";
 import { eventShareUrl } from "../../organizer/eventValidation";
@@ -30,14 +32,13 @@ import { Button } from "@/components/ui/button";
 import { startCheckout } from "../../../services/paymentService";
 import { contactRelayOrganizer, joinEvent, recordInterest, regenerateInviteToken } from "../../../services/eventService";
 import { useGoBack } from "../../../components/layout/Navbar";
-import { relayContactOf } from "../utils/relayContact";
+import { isOrganizerUnknown, organizerLabel, relayContactOf } from "../utils/relayContact";
 import { useQueryClient } from "@tanstack/react-query";
 
 // La carte (Leaflet) est chargée seulement quand elle s'affiche
 const LocalisationCart = lazy(() => import("./Localisationcart"));
 
 const idOf = (x) => x?._id || x?.id || x;
-const CERTIFIED_THRESHOLD = 10;
 const FEW_PLACES = 20;
 
 const InfoRow = ({ icon: Icon, title, text }) => (
@@ -134,6 +135,8 @@ const EventDetails = ({ event, inviteKey }) => {
   const location = useEventLocation(venue ? event : { ...event, city: "" });
 
   const [formOpen, setFormOpen] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
+  const posterSrc = resolveMediaUrl(getEventCover(event));
   const [requestOpen, setRequestOpen] = useState(false);
   const [ticketQr, setTicketQr] = useState(null);
   const [paying, setPaying] = useState(false);
@@ -146,9 +149,8 @@ const EventDetails = ({ event, inviteKey }) => {
   const title = getEventTitle(event);
   // Événement relayé : trouvé en ligne, l'organisateur n'est pas (encore) sur QR-Event
   const relayed = Boolean(event.relayed);
-  const organizerName = relayed
-    ? event.externalOrganizer?.name || "Organisateur"
-    : event.organizer?.name || event.organizer?.nom || "Organisateur";
+  const organizerName = organizerLabel(event);
+  const organizerUnknown = isOrganizerUnknown(event);
   const shareUrl = viewer.isOrganizer ? eventShareUrl(event) : `${siteOrigin()}${window.location.pathname}${window.location.search}`;
   const pageUrl = window.location.href;
 
@@ -228,7 +230,7 @@ const EventDetails = ({ event, inviteKey }) => {
     if (!window.confirm("Créer un nouveau lien d'invitation ? L'ancien lien ne fonctionnera plus.")) return;
     try {
       await regenerateInviteToken(getEventId(event));
-      queryClient.invalidateQueries({ queryKey: ["event", getEventId(event)] });
+      queryClient.invalidateQueries({ queryKey: ["event"] });
     } catch (err) {
       alert(err.response?.data?.error || err.message);
     }
@@ -291,11 +293,25 @@ const EventDetails = ({ event, inviteKey }) => {
             <div className="relative overflow-hidden bg-night md:rounded-[2rem]">
               <EventCover event={event} alt={title} className="h-[62vh] max-h-[560px] min-h-[380px] w-full md:h-auto md:min-h-0 md:aspect-[16/9]" />
               <div className="absolute inset-0 bg-fade-b" />
-              <div className="absolute inset-x-0 top-0 flex justify-between p-4 md:justify-end md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
-                <button type="button" aria-label="Retour" onClick={goBack} className="glass-icon md:hidden">
+              {/* Toucher l'affiche : l'ouvrir en grand (les boutons et le texte laissent passer le toucher) */}
+              {posterSrc && (
+                <button
+                  type="button"
+                  aria-label="Voir l'affiche en grand"
+                  onClick={() => setPosterOpen(true)}
+                  className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/70"
+                />
+              )}
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-4 md:justify-end md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+                <button type="button" aria-label="Retour" onClick={goBack} className="glass-icon pointer-events-auto md:hidden">
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <div className="flex gap-2">
+                <div className="pointer-events-auto flex gap-2">
+                  {posterSrc && (
+                    <button type="button" aria-label="Agrandir l'affiche" onClick={() => setPosterOpen(true)} className="glass-icon">
+                      <Maximize2 className="h-[18px] w-[18px]" />
+                    </button>
+                  )}
                   <button type="button" aria-label="Partager" onClick={share} className="glass-icon">
                     <Share2 className="h-[18px] w-[18px]" />
                   </button>
@@ -303,10 +319,10 @@ const EventDetails = ({ event, inviteKey }) => {
                   <SaveButton event={event} eventId={getEventId(event)} variant="glass" className="h-10 w-10" />
                 </div>
               </div>
-              <div className="absolute inset-x-0 bottom-0 p-5 pb-9 md:p-8">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5 pb-9 md:p-8">
                 <div className="flex flex-wrap gap-2">
                   {event.category?.name && (
-                    <Link to={`/events?categories=${idOf(event.category)}`} className="badge badge-glass">
+                    <Link to={`/events?categories=${idOf(event.category)}`} className="badge badge-glass pointer-events-auto">
                       <CategoryIcon category={event.category} className="h-3.5 w-3.5" /> {event.category.name}
                     </Link>
                   )}
@@ -402,8 +418,10 @@ const EventDetails = ({ event, inviteKey }) => {
                 <section className="mt-6 rounded-3xl border border-ink-100 bg-surface p-5 shadow-card">
                   <p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-coral" /> Événement relayé par QR-Event</p>
                   <p className="mt-1 text-sm text-ink-600">
-                    {organizerName} n'est pas encore sur QR-Event : billets et inscriptions se font auprès de lui.{" "}
-                    {relayContact?.kind === "whatsapp"
+                    {organizerUnknown
+                      ? "L'organisateur n'est pas précisé dans l'annonce : vérifiez les informations avant de payer. "
+                      : `${event.externalOrganizer?.name || "L'organisateur"} n'est pas encore sur QR-Event : billets et inscriptions se font auprès de lui. `}
+                    {organizerUnknown && relayContact?.kind === "link" ? "« Je suis intéressé(e) » ouvre l'annonce d'origine." : relayContact?.kind === "whatsapp"
                       ? "« Je suis intéressé(e) » ouvre WhatsApp avec un message prêt à lui envoyer."
                       : relayContact?.kind === "email"
                         ? "« Je suis intéressé(e) » lui envoie un e-mail de votre part ; il vous répondra directement."
@@ -430,16 +448,20 @@ const EventDetails = ({ event, inviteKey }) => {
                 </section>
               )}
 
+              {viewer.isOrganizer && event.hidden && (
+                <p role="status" className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-700">Cet événement est masqué : le public ne peut plus le voir ni s'y inscrire. Contactez QR-Event pour en savoir plus.</p>
+              )}
+
               {/* Organisateur */}
               <div className="card mt-6 flex items-center gap-3 p-4">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sunset font-display text-lg font-bold text-white">
-                  {organizerName.charAt(0).toUpperCase()}
+                  {organizerUnknown ? "?" : organizerName.charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-ink-500">Organisé par</p>
+                  <p className="text-xs text-ink-500">{relayed ? "Événement relayé" : "Organisé par"}</p>
                   <p className="flex items-center gap-1 truncate font-semibold">
                     {organizerName}
-                    {organizerCount >= CERTIFIED_THRESHOLD && <BadgeCheck className="h-4 w-4 text-coral" aria-label="Organisateur certifié" />}
+                    {event.organizerVerified && !relayed && <span className="flex shrink-0 items-center gap-1 text-xs text-coral"><BadgeCheck className="h-4 w-4" /> Vérifié</span>}
                   </p>
                 </div>
                 {organizerCount > 0 && <span className="text-xs text-ink-500">{organizerCount} événement{organizerCount > 1 ? "s" : ""}</span>}
@@ -479,6 +501,7 @@ const EventDetails = ({ event, inviteKey }) => {
                   </div>
                 </section>
               )}
+              {!viewer.isOrganizer && <ReportEvent eventId={getEventId(event)} inviteKey={inviteKey} />}
             </div>
           </div>
 
@@ -501,7 +524,7 @@ const EventDetails = ({ event, inviteKey }) => {
               {mainButton("w-full")}
               <p className="text-center text-xs text-ink-500">
                 {relayed
-                  ? "Billets et inscriptions sur le site de l'organisateur. Il est informé de votre intérêt."
+                  ? organizerUnknown ? "Billets et inscriptions sur l'annonce d'origine." : "Billets et inscriptions sur le site de l'organisateur. Il est informé de votre intérêt."
                   : ticket.kind === "invite"
                   ? "Événement sur invitation : l'organisateur valide chaque demande."
                   : isOnlineOnly(event)
@@ -538,7 +561,7 @@ const EventDetails = ({ event, inviteKey }) => {
             <HorizontalRail>
               {similar.map((e) => (
                 <RailItem key={getEventId(e)}>
-                  <EventTile event={e} onOpen={() => navigate(`/events/${getEventId(e)}`)} />
+                  <EventTile event={e} onOpen={() => navigate(eventPath(e))} />
                 </RailItem>
               ))}
             </HorizontalRail>
@@ -556,6 +579,8 @@ const EventDetails = ({ event, inviteKey }) => {
           {mainButton("min-w-[150px]")}
         </div>
       </div>
+
+      {posterSrc && <PosterViewer open={posterOpen} onOpenChange={setPosterOpen} src={posterSrc} title={title} />}
 
       <ParticipationFormModal
         isOpen={formOpen}

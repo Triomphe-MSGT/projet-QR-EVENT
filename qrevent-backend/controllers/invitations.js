@@ -303,6 +303,7 @@ const requestInvitation = async (req, res) => {
     throw notFound("Événement introuvable.");
   }
   if (!access.hasSecretLink(event, req.body?.k)) throw notFound("Événement introuvable.");
+  access.assertNotHidden(event);
   access.assertNotFinished(event);
 
   const name = String(req.body?.name || req.user?.nom || "").trim().slice(0, 120);

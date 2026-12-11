@@ -27,6 +27,8 @@ const userSchema = new mongoose.Schema({
     type: String,
   },
   phone: { type: String },
+  // Déclaré par l'organisateur (18 ans minimum pour organiser)
+  age: { type: Number },
   image: {
     type: String,
     default: "",
@@ -43,6 +45,38 @@ const userSchema = new mongoose.Schema({
   // false : compte créé, e-mail pas encore confirmé (connexion refusée).
   // Absent : compte créé avant la vérification par code, considéré comme vérifié.
   emailVerified: { type: Boolean },
+  // --- Confiance (services/trustService.js) ---
+  organizerVerified: { type: Boolean, default: false }, // badge « Vérifié », accordé par un administrateur
+  suspended: { type: Boolean, default: false },
+  organizerCheck: {
+    type: new mongoose.Schema(
+      {
+        status: { type: String, enum: ["none", "confirm", "pending", "accepted", "refused"], default: "none" },
+        // Pour connaître l'organisateur et comprendre sa motivation
+        profession: String,
+        age: Number,
+        sexe: String,
+        city: String,
+        neighborhood: String,
+        motivation: String,
+        // Confirmation par e-mail (code à 6 chiffres) : la demande n'arrive à l'administrateur qu'ensuite
+        codeHash: String,
+        codeExpiresAt: Date,
+        codeAttempts: Number,
+        codeSentAt: Date,
+        code: String, // à envoyer par WhatsApp : prouve que le numéro est bien le sien
+        phone: String,
+        socialUrl: String,
+        paymentRef: String,
+        fee: Number,
+        note: String,
+        requestedAt: Date,
+        reviewedAt: Date,
+      },
+      { _id: false }
+    ),
+    select: false,
+  },
   // Code de vérification en cours (empreinte uniquement, jamais le code en clair)
   emailVerification: {
     type: new mongoose.Schema(
@@ -59,7 +93,7 @@ const userSchema = new mongoose.Schema({
 });
 
 /** Champs qui ne doivent jamais quitter le serveur. */
-const PRIVATE_FIELDS = ["passwordHash", "resetPasswordToken", "resetPasswordExpires", "emailVerification"];
+const PRIVATE_FIELDS = ["passwordHash", "resetPasswordToken", "resetPasswordExpires", "emailVerification", "organizerCheck"];
 
 userSchema.set("toJSON", {
   transform: (document, returnedObject) => {

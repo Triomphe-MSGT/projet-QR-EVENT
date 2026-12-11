@@ -278,6 +278,12 @@ const AuthFormRegisterConnection = () => {
             )}
           </div>
 
+          {!isLogin && (
+            <p className="mt-6 text-center text-xs leading-relaxed text-ink-500">
+              En créant un compte, vous acceptez les <Link to="/cgu" className="underline">conditions d'utilisation</Link> et la <Link to="/confidentialite" className="underline">politique de confidentialité</Link>.
+            </p>
+          )}
+
           <p className="mt-8 text-center text-sm text-ink-500">
             <Link to={returnTo || "/home"} className="font-medium text-ink-700 hover:underline">{returnTo ? "Revenir sans me connecter" : "Continuer sans compte"}</Link>
           </p>

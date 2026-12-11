@@ -34,3 +34,16 @@ export const relayContactOf = (event, { userName, pageUrl = typeof window !== "u
   if (event.canEmailOrganizer) return { kind: "email", url: null };
   return { kind: "link", url: event.externalUrl || event.sourceUrl || null };
 };
+
+/** Ni nom ni numéro : on ne sait pas qui organise l'événement relayé. */
+export const isOrganizerUnknown = (event) =>
+  Boolean(event.relayed) && !event.externalOrganizer?.name && digits(event.externalOrganizer?.whatsapp).length < 8;
+
+/** Nom de l'organisateur à afficher. Événement relayé : jamais le compte QR-Event qui l'a publié. */
+export const organizerLabel = (event) => {
+  if (event.relayed) {
+    if (event.externalOrganizer?.name) return event.externalOrganizer.name;
+    return isOrganizerUnknown(event) ? "Organisateur (inconnu)" : "Organisateur (nom non précisé)";
+  }
+  return event.organizer?.nom || event.organizer?.name || "Organisateur";
+};

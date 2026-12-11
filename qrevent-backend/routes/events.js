@@ -5,6 +5,8 @@ const bulkDeleteController = require("../controllers/eventBulkDelete");
 const historyController = require("../controllers/historyController");
 const { userExtractor, authorize } = require("../utils/middleware");
 const createUpload = require("../utils/multerConfig");
+const Event = require("../models/event");
+const { isSlug } = require("../utils/eventSlug");
 const { checkImageSizes } = require("../utils/uploadChecks");
 
 // Middleware Multer pour l'upload d'images des événements
@@ -21,6 +23,19 @@ const eventImages = [
 
 // Création du routeur Express
 const router = express.Router();
+
+// Toutes les routes /:id acceptent aussi l'adresse lisible (« concert-jazz-douala »)
+router.param("id", async (req, res, next, id) => {
+  try {
+    if (isSlug(id)) {
+      const event = await Event.findOne({ slug: id }).select("_id").lean();
+      if (event) req.params.id = String(event._id);
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 /* =========================================================
    1. Routes spécifiques pour l'organisateur connecté

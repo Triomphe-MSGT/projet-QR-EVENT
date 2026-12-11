@@ -39,7 +39,7 @@ export const useNavigation = () => {
             { label: "Scanner les billets", path: "/scan", icon: ScanLine, group: "organizer" },
             { label: "Historique", path: "/historique", icon: History, group: "organizer" },
           ]
-        : [{ label: "Devenir organisateur", path: "/user-profile", icon: Sparkles }]),
+        : [{ label: "Devenir organisateur", path: "/devenir-organisateur", icon: Sparkles }]),
       ...(role === "Administrateur" ? [{ label: "Administration", path: "/admin", icon: Shield, group: "organizer" }] : []),
       { label: "Aide", path: "/qrevent_help", icon: HelpCircle },
     ];

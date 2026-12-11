@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import userProfileService from "../services/userProfileService";
 import { useDispatch } from "react-redux";
-import { login, logout } from "../slices/authSlice";
+import { logout } from "../slices/authSlice";
 
 /**
  * Hook to fetch the current user's profile.
@@ -88,32 +88,5 @@ export const useUserEvents = (options = {}) => {
     queryFn: userProfileService.getUserEvents,
     staleTime: 0,
     ...options,
-  });
-};
-
-/**
- * Hook to upgrade the user to an organizer.
- */
-export const useUpgradeToOrganizer = () => {
-  const queryClient = useQueryClient();
-  const dispatch = useDispatch();
-
-  return useMutation({
-    mutationFn: userProfileService.upgradeToOrganizer,
-    onSuccess: (data) => {
-      console.log("Upgrade successful:", data.message);
-
-      queryClient.setQueryData(["userProfile"], data.user);
-      queryClient.invalidateQueries({ queryKey: ["userEvents"] });
-
-      const currentToken = localStorage.getItem("token");
-
-      if (currentToken) {
-        dispatch(login({ user: data.user, token: currentToken }));
-      }
-    },
-    onError: (error) => {
-      console.error("Upgrade failed:", error);
-    },
   });
 };

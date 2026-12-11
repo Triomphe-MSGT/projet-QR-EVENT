@@ -85,7 +85,7 @@ const runReminderCycle = async (io, now = new Date()) => {
   const from = new Date(now.getTime() - 2 * 24 * HOUR);
   const to = new Date(now.getTime() + 3 * 24 * HOUR);
   const events = await Event.find({ startDate: { $gte: from, $lte: to } })
-    .select("name startDate endDate time endTime format city onlineLink organizer participants reminders")
+    .select("name slug startDate endDate time endTime format city onlineLink organizer participants reminders")
     .lean();
 
   let sent = 0;

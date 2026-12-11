@@ -80,6 +80,7 @@ export const useFavoriteEvents = () => {
 
 /**
  * Hook to fetch details of a single event.
+ * La clé contient l'identifiant ou l'adresse lisible : après une action, invalider toute la clé ["event"].
  * @param {string} eventId
  */
 export const useEventDetails = (eventId, k) => {
@@ -112,8 +113,8 @@ export const useRegisterToEvent = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: registerToEvent,
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["event", variables.eventId] });
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["event"] });
       queryClient.invalidateQueries({ queryKey: ["userProfile"] });
       queryClient.invalidateQueries({ queryKey: ["userEvents"] });
     },
@@ -130,11 +131,9 @@ export const useUnregisterFromEvent = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: unregisterFromEvent,
-    onSuccess: (unregisteredEventId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["userEvents"] });
-      queryClient.invalidateQueries({
-        queryKey: ["event", unregisteredEventId],
-      });
+      queryClient.invalidateQueries({ queryKey: ["event"] });
       queryClient.invalidateQueries({ queryKey: ["events"] });
     },
     onError: (error) => {
@@ -171,7 +170,7 @@ export const useUpdateEvent = () => {
       queryClient.invalidateQueries({ queryKey: ["events"] });
       queryClient.invalidateQueries({ queryKey: ["myOrganizedEvents"] });
       queryClient.setQueryData(["event", updatedEvent.id], updatedEvent);
-      queryClient.invalidateQueries({ queryKey: ["event", updatedEvent.id] });
+      queryClient.invalidateQueries({ queryKey: ["event"] });
     },
     onError: (error) => console.error("Update failed:", error),
   });
@@ -219,9 +218,9 @@ export const useAddParticipant = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: addParticipant,
-    onSuccess: (updatedEvent) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["myOrganizedEvents"] });
-      queryClient.invalidateQueries({ queryKey: ["event", updatedEvent.id] });
+      queryClient.invalidateQueries({ queryKey: ["event"] });
       queryClient.invalidateQueries({ queryKey: ["organizerStats"] });
       queryClient.invalidateQueries({ queryKey: ["adminStats"] });
     },
@@ -236,9 +235,9 @@ export const useRemoveParticipant = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: removeParticipant,
-    onSuccess: (data) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["myOrganizedEvents"] });
-      queryClient.invalidateQueries({ queryKey: ["event", data.eventId] });
+      queryClient.invalidateQueries({ queryKey: ["event"] });
       queryClient.invalidateQueries({ queryKey: ["organizerStats"] });
       queryClient.invalidateQueries({ queryKey: ["adminStats"] });
     },
@@ -255,9 +254,9 @@ export const useToggleLikeEvent = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: toggleLikeEvent,
-    onSuccess: (data, eventId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["event", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["event"] });
     },
     onError: (error) => {
       console.error("Like toggle failed:", error);

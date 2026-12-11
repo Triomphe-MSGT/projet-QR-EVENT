@@ -93,4 +93,6 @@ export const isEventPast = (event, now = new Date()) => {
 };
 
 export const getEventId = (event) => event._id || event.id;
+/** Page d'un événement : adresse lisible (« /events/concert-jazz-douala ») quand elle existe. */
+export const eventPath = (event) => `/events/${event.slug || getEventId(event)}`;
 export const getCategoryName = (event) => event.category?.name || "";

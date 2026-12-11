@@ -6,7 +6,7 @@ import EventTile from "../../components/ui/EventTile";
 import { EmptyState, Loading } from "../../components/ui/States";
 import { usePastEvents } from "../../hooks/useEvents";
 import { getEventDate } from "../../features/events/utils/eventFilters";
-import { getEventId, isEventPast } from "../../features/events/utils/eventFormat";
+import { eventPath, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
 
 /** Événements passés, regroupés par mois (du plus récent au plus ancien). */
@@ -42,7 +42,7 @@ const PastEventsPage = () => {
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-500">{month}</h2>
             <div className="divide-y divide-ink-100 sm:grid sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 lg:grid-cols-3">
               {list.map((event) => (
-                <EventTile key={getEventId(event)} event={event} layout="row" className="py-3 opacity-80" onOpen={(e) => navigate(`/events/${getEventId(e)}`)} />
+                <EventTile key={getEventId(event)} event={event} layout="row" className="py-3 opacity-80" onOpen={(e) => navigate(eventPath(e))} />
               ))}
             </div>
           </section>

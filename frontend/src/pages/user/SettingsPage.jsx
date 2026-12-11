@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ChevronRight, FileText, Heart, HelpCircle, KeyRound, LogIn, ShieldCheck } from "lucide-react";
+import { ChevronRight, FileText, Heart, HelpCircle, Info, KeyRound, LogIn, Mail, Scale, ShieldCheck } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import Avatar from "../../components/ui/Avatar";
 import ThemeSetting from "../../features/theme/ThemeSetting";
@@ -74,9 +74,15 @@ const SettingsPage = () => {
         )}
 
         <Group title="Aide et informations">
-          <Row to="/qrevent_help" icon={HelpCircle} label="Aide" hint="Questions fréquentes, contact" />
+          <Row to="/contact" icon={Mail} label="Nous contacter" hint="Écrire à l'équipe QR-Event" />
+          <Row to="/qrevent_help" icon={HelpCircle} label="Aide" hint="Questions fréquentes" />
+          <Row to="/a-propos" icon={Info} label="À propos de QR-Event" />
+        </Group>
+
+        <Group title="Informations légales">
+          <Row to="/confidentialite" icon={ShieldCheck} label="Politique de confidentialité" hint="Comment nous utilisons vos données" />
           <Row to="/cgu" icon={FileText} label="Conditions d'utilisation" />
-          <Row to="/confidentialite" icon={ShieldCheck} label="Confidentialité" />
+          <Row to="/mentions-legales" icon={Scale} label="Mentions légales" />
         </Group>
 
         <p className="mt-8 text-center text-xs text-ink-400">QR-Event</p>

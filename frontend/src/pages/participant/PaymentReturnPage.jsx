@@ -47,7 +47,7 @@ const PaymentReturnPage = () => {
         if (data.ticketIssued) {
           queryClient.invalidateQueries({ queryKey: ["userProfile"] });
           queryClient.invalidateQueries({ queryKey: ["userEvents"] });
-          queryClient.invalidateQueries({ queryKey: ["event", data.eventId] });
+          queryClient.invalidateQueries({ queryKey: ["event"] });
         }
         if (done) return;
       } catch (err) {

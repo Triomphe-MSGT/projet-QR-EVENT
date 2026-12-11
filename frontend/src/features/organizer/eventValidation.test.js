@@ -102,6 +102,7 @@ describe("Envoi à l'API", () => {
   });
   test("lien de partage : public, puis privé avec son code secret", () => {
     expect(eventShareUrl("e-9", "https://qrevent.cm")).toBe("https://qrevent.cm/events/e-9");
+    expect(eventShareUrl({ id: "e-9", slug: "concert-jazz-douala" }, "https://qrevent.cm")).toBe("https://qrevent.cm/events/concert-jazz-douala");
     expect(eventShareUrl({ id: "e-9", visibility: "private", inviteToken: "Ab_9" }, "https://qrevent.cm")).toBe("https://qrevent.cm/events/e-9?k=Ab_9");
   });
 });

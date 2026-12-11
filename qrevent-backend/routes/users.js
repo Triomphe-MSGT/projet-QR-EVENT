@@ -12,7 +12,6 @@ const {
   updateMe,
   uploadUserAvatar,
   getMyEvents,
-  upgradeToOrganizer,
   changeMyPassword,
   deleteMe,
 } = require("../controllers/userController");
@@ -89,11 +88,9 @@ router.post(
   upload.single("image"),
   createUser
 );
-router.post(
-  "/me/upgrade-organizer",
-  userExtractor,
-  authorize(["Participant"]),
-  upgradeToOrganizer
+// Ancien passage direct (anciennes versions de l'appli) : remplacé par le formulaire /api/trust/me
+router.post("/me/upgrade-organizer", userExtractor, (req, res) =>
+  res.status(410).json({ error: "Mettez à jour l'application pour devenir organisateur." })
 );
 // PUT /api/users/:id
 router.put(

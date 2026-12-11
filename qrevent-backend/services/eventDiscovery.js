@@ -131,7 +131,7 @@ Règles strictes :
 - Garde uniquement les événements qui ont lieu au Cameroun (ou en ligne, organisés depuis le Cameroun), à partir d'aujourd'hui.
 - "startDate" et "endDate" au format AAAA-MM-JJ ; si l'année n'est pas écrite, déduis-la de la date du jour (prochaine occurrence).
 - "time" au format HH:MM (24 h) ou null.
-- "organizerName" : la structure ou la personne qui organise (pas la salle, sauf si c'est elle qui organise).
+- "organizerName" : la structure ou la personne qui organise (pas la salle, sauf si c'est elle qui organise). Mets null si le texte ne le précise pas : n'invente jamais un nom.
 - "organizerEmail" et "organizerWhatsapp" : uniquement s'ils figurent dans le texte ou dans les liens de contact, et s'ils appartiennent à l'organisateur.
 - "price" : tel qu'écrit ("5 000 F", "Gratuit", "10 000 à 25 000 F") ou null.
 - "category" : un mot parmi : Concert, Festival, Conférence, Salon, Spectacle, Sport, Formation, Gastronomie, Religion, Autre.

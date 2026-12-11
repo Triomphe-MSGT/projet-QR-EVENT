@@ -3,23 +3,25 @@ import MainLayout from "../../../components/layout/MainLayout";
 import { StatCard } from "../../dashboard/components/StatCard";
 import UserManagement from "./UserManagement";
 import EventManagement from "./EventManagement";
+import AdminTrust from "../../trust/AdminTrust";
 import CategoryManagement from "./CategoryManagement";
 import { useAdminStats } from "../../../hooks/useAdmin";
 import { BarChart3, Calendar, Download, Grid, Loader2, Megaphone, ShieldCheck, Users } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import UserCards from "./UserCards";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadAdminReport } from "../../../services/dashboardService";
 import { Button } from "@/components/ui/button";
 
 const AdminDashboard = () => {
+  const [params] = useSearchParams();
   const {
     data: stats,
     isLoading: isLoadingStats,
     isError: isStatsError,
     error: statsError,
   } = useAdminStats();
-  const [activeTab, setActiveTab] = useState("stats");
+  const [activeTab, setActiveTab] = useState(params.get("tab") === "trust" ? "trust" : "stats");
   const [isDownloading, setIsDownloading] = useState(false);
 
   const TABS = [
@@ -27,6 +29,7 @@ const AdminDashboard = () => {
     { id: "users", label: "Utilisateurs", icon: Users },
     { id: "events", label: "Événements", icon: Calendar },
     { id: "categories", label: "Catégories", icon: Grid },
+    { id: "trust", label: "Confiance", icon: ShieldCheck },
   ];
 
   /**
@@ -97,6 +100,7 @@ const AdminDashboard = () => {
         )}
         {activeTab === "users" && <UserManagement />}
         {activeTab === "events" && <EventManagement />}
+        {activeTab === "trust" && <AdminTrust />}
         {activeTab === "categories" && <CategoryManagement />}
       </div>
     </MainLayout>

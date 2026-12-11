@@ -70,6 +70,7 @@ const buildListFilter = (query = {}, { now = new Date(), categoryId } = {}) => {
   const today = doualaMidnight(now);
   const and = [
     { visibility: { $ne: "private" } },
+    { hidden: null },
     { $or: [{ startDate: { $gte: today } }, { endDate: { $gte: today } }] },
   ];
 

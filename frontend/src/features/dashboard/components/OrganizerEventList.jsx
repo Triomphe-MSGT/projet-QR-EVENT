@@ -12,7 +12,7 @@ import EventRevenue from "./EventRevenue";
 import { useDeleteEvent } from "@/hooks/useEvents";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { downloadEventReport } from "@/services/dashboardService";
-import { formatEventWhen, getEventId } from "@/features/events/utils/eventFormat";
+import { formatEventWhen, eventPath, getEventId } from "@/features/events/utils/eventFormat";
 import { eventShareUrl } from "@/features/organizer/eventValidation";
 import { canDelete } from "../utils/eventPermissions";
 
@@ -63,7 +63,7 @@ const OrganizerEventList = ({ events = [], onCreate }) => {
           const isPrivate = event.visibility === "private";
           return (
             <li key={id} className="flex items-center gap-3.5 py-3.5">
-              <button type="button" onClick={() => navigate(`/events/${id}`)} className="flex min-w-0 flex-1 items-center gap-3.5 text-left">
+              <button type="button" onClick={() => navigate(eventPath(event))} className="flex min-w-0 flex-1 items-center gap-3.5 text-left">
                 <EventCover event={event} className="h-16 w-16 shrink-0 rounded-2xl" />
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-muted-foreground">{formatEventWhen(event)}</p>
@@ -108,7 +108,7 @@ const OrganizerEventList = ({ events = [], onCreate }) => {
                   <Button variant="ghost" size="icon" aria-label={`Actions pour ${event.name}`}><MoreHorizontal /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => navigate(`/events/${id}`)}><Eye /> Voir la page</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate(eventPath(event))}><Eye /> Voir la page</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => copyLink(event)}><Link2 /> {isPrivate ? "Copier le lien d'invitation" : "Copier le lien"}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setManaging(event)}><Users /> Gérer les inscrits</DropdownMenuItem>
                   {Number(event.price) > 0 && event.paymentMode !== "online" && (

@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import AdminRow, { AdminHeader } from "./AdminRow";
 import EventCover from "../../../components/ui/EventCover";
 import DeleteAllEvents from "../../events/components/DeleteAllEvents";
+import { organizerLabel } from "../../events/utils/relayContact";
+import { eventPath } from "../../events/utils/eventFormat";
 import { Loading } from "../../../components/ui/States";
 
 const EventManagement = () => {
@@ -31,9 +33,9 @@ const EventManagement = () => {
           return (
             <AdminRow
               key={id}
-              leading={<button type="button" onClick={() => navigate(`/events/${id}`)} aria-label={`Voir ${event.name}`}><EventCover event={event} className="h-12 w-12 rounded-xl" /></button>}
+              leading={<button type="button" onClick={() => navigate(eventPath(event))} aria-label={`Voir ${event.name}`}><EventCover event={event} className="h-12 w-12 rounded-xl" /></button>}
               title={event.name}
-              subtitle={`${formatDate(event.startDate)} · ${event.city || "En ligne"} · ${event.organizer?.nom || event.organizer?.name || "Organisateur"}`}
+              subtitle={`${formatDate(event.startDate)} · ${event.city || "En ligne"} · ${organizerLabel(event)}`}
               meta={<span className="text-xs text-ink-500">{event.participantsCount ?? event.participants?.length ?? 0} inscrits</span>}
               onEdit={() => handleEdit(id)}
               onDelete={() => handleDelete(id, event.name)}

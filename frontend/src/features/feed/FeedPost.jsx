@@ -6,7 +6,8 @@ import CategoryIcon from "../categories/CategoryIcon";
 import EventVideo from "../events/components/EventVideo";
 import { LikeButton, SaveButton } from "../events/components/EventReactions";
 import { getEventCover, getEventPlace, getEventTitle } from "../events/utils/eventFilters";
-import { formatEventWhen, getEventId, priceLabelOf } from "../events/utils/eventFormat";
+import { formatEventWhen, eventPath, getEventId, priceLabelOf } from "../events/utils/eventFormat";
+import { organizerLabel } from "../events/utils/relayContact";
 import { eventShareUrl } from "../organizer/eventValidation";
 import { resolveMediaUrl } from "../../utils/mediaUrl";
 
@@ -31,16 +32,16 @@ const share = async (event) => {
 const FeedPost = ({ event }) => {
   const id = getEventId(event);
   const title = getEventTitle(event);
-  const organizer = event.organizer && typeof event.organizer === "object" ? event.organizer : null;
+  const organizer = !event.relayed && event.organizer && typeof event.organizer === "object" ? event.organizer : null;
 
   return (
     <article className="border-b border-ink-100 bg-surface pb-1 sm:mb-4 sm:rounded-2xl sm:border">
       <header className="flex items-center gap-3 px-4 pb-2 pt-3">
         <Avatar user={organizer || { nom: title }} size={40} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold text-ink-950">{organizer?.nom || event.externalOrganizer?.name || "Organisateur"}</p>
+          <p className="truncate text-[15px] font-semibold text-ink-950">{organizerLabel(event)}</p>
           <p className="flex items-center gap-1 truncate text-[13px] text-ink-500">
-            {formatEventWhen(event)}
+            {event.relayed && "Événement relayé · "}{formatEventWhen(event)}
           </p>
         </div>
         {event.category?.name && (
@@ -50,7 +51,7 @@ const FeedPost = ({ event }) => {
         )}
       </header>
 
-      <Link to={`/events/${id}`} className="block px-4 pb-3">
+      <Link to={eventPath(event)} className="block px-4 pb-3">
         <h2 className="font-sans text-[17px] font-bold leading-snug text-ink-950">{title}</h2>
         {event.description && <p className="mt-1 line-clamp-2 text-[14px] leading-relaxed text-ink-700">{event.description}</p>}
         <p className="mt-1.5 flex items-center gap-1 text-[13px] text-ink-500">
@@ -63,7 +64,7 @@ const FeedPost = ({ event }) => {
       {event.videoUrl ? (
         <EventVideo src={event.videoUrl} poster={resolveMediaUrl(getEventCover(event))} title={title} className="rounded-none sm:rounded-none" />
       ) : (
-        <Link to={`/events/${id}`} aria-label={`Voir « ${title} »`} className="block">
+        <Link to={eventPath(event)} aria-label={`Voir « ${title} »`} className="block">
           <EventCover event={event} alt={title} className="aspect-[4/5] max-h-[70vh] w-full object-cover sm:aspect-[16/10]" />
         </Link>
       )}
@@ -74,7 +75,7 @@ const FeedPost = ({ event }) => {
         <button type="button" onClick={() => share(event)} aria-label="Partager" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-700 transition hover:bg-ink-100 active:scale-95">
           <Share2 className="h-[18px] w-[18px]" />
         </button>
-        <Link to={`/events/${id}`} className="ml-auto rounded-full bg-ink-100 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-ink-200 active:scale-95">
+        <Link to={eventPath(event)} className="ml-auto rounded-full bg-ink-100 px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-ink-200 active:scale-95">
           Voir l'événement
         </Link>
       </footer>

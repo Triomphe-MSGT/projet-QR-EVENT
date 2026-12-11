@@ -3,6 +3,7 @@ import { CircleCheck, Globe2, Lock } from "lucide-react";
 import Modal from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import ShareLink from "./ShareLink";
+import { eventPath } from "../events/utils/eventFormat";
 import { eventShareUrl } from "./eventValidation";
 
 /**
@@ -30,7 +31,7 @@ const EventSavedDialog = ({ event, isEdit, onClose }) => {
           {mode === "guestlist" || mode === "approval" ? (
             <Button asChild><Link to={`/dashboard/events/${event.id}/invites`}>{mode === "guestlist" ? "Ajouter mes invités" : "Voir les demandes"}</Link></Button>
           ) : (
-            <Button asChild><Link to={`/events/${event.id}`}>Voir la page</Link></Button>
+            <Button asChild><Link to={eventPath(event)}>Voir la page</Link></Button>
           )}
         </div>
       }

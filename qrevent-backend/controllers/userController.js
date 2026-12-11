@@ -306,44 +306,6 @@ const getMyEvents = async (req, res, next) => {
 };
 
 // -----------------------------------------------------
-// POST : passer de participant → organisateur
-// -----------------------------------------------------
-const upgradeToOrganizer = async (req, res, next) => {
-  try {
-    const user = await User.findById(req.user.id);
-
-    if (!user) return res.status(404).json({ error: MSG_USER_NOT_FOUND_DOT });
-
-    if (user.role !== "Participant") {
-      return res.status(400).json({
-        error: "Seul un Participant peut devenir Organisateur.",
-      });
-    }
-
-    const { profession, sexe, phone } = req.body;
-    if (!profession || !sexe || !phone) {
-      return res.status(400).json({
-        error: "La profession, le sexe et le numéro de téléphone sont requis.",
-      });
-    }
-
-    user.role = "Organisateur";
-    user.profession = profession;
-    user.sexe = sexe;
-    user.phone = phone;
-
-    const updated = await user.save();
-
-    res.json({
-      message: "Félicitations, vous êtes maintenant Organisateur !",
-      user: updated.toJSON(),
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// -----------------------------------------------------
 // PUT : changer mot de passe
 // -----------------------------------------------------
 const changeMyPassword = async (req, res, next) => {
@@ -404,7 +366,6 @@ module.exports = {
   updateMe,
   uploadUserAvatar,
   getMyEvents,
-  upgradeToOrganizer,
   changeMyPassword,
   deleteMe,
 };

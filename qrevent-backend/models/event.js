@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const crypto = require("crypto");
+const { uniqueSlug } = require("../utils/eventSlug");
 
 /** Code secret du lien d'invitation (impossible à deviner, contrairement à l'identifiant). */
 const newInviteToken = () => crypto.randomBytes(12).toString("base64url");
@@ -10,6 +11,8 @@ const eventSchema = new mongoose.Schema({
     required: true,
     minlength: 3,
   },
+  // Adresse lisible de la page (/events/concert-jazz-douala)
+  slug: { type: String, unique: true, sparse: true },
   type: String,
   startDate: {
     type: Date,
@@ -146,6 +149,8 @@ const eventSchema = new mongoose.Schema({
     },
   ],
   // Favoris (signet) : liste privée, jamais envoyée aux clients
+  // Masqué du public : signalements, compte suspendu, ou décision de l'administrateur (absent = visible)
+  hidden: { type: String, enum: ["reports", "suspended", "admin"] },
   savedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
 }, { timestamps: true });
 
@@ -153,6 +158,10 @@ const eventSchema = new mongoose.Schema({
 eventSchema.index({ startDate: 1 });
 eventSchema.index({ category: 1, startDate: 1 });
 eventSchema.index({ savedBy: 1 });
+
+eventSchema.pre("validate", async function setSlug() {
+  if (this.isNew && !this.slug && this.name) this.slug = await uniqueSlug(this, this.constructor);
+});
 
 eventSchema.set("toJSON", {
   transform: (doc, ret) => {

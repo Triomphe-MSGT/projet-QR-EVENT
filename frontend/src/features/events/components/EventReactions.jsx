@@ -30,7 +30,7 @@ const useToggleReaction = ({ eventId, active, count, request, apply }) => {
     try {
       setState(apply(await request(eventId), next));
       queryClient.invalidateQueries({ queryKey: ["events"] });
-      queryClient.invalidateQueries({ queryKey: ["event", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["event"] });
     } catch {
       setState(previous);
     } finally {

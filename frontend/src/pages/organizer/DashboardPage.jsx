@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Plus, ScanLine, ShieldCheck, Users } from "lucide-react";
+import { BadgeCheck, CalendarDays, Plus, ScanLine, ShieldCheck, Users } from "lucide-react";
 import MainLayout from "@/components/layout/MainLayout";
 import { Loading } from "@/components/ui/States";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ const DashboardPage = () => {
     <MainLayout title="Tableau de bord">
       <p className="text-sm text-muted-foreground">Bonjour {(user?.nom || user?.name || "").split(" ")[0]}</p>
       <h1 className="page-title">Tableau de bord</h1>
+      {user?.organizerVerified && <p className="mt-1 flex items-center gap-1 text-sm font-semibold text-coral"><BadgeCheck className="h-4 w-4" /> Organisateur vérifié</p>}
 
       {loadingStats || loadingEvents ? (
         <Loading />

@@ -12,9 +12,11 @@ export const SITE = {
   email: "[contact@votre-domaine]",
   // Numéro au format international, sans espaces ni « + » (utilisé pour le lien WhatsApp).
   whatsapp: "[2376XXXXXXXX]",
-  host: "Render Services, Inc., San Francisco, États-Unis (render.com)",
-  lastUpdate: "4 décembre 2026",
+  lastUpdate: "11 décembre 2026",
 };
+
+/** Une information encore entre crochets n'est jamais montrée au public. */
+export const filled = (value) => (value && !value.includes("[") ? value : null);
 
 /** Lien « Écrire sur WhatsApp », ou null tant que le numéro n'est pas renseigné. */
 export const whatsappLink = (text = "") =>
@@ -22,8 +24,9 @@ export const whatsappLink = (text = "") =>
 
 /** Pages légales et contact (pied de page, aide). Les contenus sont dans pages/public/LegalPage.jsx. */
 export const LEGAL_LINKS = [
+  { to: "/a-propos", label: "À propos" },
   { to: "/mentions-legales", label: "Mentions légales" },
   { to: "/cgu", label: "Conditions d'utilisation" },
   { to: "/confidentialite", label: "Politique de confidentialité" },
-  { to: "/contact", label: "Contact" },
+  { to: "/contact", label: "Nous contacter" },
 ];

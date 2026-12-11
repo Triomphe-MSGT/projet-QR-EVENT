@@ -180,6 +180,15 @@ describe("GET /api/events/:id", () => {
     const res = await api.get(`/api/events/${IDS.event}`).expect(200);
     expect(res.body.name).toBe("Festival Ngondo");
   });
+
+  test("200 avec l'adresse lisible", async () => {
+    Event.findOne.mockReturnValue(query({ _id: IDS.event }));
+    Event.findById.mockReturnValue(query({ _id: IDS.event, name: "Festival Ngondo", slug: "festival-ngondo-douala" }));
+    const res = await api.get("/api/events/festival-ngondo-douala").expect(200);
+    expect(Event.findOne).toHaveBeenCalledWith({ slug: "festival-ngondo-douala" });
+    expect(Event.findById).toHaveBeenCalledWith(IDS.event);
+    expect(res.body.slug).toBe("festival-ngondo-douala");
+  });
 });
 
 // --- Création -----------------------------------------------------------------
@@ -239,6 +248,21 @@ describe("PUT /api/events/:id", () => {
     expect(Notification.instances).toHaveLength(1);
     expect(String(Notification.instances[0].user)).toBe(IDS.participant);
     expect(Notification.instances[0].message).toContain("a été modifié");
+  });
+});
+
+describe("mots pornographiques interdits", () => {
+  const body = { name: "Nuit porno", category: IDS.category, city: "Douala", startDate: "2030-02-01", format: "Présentiel" };
+  test("à la création : 400 avec le mot en cause", async () => {
+    Category.findById.mockReturnValue(query({ _id: IDS.category, events: [], save: jest.fn() }));
+    const res = await api.post("/api/events").set("Authorization", tokenFor(IDS.organizer)).send(body).expect(400);
+    expect(res.body.error).toMatch(/« porno »/);
+    expect(Event).not.toHaveBeenCalled();
+  });
+  test("à la modification : rien n'est enregistré", async () => {
+    Event.findById.mockReturnValue(query(makeEvent()));
+    await api.put(`/api/events/${IDS.event}`).set("Authorization", tokenFor(IDS.organizer)).send({ description: "Un massage érotique" }).expect(400);
+    expect(Event.findByIdAndUpdate).not.toHaveBeenCalled();
   });
 });
 

@@ -24,12 +24,6 @@ const userProfileService = {
     return data;
   },
 
-  upgradeToOrganizer: async (upgradeData) => {
-    const { data } = await api.post("/users/me/upgrade-organizer", upgradeData);
-
-    return data;
-  },
-
   changeMyPassword: async (passwordData) => {
     const { data } = await api.post("/users/me/change-password", passwordData);
     return data;

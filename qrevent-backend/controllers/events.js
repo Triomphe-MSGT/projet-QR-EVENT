@@ -22,6 +22,8 @@ const logger = require("../utils/logger");
 const { uniqueCities } = require("../utils/city");
 const Invitation = require("../models/invitation");
 const access = require("../services/accessService");
+const trust = require("../services/trustService");
+const { assertCleanContent } = require("../utils/contentFilter");
 const feedService = require("../services/feedService");
 const { purgeEvent } = require("../services/eventCleanupService");
 const { notifyAudience } = require("../services/audienceService");
@@ -59,7 +61,7 @@ const MSG = {
 };
 
 const POPULATE = {
-  organizer: ["organizer", "nom email"],
+  organizer: ["organizer", "nom email organizerVerified"],
   category: ["category", "name icon emoji"],
   participants: ["participants", "nom email role sexe profession"],
 };
@@ -163,7 +165,7 @@ const notFinishedFilter = (today = startOfToday()) => ({
 const getAllEvents = async (req, res) => {
   // Sans ?page ni ?limit : ancienne réponse (toute la liste), gardée pour les anciennes versions de l'appli
   if (!listQuery.wantsPage(req.query)) {
-    const events = await Event.find({ visibility: { $ne: "private" }, ...notFinishedFilter() })
+    const events = await Event.find({ visibility: { $ne: "private" }, hidden: null, ...notFinishedFilter() })
       .populate(...POPULATE.organizer)
       .populate(...POPULATE.category)
       .sort({ startDate: 1 })
@@ -204,7 +206,7 @@ const getAllEvents = async (req, res) => {
  */
 const getFeed = async (req, res) => {
   const { page, limit } = listQuery.readPaging(req.query);
-  const filter = { visibility: { $ne: "private" }, ...notFinishedFilter() };
+  const filter = { visibility: { $ne: "private" }, hidden: null, ...notFinishedFilter() };
   const { events, total } = await feedService.getFeedPage({ filter, userId: req.user?.id, page, limit });
   res.json({ items: access.serializeList(events, req.user), total, page, limit, hasMore: page * limit < total });
 };
@@ -233,6 +235,7 @@ const getPastEvents = async (req, res) => {
   const today = startOfToday();
   const events = await Event.find({
     visibility: { $ne: "private" },
+    hidden: null,
     startDate: { $lt: today },
     $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $lt: today } }],
   })
@@ -249,7 +252,7 @@ const getPastEvents = async (req, res) => {
  * Une ville sans événement à venir n'est plus proposée dans les filtres.
  */
 const getCities = async (req, res) => {
-  const cities = await Event.distinct("city", { visibility: { $ne: "private" }, ...notFinishedFilter() });
+  const cities = await Event.distinct("city", { visibility: { $ne: "private" }, hidden: null, ...notFinishedFilter() });
   res.json(uniqueCities(cities));
 };
 
@@ -292,6 +295,9 @@ const createEvent = async (req, res) => {
   if (!category) throw badRequest("Catégorie introuvable.");
 
   const fields = pickEventFields(body);
+  trust.assertNotSuspended(user);
+  trust.assertAdult(user);
+  assertCleanContent(fields);
   assertVenue(fields);
   assertPaymentMode(fields);
   const location = hasVenue(fields) ? await geocodeAddress(fields) : null;
@@ -326,9 +332,12 @@ const updateEvent = async (req, res) => {
 
   const event = await findEventOrFail(eventId);
   assertCanEdit(user, event);
+  trust.assertNotSuspended(user);
+  trust.assertAdult(user);
   await moveEventToCategory(event, req.body.category);
 
   const fields = pickEventFields(req.body);
+  assertCleanContent(fields);
   const changes = { ...fields, ...resolveImageUpdate(req) };
   if (changes.format) changes.type = changes.format;
   assertVenue({ format: changes.format ?? event.format, city: "city" in changes ? changes.city : event.city });

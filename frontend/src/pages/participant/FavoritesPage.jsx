@@ -7,7 +7,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { useFavoriteEvents } from "../../hooks/useEvents";
 import { SaveButton } from "../../features/events/components/EventReactions";
 import { getEventDate } from "../../features/events/utils/eventFilters";
-import { getEventId, isEventPast } from "../../features/events/utils/eventFormat";
+import { eventPath, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
 
 /** Favoris : les événements enregistrés avec le signet, à venir d'abord, puis les terminés. */
@@ -29,7 +29,7 @@ const FavoritesPage = () => {
         const id = getEventId(event);
         return (
           <div key={id} className="flex items-center gap-3 py-3">
-            <EventTile event={event} layout="row" className={`min-w-0 flex-1 ${faded ? "opacity-70" : ""}`} onOpen={() => navigate(`/events/${id}`)} />
+            <EventTile event={event} layout="row" className={`min-w-0 flex-1 ${faded ? "opacity-70" : ""}`} onOpen={() => navigate(eventPath(event))} />
             <SaveButton event={event} eventId={id} />
           </div>
         );

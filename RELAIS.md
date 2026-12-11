@@ -22,7 +22,7 @@ Faire découvrir sur QR-Event des événements réels dont l'organisateur n'est 
 1. **Chercher en ligne** (ville, mot-clé) ou **importer un fichier**.
 2. Vérifier chaque ligne (lien « Vérifier sur l'annonce d'origine »), corriger si besoin, « Revérifier ».
 3. Cocher les événements, cocher la confirmation des coordonnées, **Publier**.
-Les lignes incomplètes (nom, date, ville, organisateur, lien) et les événements déjà présents (même nom, même jour)
+Les lignes incomplètes (nom, date, ville, lien) et les événements déjà présents (même nom, même jour)
 ne peuvent pas être publiés. Les événements passés sont refusés.
 
 ### Fichier à préparer
@@ -38,7 +38,7 @@ Excel (.xlsx) ou CSV, une ligne par événement. Modèle téléchargeable sur la
 | Lieu | | Berges du Wouri |
 | Prix | | Gratuit / 5 000 F / 5 000 à 15 000 F |
 | Catégorie | | nom d'une catégorie QR-Event (sinon « Autre ») |
-| Organisateur | oui | Assemblée traditionnelle Ngondo |
+| Organisateur | (sinon « inconnu ») | Assemblée traditionnelle Ngondo |
 | Email | | contact@… (publié par l'organisateur) |
 | WhatsApp | | 690000000 |
 | Lien | oui | page de l'annonce ou de la billetterie |

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { relayContactOf, whatsappInterestMessage } from "./relayContact";
+import { isOrganizerUnknown, organizerLabel, relayContactOf, whatsappInterestMessage } from "./relayContact";
 
 const base = { name: "Nuit du jazz", startDate: "2027-01-15T19:00:00.000Z", relayed: true, externalUrl: "https://exemple.cm/jazz", sourceUrl: "https://agenda.cm" };
 
@@ -27,5 +27,16 @@ describe("relayContactOf", () => {
     const m = whatsappInterestMessage({ name: "Atelier" }, {});
     expect(m).toContain("« Atelier »");
     expect(m.endsWith("Merci")).toBe(true);
+  });
+});
+
+describe("organizerLabel", () => {
+  test("relayé : nom connu, numéro seul, rien ; jamais le compte qui a publié", () => {
+    const relayed = { ...base, organizer: { nom: "Admin" } };
+    expect(organizerLabel({ ...relayed, externalOrganizer: { name: "Association Arts" } })).toBe("Association Arts");
+    expect(organizerLabel({ ...relayed, externalOrganizer: { name: null, whatsapp: "237690000000" } })).toBe("Organisateur (nom non précisé)");
+    expect(organizerLabel(relayed)).toBe("Organisateur (inconnu)");
+    expect(isOrganizerUnknown(relayed)).toBe(true);
+    expect(organizerLabel({ organizer: { nom: "Awa" } })).toBe("Awa");
   });
 });

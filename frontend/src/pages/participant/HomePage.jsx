@@ -9,7 +9,7 @@ import { useEvents } from "../../hooks/useEvents";
 import { useCategories } from "../../hooks/useCategories";
 import { useUserProfile } from "../../hooks/useUserProfile";
 import { filterByPeriod, getUpcomingEvents } from "../../features/events/utils/eventFilters";
-import { getEventId } from "../../features/events/utils/eventFormat";
+import { eventPath, getEventId } from "../../features/events/utils/eventFormat";
 import SearchBar from "../../features/home/components/SearchBar";
 import ChipRow from "../../features/home/components/ChipRow";
 import HorizontalRail, { RailItem } from "../../features/home/components/HorizontalRail";
@@ -47,7 +47,7 @@ const HomePage = () => {
   const next = visible.slice(FEATURED_COUNT, FEATURED_COUNT + UPCOMING_COUNT);
   const free = upcoming.filter((e) => !e.price).slice(0, 4);
 
-  const open = (event) => navigate(`/events/${getEventId(event)}`);
+  const open = (event) => navigate(eventPath(event));
   const submitSearch = (e) => {
     e.preventDefault();
     const params = new URLSearchParams();

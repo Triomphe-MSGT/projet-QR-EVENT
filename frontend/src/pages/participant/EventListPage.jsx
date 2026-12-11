@@ -8,7 +8,7 @@ import { useInfiniteEvents } from "../../hooks/useEvents";
 import { useCategories } from "../../hooks/useCategories";
 import { useCities } from "../../hooks/useCities";
 import { countActiveFilters, readFilters } from "../../features/events/utils/listFilters";
-import { getEventId } from "../../features/events/utils/eventFormat";
+import { eventPath, getEventId } from "../../features/events/utils/eventFormat";
 import FilterSheet from "../../features/events/components/FilterSheet";
 import ChipRow from "../../features/home/components/ChipRow";
 import { Button } from "@/components/ui/button";
@@ -58,7 +58,7 @@ const EventListPage = () => {
   const update = (next) => {
     setSearchParams(toParams({ ...filters, ...next }), { replace: true });
   };
-  const open = (event) => navigate(`/events/${getEventId(event)}`);
+  const open = (event) => navigate(eventPath(event));
   const title = categoryName || (filters.query ? `« ${filters.query} »` : "Explorer");
 
   return (

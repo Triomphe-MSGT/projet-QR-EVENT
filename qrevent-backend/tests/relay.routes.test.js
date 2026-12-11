@@ -235,3 +235,14 @@ describe("Lien de l'organisateur", () => {
     await api.get("/api/relay/court").expect(404);
   });
 });
+
+describe("organisateur non précisé", () => {
+  const { normalizeCandidate } = require("../services/relayService");
+  const raw = { name: "Nuit du jazz", startDate: "2099-01-15", city: "Douala", externalUrl: "https://exemple.cm/jazz", category: "Concerts" };
+  const categories = [{ _id: "64b0000000000000000000c1", name: "Concerts" }];
+
+  test.each([undefined, "", "Inconnu", "non précisé", "N/A"])("« %s » : accepté, sans nom inventé", (organizerName) => {
+    const { fields } = normalizeCandidate({ ...raw, organizerName }, { categories, now: new Date() });
+    expect(fields.externalOrganizer.name).toBeNull();
+  });
+});

@@ -50,6 +50,7 @@ const resolveAccess = async (event, user, key) => {
   const registered = isParticipant(user, event);
   const viaLink = hasSecretLink(event, key);
   const invitation = await findUserInvitation(event, user);
+  if (event.hidden && !manage && !registered && !invitation) throw notFound(NOT_FOUND);
   if (isPrivate(event) && !manage && !registered && !viaLink && !invitation) {
     throw notFound(NOT_FOUND);
   }
@@ -76,6 +77,11 @@ const assertNotFinished = (event) => {
   if (end && end < new Date()) throw badRequest("Cet événement est terminé.");
 };
 
+/** Événement masqué (signalé, organisateur suspendu) : plus aucune inscription ni vente. */
+const assertNotHidden = (event) => {
+  if (event.hidden) throw forbidden("Cet événement est suspendu : les inscriptions sont fermées.");
+};
+
 const assertPlacesLeft = async (event, needed = 1) => {
   const left = await placesLeft(event);
   if (left !== null && left < needed) throw conflict("Cet événement est complet.");
@@ -86,6 +92,7 @@ const assertPlacesLeft = async (event, needed = 1) => {
  * @param {string} key  code du lien secret (?k=), pour un événement privé « lien d'invitation »
  */
 const assertCanRegisterDirectly = async (event, user, key) => {
+  assertNotHidden(event);
   if (event.relayed) {
     throw badRequest("Cet événement est relayé par QR-Event : les billets et inscriptions se font sur le site de l'organisateur.");
   }
@@ -128,6 +135,7 @@ const serializeEvent = async (event, { user, access, withPlaces = true } = {}) =
   const invitation = access?.invitation || null;
 
   const out = { ...plain };
+  out.organizerVerified = Boolean(plain.organizer?.organizerVerified);
   out.participantsCount = (plain.participants || []).length;
   Object.assign(out, reactionsOf(plain, user));
   delete out.savedBy;
@@ -135,6 +143,7 @@ const serializeEvent = async (event, { user, access, withPlaces = true } = {}) =
   out.onlinePlatform = isOnline(plain) ? detectPlatform(plain.onlineLink) : null;
   if (!manage) {
     PRIVATE_FIELDS.forEach((f) => delete out[f]);
+    delete out.hidden;
     // L'e-mail de l'organisateur n'est pas public
     if (out.organizer && typeof out.organizer === "object") out.organizer = { _id: out.organizer._id, nom: out.organizer.nom };
   }
@@ -231,6 +240,7 @@ module.exports = {
   takenPlaces,
   placesLeft,
   assertNotFinished,
+  assertNotHidden,
   assertPlacesLeft,
   assertCanRegisterDirectly,
   serializeEvent,

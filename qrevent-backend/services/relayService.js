@@ -16,6 +16,7 @@ const { runInBackground } = require("./notificationService");
 const { buildSimpleEmail } = require("../templates/simpleEmail");
 const { badRequest, notFound } = require("../utils/httpError");
 const { normalizeEmail, normalizePhone, normalizeUrl } = require("../utils/contact");
+const { findBannedWord } = require("../utils/contentFilter");
 const { normalizeCity } = require("../utils/city");
 const { parseTime } = require("../utils/eventTime");
 const { siteUrl } = require("../utils/publicUrl");
@@ -30,6 +31,9 @@ const MAX_PUBLISH = 200;
 const DEFAULT_DESCRIPTION = "Événement relayé par QR-Event. Informations et billets sur le site de l'organisateur.";
 // Réseaux sociaux : liens acceptés comme annonce, mais leurs pages ne sont pas lues automatiquement
 const SOCIAL_HOSTS = /(^|\.)(facebook|fb|instagram|tiktok|twitter|x|threads)\.com$/i;
+
+// « Inconnu », « Non précisé », « N/A »… écrits à la place d'un nom
+const UNKNOWN_NAME = /^\(?(inconnue?|unknown|non (pr[ée]cis[ée]e?|indiqu[ée]e?|communiqu[ée]e?|renseign[ée]e?)|n\/?a|null|organisateur|-+|\?+)\)?$/i;
 
 const newToken = () => crypto.randomBytes(18).toString("base64url");
 const clip = (v, n) => (v == null ? "" : String(v).trim().replace(/\s+/g, " ").slice(0, n));
@@ -121,8 +125,10 @@ const normalizeCandidate = (raw = {}, { categories = [], now = new Date() } = {}
   if (!externalUrl) errors.push("lien de l'annonce manquant ou invalide");
   const sourceUrl = normalizeUrl(raw.sourceUrl) || externalUrl;
 
-  const organizerName = clip(raw.organizerName ?? raw.organizer, 120);
-  if (!organizerName) errors.push("nom de l'organisateur manquant");
+  // Organisateur non précisé : publié quand même, affiché « Organisateur (inconnu) »
+  const givenName = clip(raw.organizerName ?? raw.organizer, 120);
+  const organizerName = UNKNOWN_NAME.test(givenName) ? "" : givenName;
+  if (!organizerName) warnings.push("organisateur non précisé : affiché « Organisateur (inconnu) »");
   const email = normalizeEmail(raw.organizerEmail ?? raw.email);
   if ((raw.organizerEmail ?? raw.email) && !email) warnings.push("e-mail ignoré (invalide)");
   const whatsapp = normalizePhone(raw.organizerWhatsapp ?? raw.whatsapp);
@@ -155,7 +161,7 @@ const normalizeCandidate = (raw = {}, { categories = [], now = new Date() } = {}
           description: clip(raw.description, 600) || DEFAULT_DESCRIPTION,
           externalUrl,
           sourceUrl,
-          externalOrganizer: { name: organizerName, email: email || null, whatsapp: whatsapp || null },
+          externalOrganizer: { name: organizerName || null, email: email || null, whatsapp: whatsapp || null },
         },
   };
 };
@@ -221,6 +227,11 @@ const publish = async ({ candidates = [], admin, contactVerified = false, now = 
     const { fields, errors } = normalizeCandidate(raw, { categories, now });
     if (!fields) {
       skipped.push({ name: label, reason: errors.join(", ") });
+      continue;
+    }
+    const banned = findBannedWord(`${fields.name}\n${fields.description || ""}`);
+    if (banned) {
+      skipped.push({ name: label, reason: `contenu interdit (« ${banned} »)` });
       continue;
     }
     if (await findDuplicate(fields)) {
@@ -375,7 +386,7 @@ const rememberVisitor = async (eventId, keys) => {
  * @returns {Promise<{ url: string, counted: boolean, interestCount: number }>}
  */
 const recordInterest = async ({ eventId, user, ip, userAgent, visitorId }) => {
-  const event = await Event.findOne({ _id: eventId, relayed: true, visibility: { $ne: "private" } }).select("externalUrl interest").lean();
+  const event = await Event.findOne({ _id: eventId, relayed: true, visibility: { $ne: "private" }, hidden: null }).select("externalUrl interest").lean();
   if (!event) throw notFound("Événement introuvable.");
 
   const counted = await rememberVisitor(eventId, visitorKeys({ user, ip, userAgent, visitorId }));
@@ -409,7 +420,7 @@ const formatDay = (d) => {
  */
 const contactOrganizer = async ({ eventId, user, visitorId }) => {
   if (!user) throw new HttpError(401, "Connectez-vous pour contacter l'organisateur.");
-  const event = await Event.findOne({ _id: eventId, relayed: true, visibility: { $ne: "private" } })
+  const event = await Event.findOne({ _id: eventId, relayed: true, visibility: { $ne: "private" }, hidden: null })
     .select("name startDate city time externalUrl sourceUrl externalOrganizer contactVerified contactOptOut relayToken relayed")
     .lean();
   if (!event) throw notFound("Événement introuvable.");

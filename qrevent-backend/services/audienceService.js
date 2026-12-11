@@ -37,7 +37,7 @@ const notifyAudience = async (io, event, { title, message, lines = [], buttonTex
       await notifyUser(io, { recipient: user._id, sender: event.organizer?._id || event.organizer, message, link: eventLink });
       notified += 1;
       if (email && user.email) {
-        const mail = buildSimpleEmail({ title, lines: [`Bonjour ${user.nom || ""},`, message, ...lines], buttonText, buttonUrl: `${base}${eventLink}` });
+        const mail = buildSimpleEmail({ title, lines: [`Bonjour ${user.nom || ""},`, message, ...lines], buttonText, buttonUrl: `${base}/events/${event.slug || idOf(event)}` });
         await sendEmail(user.email, title, mail.text, mail.html);
         emailed += 1;
       }

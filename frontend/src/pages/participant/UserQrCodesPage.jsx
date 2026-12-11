@@ -14,7 +14,7 @@ import { EmptyState, Loading } from "../../components/ui/States";
 import { useUserEvents } from "../../hooks/useUserProfile";
 import { useUnregisterFromEvent } from "../../hooks/useEvents";
 import { getEventTitle } from "../../features/events/utils/eventFilters";
-import { formatEventWhen, formatPrice, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
+import { formatEventWhen, formatPrice, eventPath, getEventId, isEventPast } from "../../features/events/utils/eventFormat";
 import { Button } from "@/components/ui/button";
 import JoinPanel from "../../features/online/JoinPanel";
 import TicketVisual, { TicketActions } from "../../features/tickets/TicketVisual";
@@ -204,7 +204,7 @@ const UserQrCodesPage = () => {
               </div>
             )}
             <div className="mt-5 grid w-full grid-cols-2 gap-2">
-              <Button type="button" onClick={() => navigate(`/events/${getEventId(selected)}`)} variant="outline">
+              <Button type="button" onClick={() => navigate(eventPath(selected))} variant="outline">
                 Voir l'événement
               </Button>
               {selected.kind === "invitation" ? (

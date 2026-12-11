@@ -1,4 +1,6 @@
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CalendarX2 } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import EventDetails from "../../features/events/components/EventDetails";
@@ -12,6 +14,16 @@ const EventDetailsPage = () => {
   const inviteKey = params.get("k") || undefined; // lien d'invitation d'un événement privé
   const navigate = useNavigate();
   const { data: event, isLoading, isError } = useEventDetails(id, inviteKey);
+  const location = useLocation();
+  const queryClient = useQueryClient();
+
+  // Ancien lien (identifiant) : la barre d'adresse affiche l'adresse lisible, sans recharger
+  const slug = event?.slug;
+  useEffect(() => {
+    if (!slug || slug === id) return;
+    queryClient.setQueryData(["event", slug, inviteKey || null], event);
+    navigate({ pathname: `/events/${slug}`, search: location.search }, { replace: true, state: location.state });
+  }, [slug, id, inviteKey, event, location, navigate, queryClient]);
 
   return (
     <MainLayout noPadding immersive={!!event} hideTabs={!!event} title={event ? event.name || event.title : undefined}>
