@@ -1,6 +1,7 @@
 // src/routes/AppRouter.jsx
 import { lazy, Suspense } from "react";
 import FirstRunGate from "../features/onboarding/FirstRunGate";
+import ScrollManager from "./ScrollManager";
 import { Loading } from "../components/ui/States";
 import {
   BrowserRouter as Router,
@@ -58,6 +59,7 @@ const AppRouter = () => {
   return (
     <Router>
       <FirstRunGate />
+      <ScrollManager />
       <Suspense fallback={<Loading className="min-h-screen" />}>
       <Routes>
         {/* Premier lancement : présentation puis centres d'intérêt */}

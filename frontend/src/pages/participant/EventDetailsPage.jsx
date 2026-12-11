@@ -22,7 +22,7 @@ const EventDetailsPage = () => {
   useEffect(() => {
     if (!slug || slug === id) return;
     queryClient.setQueryData(["event", slug, inviteKey || null], event);
-    navigate({ pathname: `/events/${slug}`, search: location.search }, { replace: true, state: location.state });
+    navigate({ pathname: `/events/${slug}`, search: location.search }, { replace: true, state: { ...location.state, keepScroll: true } });
   }, [slug, id, inviteKey, event, location, navigate, queryClient]);
 
   return (
