@@ -1,6 +1,7 @@
 const express = require("express");
 const eventsController = require("../controllers/events");
 const invitationsController = require("../controllers/invitations");
+const bulkDeleteController = require("../controllers/eventBulkDelete");
 const historyController = require("../controllers/historyController");
 const { userExtractor, authorize } = require("../utils/middleware");
 const createUpload = require("../utils/multerConfig");
@@ -83,6 +84,10 @@ router.get("/feed", userExtractor, eventsController.getFeed);
  */
 router.get("/history", userExtractor, authorize(["Organisateur", "Administrateur"]), historyController.listHistory);
 router.delete("/history/:archiveId", userExtractor, authorize(["Organisateur", "Administrateur"]), historyController.deleteHistoryItem);
+
+/** Suppression groupée : GET = aperçu, POST = suppression (avant les routes /:id) */
+router.get("/bulk-delete", userExtractor, authorize(["Organisateur", "Administrateur"]), bulkDeleteController.preview);
+router.post("/bulk-delete", userExtractor, authorize(["Organisateur", "Administrateur"]), bulkDeleteController.bulkDelete);
 
 /**
  * GET /api/events/

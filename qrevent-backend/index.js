@@ -31,6 +31,9 @@ startReminders(io);
 const { startEventArchiver } = require("./services/eventCleanupService");
 startEventArchiver();
 
+// Offre gratuite Render : évite la mise en veille après 15 min
+require("./services/keepAliveService").startKeepAlive();
+
 server.listen(config.PORT, () => {
   logger.info(`✅ Serveur (HTTP + Sockets) démarré sur le port ${config.PORT}`);
 });

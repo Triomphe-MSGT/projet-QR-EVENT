@@ -762,6 +762,7 @@ module.exports = {
   getPastEvents,
   regenerateInviteToken,
   joinOnlineEvent,
+  assertCanDelete,
   // exportés pour les tests unitaires
   canEditEvent,
   hoursSince,

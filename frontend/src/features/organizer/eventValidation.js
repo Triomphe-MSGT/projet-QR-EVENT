@@ -1,3 +1,4 @@
+import { siteOrigin } from "../../config/siteOrigin";
 /**
  * Règles de validation du formulaire d'événement (fonctions pures, testées).
  */
@@ -79,7 +80,7 @@ export const validateEvent = (f, { now = new Date(), originalStartDate = "" } = 
  * Lien de l'événement à partager. Événement privé : lien d'invitation avec son code secret.
  * @param {object|string} event  l'événement (ou son id, pour un événement public)
  */
-export const eventShareUrl = (event, origin = window.location.origin) => {
+export const eventShareUrl = (event, origin = siteOrigin()) => {
   const id = typeof event === "object" ? event?.id || event?._id : event;
   const k = typeof event === "object" && event?.visibility === "private" ? event.inviteToken : null;
   return `${origin}/events/${id}${k ? `?k=${encodeURIComponent(k)}` : ""}`;

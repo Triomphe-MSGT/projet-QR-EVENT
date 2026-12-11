@@ -137,6 +137,18 @@ export const deleteEvent = async (id) => {
   return id;
 };
 
+/** Suppression groupée, aperçu : { deletable, keptPaid, keptExpired }. scope : "mine" | "all" (admin) */
+export const previewBulkDelete = async (scope) => {
+  const { data } = await api.get("/events/bulk-delete", { params: { scope } });
+  return data;
+};
+
+/** Suppression groupée : { deleted, failed, keptPaid, keptExpired }. */
+export const bulkDeleteEvents = async ({ scope, confirm }) => {
+  const { data } = await api.post("/events/bulk-delete", { scope, confirm });
+  return data;
+};
+
 /**
  * Validate a QR code.
  * @param {object} validationData

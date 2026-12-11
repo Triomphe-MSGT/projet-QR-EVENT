@@ -3,11 +3,12 @@
  *
  *  1. Brave Search API : quelques recherches (« concert Douala décembre 2026 », …).
  *  2. Lecture des pages trouvées (texte seulement, réseaux sociaux exclus : ils interdisent la collecte).
- *  3. Claude API : extraction des événements à venir, uniquement à partir du texte de la page
+ *  3. IA (Gemini gratuit, ou Claude) : extraction des événements à venir, uniquement à partir du texte de la page
  *     (rien d'inventé ; e-mail et WhatsApp seulement s'ils y figurent).
  * Le résultat n'est qu'une liste de propositions : l'administrateur vérifie et choisit avant de publier.
  *
- * Variables d'environnement : BRAVE_SEARCH_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_MODEL (facultatif).
+ * Variables d'environnement : BRAVE_SEARCH_API_KEY, et GEMINI_API_KEY (gratuit) ou ANTHROPIC_API_KEY ;
+ * facultatif : GEMINI_MODEL, ANTHROPIC_MODEL.
  */
 const axios = require("axios");
 const logger = require("../utils/logger");
@@ -17,16 +18,22 @@ const { SOCIAL_HOSTS } = require("./relayService");
 const BRAVE_URL = "https://api.search.brave.com/res/v1/web/search";
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const DEFAULT_MODEL = "claude-haiku-5-5";
+// Gemini (Google AI Studio) : offre gratuite, utilisé en priorité si sa clé est présente
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const RATE_LIMIT_RETRIES = 2;
 const MAX_PAGES = 12;
 const PAGE_TEXT_CHARS = 14000;
 const TIME_BUDGET_MS = 85 * 1000;
 const CITIES = ["Douala", "Yaoundé", "Bafoussam", "Dschang", "Kribi", "Limbé", "Buea", "Garoua", "Bamenda"];
 const MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
+const aiReady = () => Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
+
 const status = () => ({
   search: Boolean(process.env.BRAVE_SEARCH_API_KEY),
-  ai: Boolean(process.env.ANTHROPIC_API_KEY),
-  model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
+  ai: aiReady(),
+  model: process.env.GEMINI_API_KEY ? process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL : process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
 });
 
 const notConfigured = (what) =>
@@ -146,28 +153,42 @@ const parseModelJson = (text) => {
   }
 };
 
-/** Demande à Claude les événements contenus dans un texte. */
-const extractEvents = async (text, { sourceUrl = null, now = new Date() } = {}) => {
-  if (!process.env.ANTHROPIC_API_KEY) throw notConfigured("L'extraction par IA (ANTHROPIC_API_KEY)");
+const askClaude = async (content) => {
   const { data } = await axios.post(
     ANTHROPIC_URL,
-    {
-      model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
-      max_tokens: 4000,
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: `Date du jour : ${now.toISOString().slice(0, 10)}\nAdresse de la page : ${sourceUrl || "(fichier importé)"}\n\n<texte>\n${text}\n</texte>`,
-        },
-      ],
-    },
+    { model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, max_tokens: 4000, system: SYSTEM_PROMPT, messages: [{ role: "user", content }] },
     {
       headers: { "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       timeout: 60000,
     }
   );
-  const answer = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+  return (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+};
+
+/** L'offre gratuite limite les requêtes par minute : sur un 429, on patiente puis on réessaie. */
+const askGemini = async (content, attempt = 0) => {
+  try {
+    const { data } = await axios.post(
+      GEMINI_URL,
+      {
+        model: process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL,
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content }],
+      },
+      { headers: { Authorization: `Bearer ${process.env.GEMINI_API_KEY}` }, timeout: 60000 }
+    );
+    return data?.choices?.[0]?.message?.content || "";
+  } catch (err) {
+    if (err.response?.status !== 429 || attempt >= RATE_LIMIT_RETRIES) throw err;
+    await new Promise((resolve) => setTimeout(resolve, 5000 * (attempt + 1)));
+    return askGemini(content, attempt + 1);
+  }
+};
+
+/** Demande à l'IA les événements contenus dans un texte. */
+const extractEvents = async (text, { sourceUrl = null, now = new Date() } = {}) => {
+  if (!aiReady()) throw notConfigured("L'extraction par IA (GEMINI_API_KEY)");
+  const ask = process.env.GEMINI_API_KEY ? askGemini : askClaude;
+  const answer = await ask(`Date du jour : ${now.toISOString().slice(0, 10)}\nAdresse de la page : ${sourceUrl || "(fichier importé)"}\n\n<texte>\n${text}\n</texte>`);
   return parseModelJson(answer).map((e) => ({ ...e, sourceUrl: sourceUrl || e.externalUrl || null, externalUrl: e.externalUrl || sourceUrl || null }));
 };
 
@@ -191,7 +212,7 @@ const sameEvent = (a, b) =>
  */
 const discover = async ({ city, query, now = new Date() } = {}) => {
   if (!process.env.BRAVE_SEARCH_API_KEY) throw notConfigured("La recherche web (BRAVE_SEARCH_API_KEY)");
-  if (!process.env.ANTHROPIC_API_KEY) throw notConfigured("L'extraction par IA (ANTHROPIC_API_KEY)");
+  if (!aiReady()) throw notConfigured("L'extraction par IA (GEMINI_API_KEY)");
   const started = Date.now();
   const cleanCity = CITIES.find((c) => c.toLowerCase() === String(city || "").trim().toLowerCase()) || (city ? String(city).trim().slice(0, 40) : null);
   const queries = buildQueries({ city: cleanCity, query: String(query || "").trim().slice(0, 60), now });
@@ -217,7 +238,7 @@ const discover = async ({ city, query, now = new Date() } = {}) => {
   // 2 et 3. Lecture des pages puis extraction, dans le temps imparti
   const pages = urls.slice(0, MAX_PAGES);
   let failedPages = 0;
-  const perPage = await pool(pages, 4, async (url) => {
+  const perPage = await pool(pages, process.env.GEMINI_API_KEY ? 2 : 4, async (url) => {
     if (Date.now() - started > TIME_BUDGET_MS) return [];
     try {
       const text = await fetchPage(url);

@@ -14,6 +14,7 @@ const Event = require("./models/event");
 const Invitation = require("./models/invitation");
 const { injectMeta, eventMeta, defaultMeta, readIndexHtml } = require("./utils/seoMeta");
 
+const { siteUrl } = require("./utils/publicUrl");
 const DIST_DIR = path.join(__dirname, "dist");
 
 const usersRouter = require("./routes/users");
@@ -79,14 +80,23 @@ app.post("/paiement/retour", (req, res) => {
 // on renvoie index.html pour laisser le React Router gérer l'affichage.
 // Les robots de WhatsApp, Facebook et Google n'exécutent pas React : on écrit dans
 // le HTML le titre, la description et l'image de l'événement partagé.
+const SHARE_BOTS = /whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|linkedinbot|slackbot|discordbot|googlebot|bingbot/i;
+const BOT_HTML = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" /><title></title><meta name="description" content="" /></head><body></body></html>';
 app.get("*", async (req, res, next) => {
   if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) {
     return next();
   }
-  const html = readIndexHtml(DIST_DIR);
-  if (!html) return res.sendFile(path.join(DIST_DIR, "index.html"));
+  // Site hébergé ailleurs (Vercel, FRONTEND_URL) : les liens de partage portent son adresse
+  const hostUrl = `${req.protocol}://${req.get("host")}`;
+  const baseUrl = process.env.FRONTEND_URL ? siteUrl() : hostUrl;
+  let html = readIndexHtml(DIST_DIR);
+  if (!html) {
+    if (baseUrl === hostUrl) return next();
+    // Pas de site sur ce serveur : les visiteurs vont sur le site, les robots reçoivent les balises
+    if (!SHARE_BOTS.test(req.get("user-agent") || "")) return res.redirect(302, `${baseUrl}${req.originalUrl}`);
+    html = BOT_HTML;
+  }
 
-  const baseUrl = `${req.protocol}://${req.get("host")}`;
   const url = `${baseUrl}${req.path}`;
   let meta = defaultMeta({ baseUrl, url });
 

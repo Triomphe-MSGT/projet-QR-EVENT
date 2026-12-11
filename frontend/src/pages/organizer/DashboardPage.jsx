@@ -7,6 +7,7 @@ import { Loading } from "@/components/ui/States";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatCard } from "@/features/dashboard/components/StatCard";
+import DeleteAllEvents from "@/features/events/components/DeleteAllEvents";
 import OrganizerEventList from "@/features/dashboard/components/OrganizerEventList";
 import { getDashboardStats, getMyOrganizedEvents } from "@/services/dashboardService";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -65,6 +66,7 @@ const DashboardPage = () => {
               <OrganizerEventList events={past} onCreate={create} />
             </TabsContent>
           </Tabs>
+          {events?.length > 0 && <div className="mt-8 border-t border-border pt-6"><DeleteAllEvents scope="mine" /></div>}
         </>
       )}
     </MainLayout>

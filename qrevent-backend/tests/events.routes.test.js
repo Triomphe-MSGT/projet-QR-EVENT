@@ -270,6 +270,56 @@ describe("DELETE /api/events/:id", () => {
   });
 });
 
+describe("Suppression groupée /api/events/bulk-delete", () => {
+  const Payment = require("../models/payment");
+  const OLD = new Date(Date.now() - 48 * 3600 * 1000);
+  const E = (n) => `64b0000000000000000000f${n}`;
+  const bulk = (who, body) => api.post("/api/events/bulk-delete").set("Authorization", tokenFor(who)).send(body);
+  beforeEach(() => {
+    Payment.reset();
+    Event.find.mockReturnValue(query([makeEvent({ _id: E(1) }), makeEvent({ _id: E(2), createdAt: OLD }), makeEvent({ _id: E(3) })]));
+    Payment.distinct.mockReturnValue(query([E(3)]));
+  });
+
+  test("401 anonyme, 403 participant, 403 organisateur qui vise tout", async () => {
+    await api.post("/api/events/bulk-delete").send({ confirm: "SUPPRIMER" }).expect(401);
+    await bulk(IDS.participant, { confirm: "SUPPRIMER" }).expect(403);
+    await bulk(IDS.organizer, { scope: "all", confirm: "SUPPRIMER" }).expect(403);
+    expect(Event.deleteOne).not.toHaveBeenCalled();
+  });
+
+  test("400 sans confirmation exacte", async () => {
+    await bulk(IDS.organizer, { confirm: "oui" }).expect(400);
+    expect(Event.deleteOne).not.toHaveBeenCalled();
+  });
+
+  test("aperçu : compte sans rien supprimer", async () => {
+    const res = await api.get("/api/events/bulk-delete").set("Authorization", tokenFor(IDS.organizer)).expect(200);
+    expect(res.body).toEqual({ deletable: 1, keptPaid: 1, keptExpired: 1 });
+    expect(Event.deleteOne).not.toHaveBeenCalled();
+  });
+
+  test("organisateur : seulement les siens, garde les payés et les plus de 24 h", async () => {
+    const res = await bulk(IDS.organizer, { confirm: "SUPPRIMER" }).expect(200);
+    expect(Event.find).toHaveBeenCalledWith({ organizer: IDS.organizer });
+    expect(res.body).toEqual({ deleted: 1, failed: 0, keptPaid: 1, keptExpired: 1 });
+    expect(Event.deleteOne.mock.calls).toEqual([[{ _id: E(1) }]]);
+  });
+
+  test("administrateur : tout, sauf les événements payés", async () => {
+    const res = await bulk(IDS.admin, { scope: "all", confirm: "SUPPRIMER" }).expect(200);
+    expect(Event.find).toHaveBeenCalledWith({});
+    expect(res.body).toEqual({ deleted: 2, failed: 0, keptPaid: 1, keptExpired: 0 });
+  });
+
+  test("un paiement arrivé entre-temps protège l'événement", async () => {
+    Payment.exists.mockReturnValue(query({ _id: "p" }));
+    const res = await bulk(IDS.organizer, { confirm: "SUPPRIMER" }).expect(200);
+    expect(res.body).toMatchObject({ deleted: 0, keptPaid: 2 });
+    expect(Event.deleteOne).not.toHaveBeenCalled();
+  });
+});
+
 // --- Inscription et billet QR -------------------------------------------------
 describe("POST /api/events/:id/register", () => {
   test("401 si l'utilisateur n'est pas connecté", async () => {

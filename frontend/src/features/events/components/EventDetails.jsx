@@ -24,6 +24,7 @@ import { getEventCover, getEventTitle } from "../utils/eventFilters";
 import { resolveMediaUrl } from "../../../utils/mediaUrl";
 import { formatEventLongDate, formatEventWhen, formatPrice, getEventId, isEventPast, isMultiDay, priceLabelOf } from "../utils/eventFormat";
 import { eventStart, formatTimes, isHybrid, isOnline, isOnlineOnly } from "../utils/eventTime";
+import { siteOrigin } from "../../../config/siteOrigin";
 import { eventShareUrl } from "../../organizer/eventValidation";
 import { Button } from "@/components/ui/button";
 import { startCheckout } from "../../../services/paymentService";
@@ -148,7 +149,7 @@ const EventDetails = ({ event, inviteKey }) => {
   const organizerName = relayed
     ? event.externalOrganizer?.name || "Organisateur"
     : event.organizer?.name || event.organizer?.nom || "Organisateur";
-  const shareUrl = viewer.isOrganizer ? eventShareUrl(event) : window.location.href;
+  const shareUrl = viewer.isOrganizer ? eventShareUrl(event) : `${siteOrigin()}${window.location.pathname}${window.location.search}`;
   const pageUrl = window.location.href;
 
   const { similar, organizerCount } = useMemo(

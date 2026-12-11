@@ -3,27 +3,31 @@ import axios from "axios";
 // où la page s'appelle aussi « localhost » (Capacitor) : serveur Render.
 export const API_BASE_URL = import.meta.env.DEV
   ? "http://localhost:3001/api"
-  : "https://projet-qr-event-uzrp.onrender.com/api";
+  : import.meta.env.VITE_API_URL || "https://projet-qr-event-uzrp.onrender.com/api";
 
-// Délai large : un serveur Render endormi met ~30-60 s à redémarrer.
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 60000,
 });
 
+// Délai large (serveur Render qui se réveille), pour les lectures seulement :
+// envoyer une vidéo ou lancer une recherche IA peut légitimement durer plus longtemps.
+const READ_TIMEOUT_MS = 60000;
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 4000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Serveur en cours de réveil : pas de réponse, timeout, ou 502/503/504 du proxy.
-const isWakingUp = (error) =>
-  !error.response || [502, 503, 504].includes(error.response.status);
+export const isWakingUp = (error) =>
+  !axios.isCancel(error) &&
+  navigator.onLine !== false &&
+  (!error.response || [502, 503, 504].includes(error.response.status));
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  if (config.method === "get" && !config.timeout) config.timeout = READ_TIMEOUT_MS;
   return config;
 });
 

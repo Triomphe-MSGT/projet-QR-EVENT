@@ -66,6 +66,7 @@ beforeEach(() => {
   Event.findOne.mockReturnValue(query(null));
   delete process.env.BRAVE_SEARCH_API_KEY;
   delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.GEMINI_API_KEY;
 });
 
 describe("Routes administrateur", () => {

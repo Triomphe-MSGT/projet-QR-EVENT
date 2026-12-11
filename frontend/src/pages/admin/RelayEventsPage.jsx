@@ -183,7 +183,7 @@ const RelayEventsPage = () => {
               <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
                 Pas encore configuré : ajoutez sur Render {!status?.search && <code>BRAVE_SEARCH_API_KEY</code>}
                 {!status?.search && !status?.ai && " et "}
-                {!status?.ai && <code>ANTHROPIC_API_KEY</code>} (voir RELAIS.md). En attendant, importez un fichier.
+                {!status?.ai && <code>GEMINI_API_KEY</code>} (voir RELAIS.md). En attendant, importez un fichier.
               </p>
             )}
             <div className="grid gap-2 sm:grid-cols-2">

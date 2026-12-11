@@ -3,6 +3,7 @@ import { useEvents, useDeleteEvent } from "../../../hooks/useEvents";
 import { useNavigate } from "react-router-dom";
 import AdminRow, { AdminHeader } from "./AdminRow";
 import EventCover from "../../../components/ui/EventCover";
+import DeleteAllEvents from "../../events/components/DeleteAllEvents";
 import { Loading } from "../../../components/ui/States";
 
 const EventManagement = () => {
@@ -23,7 +24,7 @@ const EventManagement = () => {
   const formatDate = (d) => (d ? new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "–");
   return (
     <div>
-      <AdminHeader title="Événements" count={`${events.length} événements à venir`} />
+      <AdminHeader title="Événements" count={`${events.length} événements publics à venir`} action={<DeleteAllEvents scope="all" />} />
       <ul className="divide-y divide-ink-100">
         {events.map((event) => {
           const id = event._id || event.id;

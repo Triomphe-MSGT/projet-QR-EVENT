@@ -7,6 +7,7 @@ const User = require("../../models/user");
 const Invitation = require("../../models/invitation");
 const config = require("../../utils/config");
 const { sendEmail } = require("../../services/emailService");
+const { siteUrl } = require("../../utils/publicUrl");
 const verification = require("../../services/emailVerificationService");
 const { PASSWORD_POLICY_MESSAGE, isValidPassword } = require("../../utils/password");
 
@@ -224,7 +225,7 @@ const forgotPassword = async (req, res, next) => {
       user.resetPasswordExpires = Date.now() + RESET_TOKEN_TTL_MS;
       await user.save();
 
-      const resetUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/reset-password/${resetToken}`;
+      const resetUrl = `${siteUrl()}/reset-password/${resetToken}`;
       const subject = "Réinitialisation de votre mot de passe QR-Event";
       const text = `Vous avez demandé une réinitialisation de mot de passe.\n\nOuvrez ce lien pour choisir un nouveau mot de passe :\n${resetUrl}\n\nCe lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`;
       const html = `

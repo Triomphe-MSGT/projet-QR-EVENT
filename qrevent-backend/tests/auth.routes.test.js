@@ -205,6 +205,34 @@ describe("POST /api/auth/login", () => {
   });
 });
 
+describe("POST /api/auth/forgot-password", () => {
+  const ENV = ["FRONTEND_URL", "PUBLIC_URL", "RENDER"];
+  const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
+  beforeEach(() => ENV.forEach((k) => delete process.env[k]));
+  afterAll(() => ENV.forEach((k) => (saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k]))));
+
+  const resetLink = async () => {
+    User.findOne.mockReturnValue(query(await liveUser()));
+    await api.post("/api/auth/forgot-password").send({ email: "awa@test.cm" }).expect(200);
+    return sendEmail.mock.calls.at(-1)[2].match(/https?:\S+/)[0];
+  };
+
+  test("sans configuration : lien vers le site public, jamais localhost", async () => {
+    expect(await resetLink()).toMatch(/^https:\/\/projet-qr-event-uzrp\.onrender\.com\/reset-password\/[a-f0-9]{64}$/);
+  });
+
+  test("FRONTEND_URL (ex. Vercel) est utilisée", async () => {
+    process.env.FRONTEND_URL = "https://qrevent.vercel.app/";
+    expect(await resetLink()).toMatch(/^https:\/\/qrevent\.vercel\.app\/reset-password\//);
+  });
+
+  test("en ligne, une FRONTEND_URL localhost est ignorée", async () => {
+    process.env.RENDER = "true";
+    process.env.FRONTEND_URL = "http://localhost:5173";
+    expect(await resetLink()).not.toMatch(/localhost/);
+  });
+});
+
 describe("POST /api/auth/google", () => {
   test("400 sans token Google", async () => {
     await api.post("/api/auth/google").send({}).expect(400);

@@ -45,14 +45,16 @@ Excel (.xlsx) ou CSV, une ligne par événement. Modèle téléchargeable sur la
 | Source | | page où vous avez trouvé l'information |
 | Description | | une ou deux phrases, écrites par vous |
 
-PDF : lu par l'IA si `ANTHROPIC_API_KEY` est configurée ; sinon, seul un PDF en tableau avec ces titres est lu.
+PDF : lu par l'IA si `GEMINI_API_KEY` (ou `ANTHROPIC_API_KEY`) est configurée ; sinon, seul un PDF en tableau avec ces titres est lu.
 Ne recopiez pas les affiches ni les textes des organisateurs : seulement les faits.
 
 ## Recherche automatique : clés à ajouter sur Render (Environment)
 | Variable | Où l'obtenir | Coût indicatif |
 |---|---|---|
 | `BRAVE_SEARCH_API_KEY` | api-dashboard.search.brave.com (carte bancaire demandée) | crédits gratuits mensuels ; une recherche ≈ 7 à 14 requêtes |
-| `ANTHROPIC_API_KEY` | console.anthropic.com → API Keys (paiement à l'usage) | quelques centimes de dollar par recherche |
+| `GEMINI_API_KEY` (recommandé) | aistudio.google.com → Get API key | gratuit, avec des limites de requêtes |
+| `GEMINI_MODEL` (facultatif) | | `gemini-3.5-flash-lite` par défaut |
+| `ANTHROPIC_API_KEY` (option, si pas de Gemini) | console.anthropic.com → API Keys (paiement à l'usage) | quelques centimes de dollar par recherche |
 | `ANTHROPIC_MODEL` (facultatif) | | `claude-haiku-5-5` par défaut |
 
 La recherche lit les sites web (agendas, billetteries, presse…). Facebook et Instagram ne sont pas lus : ils
