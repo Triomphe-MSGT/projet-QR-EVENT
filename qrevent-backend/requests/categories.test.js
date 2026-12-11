@@ -3,13 +3,8 @@ const mongoose = require('mongoose');
 const app = require('../app');
 const Category = require('../models/category');
 const User = require('../models/user');
-const jwt = require('jsonwebtoken');
-const config = require('../utils/config');
 
 describe('Categories Controller Tests', () => {
-  let authToken;
-  let adminToken;
-  let testUserId;
 
   beforeAll(async () => {
     if (mongoose.connection.readyState === 0) {
@@ -26,23 +21,20 @@ describe('Categories Controller Tests', () => {
     await User.deleteMany({});
 
     // Créer un utilisateur de test
-    const user = await User.create({
+    await User.create({
       nom: 'Test User',
       email: 'test@example.com',
       passwordHash: 'hashedpassword',
       role: 'Participant'
     });
-    testUserId = user._id;
-    authToken = jwt.sign({ id: user._id, role: user.role }, config.JWT_SECRET);
 
     // Créer un admin
-    const admin = await User.create({
+    await User.create({
       nom: 'Admin User',
       email: 'admin@example.com',
       passwordHash: 'hashedpassword',
       role: 'Administrateur'
     });
-    adminToken = jwt.sign({ id: admin._id, role: admin.role }, config.JWT_SECRET);
   });
 
   describe('GET /api/categories', () => {

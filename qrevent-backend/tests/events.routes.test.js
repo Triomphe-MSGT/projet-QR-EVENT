@@ -580,7 +580,7 @@ describe("GET /api/events/:id/report", () => {
     const res = await api.get(`/api/events/${IDS.event}/report?format=csv`).set("Authorization", tokenFor(IDS.organizer)).expect(200);
     expect(res.headers["content-type"]).toMatch(/text\/csv/);
     expect(res.headers["content-disposition"]).toContain("rapport-Festival_Ngondo.csv");
-    const lines = res.text.replace(/^﻿/, "").split("\n");
+    const lines = res.text.replace(/^\uFEFF/, "").split("\n");
     expect(res.text.charCodeAt(0)).toBe(0xfeff);
     expect(lines[0]).toBe("Nom,Prénom,Email,Sexe,Profession,Téléphone,Statut,Date Validation");
     expect(lines[1]).toMatch(/^"Nom0","Prénom Composé","p0@test.cm","F","Dev","690000000","Présent","/);

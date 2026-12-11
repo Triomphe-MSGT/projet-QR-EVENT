@@ -1,5 +1,4 @@
 const qrCodeService = require('../services/qrCodeService');
-const crypto = require('crypto');
 
 describe('QR Code Service Tests', () => {
   describe('generateUniqueToken', () => {

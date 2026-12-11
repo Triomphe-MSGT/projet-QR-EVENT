@@ -59,7 +59,7 @@ const startCheckout = async ({ eventId, userId, body, notifyUrl, returnUrl, io }
   const amount = Number(event.price);
   if (event.relayed) throw badRequest("Cet événement est relayé par QR-Event : les billets se prennent sur le site de l'organisateur.");
   access.assertNotHidden(event);
-  if (!(amount > 0)) throw badRequest("Cet événement est gratuit : inscrivez-vous directement.");
+  if (!Number.isFinite(amount) || amount <= 0) throw badRequest("Cet événement est gratuit : inscrivez-vous directement.");
   if (lastDayOf(event) < new Date()) throw badRequest("Cet événement est terminé.");
   if (inscriptionService.isParticipant(event, user._id)) throw conflict("Vous avez déjà un billet pour cet événement.");
 
@@ -209,13 +209,12 @@ const getPaymentStatus = async ({ transactionId, userId, io }) => {
 
   const stale = !payment.lastCheckAt || Date.now() - new Date(payment.lastCheckAt).getTime() > MIN_CHECK_INTERVAL_MS;
   const automatic = payment.provider !== whatsapp.PROVIDER;
-  if (automatic && (payment.status === "PENDING" || (payment.status === "ACCEPTED" && !payment.ticketIssued))) {
-    if (stale) {
-      try {
-        payment = (await confirmPayment(transactionId, io)) || payment;
-      } catch (err) {
-        logger.warn("Vérification du paiement reportée :", err.message);
-      }
+  const unsettled = payment.status === "PENDING" || (payment.status === "ACCEPTED" && !payment.ticketIssued);
+  if (automatic && stale && unsettled) {
+    try {
+      payment = (await confirmPayment(transactionId, io)) || payment;
+    } catch (err) {
+      logger.warn("Vérification du paiement reportée :", err.message);
     }
   }
 

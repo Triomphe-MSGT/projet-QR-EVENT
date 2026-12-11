@@ -158,7 +158,7 @@ const RelayEventsPage = () => {
     });
 
   const downloadTemplate = () => {
-    const blob = new Blob([`﻿${EVENT_TEMPLATE_CSV}`], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([`\uFEFF${EVENT_TEMPLATE_CSV}`], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "modele-evenements-relayes.csv";

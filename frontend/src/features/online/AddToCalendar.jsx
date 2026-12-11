@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { eventEnd, eventStart, isOnlineOnly } from "../events/utils/eventTime";
 
 const stamp = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 /**
  * « Ajouter à mon agenda » : Google Agenda, ou fichier .ics (agenda du téléphone, Outlook).

@@ -5,6 +5,8 @@ const { ensureSlugs, isSlug, isObjectId } = require("./utils/eventSlug");
 const Category = require("./models/category");
 require("express-async-errors");
 const app = express();
+// Ne pas annoncer la technologie du serveur
+app.disable("x-powered-by");
 const cors = require("cors");
 const path = require("path");
 const mongoose = require("mongoose");
@@ -45,6 +47,28 @@ mongoose
 // Render (et la plupart des hébergeurs) passent par un proxy : nécessaire pour req.protocol = https
 app.set("trust proxy", 1);
 
+// En-têtes de sécurité (sans dépendance) :
+//  - HSTS : le navigateur reste en HTTPS ;
+//  - nosniff : un fichier n'est pas interprété autrement que son type ;
+//  - DENY / frame-ancestors : le site ne peut pas être affiché dans la page d'un autre (clickjacking) ;
+//  - Permissions-Policy : caméra (scan des billets) et position pour ce site seulement ;
+//  - COOP « allow-popups » : la fenêtre de connexion Google continue de fonctionner.
+app.use((req, res, next) => {
+  res.set({
+    "Strict-Transport-Security": "max-age=15552000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(self), geolocation=(self), microphone=()",
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  });
+  next();
+});
+// Fichiers cachés (/.env, /.git…) : 404 franc, jamais la page d'accueil
+app.use((req, res, next) => (/(^|\/)\.(?!well-known)/.test(req.path) ? res.status(404).end() : next()));
+// Jeton dans l'en-tête Authorization (pas de cookie) : l'API peut répondre à toutes les origines,
+// y compris l'application Android (https://localhost)
 app.use(cors());
 // On garde le corps brut : nécessaire pour vérifier la signature des webhooks de paiement.
 app.use(express.json({ limit: "1mb", verify: (req, res, buf) => { req.rawBody = buf; } }));

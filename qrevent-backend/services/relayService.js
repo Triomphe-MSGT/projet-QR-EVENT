@@ -67,8 +67,7 @@ const parseDate = (value) => {
     y = Number(match[3]);
   } else if (/^\d{5}(\.\d+)?$/.test(s)) {
     // Numéro de série Excel (jours depuis le 30/12/1899)
-    const date = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * DAY_MS);
-    return date;
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * DAY_MS);
   }
   if (!y || !m || !d || m > 12 || d > 31) return null;
   const date = new Date(Date.UTC(y, m - 1, d));
@@ -80,8 +79,8 @@ const parsePrice = (value) => {
   const text = clip(value, 60);
   if (!text) return { price: null, priceInfo: null };
   if (/gratuit|free|entrée libre|entree libre/i.test(text)) return { price: 0, priceInfo: "Gratuit" };
-  const numbers = (text.replace(/(\d)[\s.  ](?=\d{3}\b)/g, "$1").match(/\d+/g) || []).map(Number).filter((n) => n > 0);
-  if (numbers.length === 1 && /^[\d\s.,  ]*(f|fcfa|f cfa|xaf|francs?)?\s*$/i.test(text)) return { price: numbers[0], priceInfo: null };
+  const numbers = (text.replace(/(\d)[\s.\u202F\u00A0](?=\d{3}\b)/g, "$1").match(/\d+/g) || []).map(Number).filter((n) => n > 0);
+  if (numbers.length === 1 && /^[\d\s.,\u202F\u00A0]*(f|fcfa|f cfa|xaf|francs?)?\s*$/i.test(text)) return { price: numbers[0], priceInfo: null };
   return { price: numbers.length ? Math.min(...numbers) : null, priceInfo: text };
 };
 

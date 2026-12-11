@@ -82,7 +82,7 @@ describe('Dashboard Controller Tests', () => {
         participants: [testUser._id]
       });
 
-      const event2 = await Event.create({
+      await Event.create({
         name: 'Event 2',
         description: 'Description',
         startDate: new Date(),

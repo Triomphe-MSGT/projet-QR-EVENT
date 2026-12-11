@@ -34,7 +34,7 @@ const newReference = () => {
 };
 const newTransactionId = () => `QRW${Date.now()}${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
-const formatAmount = (amount) => `${Number(amount).toLocaleString("fr-FR").replace(/ | /g, " ")} F CFA`;
+const formatAmount = (amount) => `${Number(amount).toLocaleString("fr-FR").replace(/\u202F|\u00A0/g, " ")} F CFA`;
 const formatDay = (date) => {
   try {
     return new Date(date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Douala" });

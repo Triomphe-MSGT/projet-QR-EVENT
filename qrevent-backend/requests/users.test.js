@@ -255,7 +255,7 @@ describe('User Controller Tests', () => {
         emoji: '🎤'
       });
 
-      const organizedEvent = await Event.create({
+      await Event.create({
         name: 'Organized Event',
         description: 'Description',
         startDate: new Date(),

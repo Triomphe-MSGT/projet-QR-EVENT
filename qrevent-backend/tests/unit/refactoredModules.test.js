@@ -27,7 +27,7 @@ describe("eventReportService", () => {
 
   test("buildCsvReport échappe les guillemets (CSV valide)", () => {
     const csv = buildCsvReport([{ participant: { nom: 'Ngo "Mama" Rose', email: "r@test.cm" }, isValidated: true }]);
-    const [, line] = csv.replace(/^﻿/, "").split("\n");
+    const [, line] = csv.replace(/^\uFEFF/, "").split("\n");
     expect(line.startsWith('"Ngo","""Mama"" Rose","r@test.cm"')).toBe(true);
     expect(line).toContain('"Présent"');
   });
@@ -67,9 +67,7 @@ describe("pdfLayout.toFileName", () => {
 
 describe("HttpError + errorHandler", () => {
   const mockRes = () => {
-    const res = {};
-    res.status = jest.fn(() => res);
-    res.json = jest.fn(() => res);
+    const res = { status: jest.fn(() => res), json: jest.fn(() => res) };
     return res;
   };
 

@@ -9,6 +9,7 @@
  *             npm run dev:mock        (faux backend + frontend)
  * Comptes : voir db.json (mot de passe commun : Demo1234!)
  */
+/* global process, Buffer */
 import http from "node:http";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
