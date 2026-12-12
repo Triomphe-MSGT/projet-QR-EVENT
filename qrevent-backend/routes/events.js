@@ -4,6 +4,7 @@ const invitationsController = require("../controllers/invitations");
 const bulkDeleteController = require("../controllers/eventBulkDelete");
 const historyController = require("../controllers/historyController");
 const { userExtractor, authorize } = require("../utils/middleware");
+const { rateLimit } = require("../utils/rateLimit");
 const createUpload = require("../utils/multerConfig");
 const Event = require("../models/event");
 const { isSlug } = require("../utils/eventSlug");
@@ -184,7 +185,12 @@ router.patch("/:id/invitations/:invId", userExtractor, invitationsController.upd
 router.delete("/:id/invitations/:invId", userExtractor, invitationsController.deleteInvitation);
 
 // « Demander une invitation » (visiteur avec le lien de l'événement)
-router.post("/:id/requests", userExtractor, invitationsController.requestInvitation);
+router.post(
+  "/:id/requests",
+  rateLimit({ name: "invitation-request", windowMs: 60 * 60 * 1000, max: 10 }),
+  userExtractor,
+  invitationsController.requestInvitation
+);
 
 /**
  * POST /api/events/:id/like
@@ -251,7 +257,7 @@ router.post("/:id/interest", userExtractor, require("../controllers/relay").inte
  */
 router.post(
   "/:id/contact",
-  require("../utils/rateLimit").rateLimit({ name: "relay-contact", windowMs: 60 * 60 * 1000, max: 5 }),
+  rateLimit({ name: "relay-contact", windowMs: 60 * 60 * 1000, max: 5 }),
   userExtractor,
   require("../controllers/relay").contact
 );

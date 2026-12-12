@@ -59,6 +59,10 @@ const userExtractor = async (req, res, next) => {
   }
 };
 
+// Exige une connexion : sans jeton valide, réponse 401 (au lieu d'une erreur serveur plus loin)
+const requireAuth = (req, res, next) =>
+  req.user ? next() : res.status(401).json({ error: "Utilisateur non authentifié" });
+
 // Middleware pour restreindre l'accès à certains rôles
 const authorize = (roles = []) => {
   const allowedRoles = Array.isArray(roles)
@@ -114,6 +118,7 @@ const errorHandler = (err, req, res, next) => {
 module.exports = {
   rememberLang,
   userExtractor,
+  requireAuth,
   authorize,
   unknownEndpoint,
   errorHandler,

@@ -29,6 +29,8 @@ module.exports = {
   "Signature invalide": "Invalid signature",
   "Missing query parameter 'q'": "Missing query parameter 'q'",
   "Erreur lors de la récupération des données de géolocalisation.": "Could not retrieve location data.",
+  "Adresse manquante ou trop longue.": "Address missing or too long.",
+  "Carte indisponible pour le moment.": "Map unavailable for now.",
   "aucun utililisateur n'est connecté": "no user is logged in",
 
   // --- Fichiers et images ---------------------------------------------------------

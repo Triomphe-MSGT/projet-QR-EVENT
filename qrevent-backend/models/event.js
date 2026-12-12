@@ -157,6 +157,7 @@ const eventSchema = new mongoose.Schema({
 // Requêtes fréquentes : prochains événements, par catégorie, favoris d'un utilisateur
 eventSchema.index({ startDate: 1 });
 eventSchema.index({ category: 1, startDate: 1 });
+eventSchema.index({ organizer: 1, startDate: -1 }); // « mes événements », tableau de bord, suspension d'un organisateur
 eventSchema.index({ savedBy: 1 });
 
 eventSchema.pre("validate", async function setSlug() {

@@ -16,7 +16,7 @@ const {
   deleteMe,
 } = require("../controllers/userController");
 
-const { userExtractor, authorize } = require("../utils/middleware");
+const { userExtractor, authorize, requireAuth } = require("../utils/middleware");
 const createUpload = require("../utils/multerConfig");
 const upload = createUpload("users");
 
@@ -44,11 +44,11 @@ router.get(
 // --- Routes protégées pour les utilisateurs connectés ---
 
 // PUT /api/users/me
-router.put("/me", userExtractor, updateMe);
+router.put("/me", userExtractor, requireAuth, updateMe);
 
 // GET / PUT /api/users/me/preferences (centres d'intérêt, au moins 3)
-router.get("/me/preferences", userExtractor, getMyPreferences);
-router.put("/me/preferences", userExtractor, updateMyPreferences);
+router.get("/me/preferences", userExtractor, requireAuth, getMyPreferences);
+router.put("/me/preferences", userExtractor, requireAuth, updateMyPreferences);
 
 // GET /api/users/me/events
 router.get("/me/events", userExtractor, getMyEvents);
@@ -57,6 +57,7 @@ router.get("/me/events", userExtractor, getMyEvents);
 router.post(
   "/avatar",
   userExtractor,
+  requireAuth,
   upload.single("avatar"),
   uploadUserAvatar
 );
@@ -101,10 +102,10 @@ router.put(
   updateUser
 );
 
-router.post("/me/change-password", userExtractor, changeMyPassword);
+router.post("/me/change-password", userExtractor, requireAuth, changeMyPassword);
 
 // DELETE /api/users/me
-router.delete("/me", userExtractor, deleteMe);
+router.delete("/me", userExtractor, requireAuth, deleteMe);
 // DELETE /api/users/:id
 router.delete("/:id", userExtractor, authorize(["administrateur"]), deleteUser);
 

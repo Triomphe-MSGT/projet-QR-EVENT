@@ -14,7 +14,11 @@ const { translate } = require("../utils/i18n");
  * @param {"fr"|"en"} [p.lang]  langue du destinataire (textes écrits en français, traduits ici)
  * @returns {{ text: string, html: string }}
  */
-const buildSimpleEmail = ({ title: rawTitle, lines: rawLines = [], buttonText: rawButton, buttonUrl, lang }) => {
+// Seuls les liens web (http, https) sont acceptés : jamais « javascript: » ni « data: »
+const safeUrl = (url) => (/^https?:\/\//i.test(String(url || "").trim()) ? String(url).trim() : "");
+
+const buildSimpleEmail = ({ title: rawTitle, lines: rawLines = [], buttonText: rawButton, buttonUrl: rawUrl, lang }) => {
+  const buttonUrl = safeUrl(rawUrl);
   const title = translate(rawTitle, lang);
   const lines = rawLines.map((line) => translate(line, lang));
   const buttonText = translate(rawButton || "Ouvrir", lang);
