@@ -29,6 +29,8 @@ const userSchema = new mongoose.Schema({
   phone: { type: String },
   // Déclaré par l'organisateur (18 ans minimum pour organiser)
   age: { type: Number },
+  // Langue de l'application (notifications et e-mails), mise à jour à chaque connexion
+  lang: { type: String, enum: ["fr", "en"], default: "fr" },
   image: {
     type: String,
     default: "",

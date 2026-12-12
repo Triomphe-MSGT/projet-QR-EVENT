@@ -105,9 +105,10 @@ const sendConfirmationCode = async (user, now = Date.now()) => {
     ],
     buttonText: "Ouvrir QR-Event",
     buttonUrl: `${siteUrl()}${PAGE}`,
+    lang: user.lang,
   });
   try {
-    await sendEmail(user.email, `Votre code QR-Event : ${code}`, mail.text, mail.html);
+    await sendEmail(user.email, `Votre code QR-Event : ${code}`, mail.text, mail.html, { lang: user.lang });
   } catch (err) {
     logger.error("E-mail de confirmation organisateur :", err.message);
     throw new HttpError(502, "L'e-mail de confirmation n'a pas pu être envoyé. Appuyez sur « Renvoyer le code » dans un instant.");
@@ -252,8 +253,8 @@ const resendConfirmation = async (userId) => {
 const tell = (io, user, admin, { title, message, link }) =>
   runInBackground("décision de l'administrateur", async () => {
     await notifyUser(io, { recipient: user._id, sender: admin.id, message, link });
-    const mail = buildSimpleEmail({ title, lines: [`Bonjour ${user.nom},`, message], buttonText: "Ouvrir QR-Event", buttonUrl: `${siteUrl()}${link}` });
-    await sendEmail(user.email, title, mail.text, mail.html);
+    const mail = buildSimpleEmail({ title, lines: [`Bonjour ${user.nom},`, message], buttonText: "Ouvrir QR-Event", buttonUrl: `${siteUrl()}${link}`, lang: user.lang });
+    await sendEmail(user.email, title, mail.text, mail.html, { lang: user.lang });
   });
 
 /** Demande payante : accepter (le paiement est arrivé) ou refuser. */

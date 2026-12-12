@@ -1,4 +1,5 @@
 const Notification = require("../models/Notification");
+const { translate } = require("../utils/i18n");
 const MSG_AUTH_REQUIRED = "Authentification requise";
 
 
@@ -16,7 +17,10 @@ const getMyNotifications = async (req, res, next) => {
       .lean(); // Plus performant, pas d'objets Mongoose
 
     // Même forme que les autres réponses (champ « id ») : le frontend s'appuie dessus.
-    return res.json(notifications.map(({ _id, __v, ...n }) => ({ ...n, id: String(_id), _id: String(_id) })));
+    // Texte enregistré en français : affiché dans la langue de l'application
+    return res.json(
+      notifications.map(({ _id, __v, ...n }) => ({ ...n, message: translate(n.message, req.lang), id: String(_id), _id: String(_id) }))
+    );
   } catch (error) {
     next(error);
   }

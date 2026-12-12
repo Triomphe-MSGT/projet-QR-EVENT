@@ -12,7 +12,7 @@ const logger = require("../utils/logger");
 const { hasVenue } = require("../utils/eventTime");
 
 const sendRegistrationConfirmations = async (io, { event, participant, hasQrCode }) => {
-  const email = buildRegistrationEmail({ participantName: participant.nom, event, hasQrCode });
+  const email = buildRegistrationEmail({ participantName: participant.nom, event, hasQrCode, lang: participant.lang });
   try {
     await sendEmail(participant.email, email.subject, email.text, email.html);
   } catch (e) {

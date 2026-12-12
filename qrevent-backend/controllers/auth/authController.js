@@ -10,6 +10,8 @@ const { sendEmail } = require("../../services/emailService");
 const { siteUrl } = require("../../utils/publicUrl");
 const verification = require("../../services/emailVerificationService");
 const { PASSWORD_POLICY_MESSAGE, isValidPassword } = require("../../utils/password");
+const { langOf } = require("../../utils/i18n");
+const { rememberLang } = require("../../utils/middleware");
 
 const client = new OAuth2Client(config.GOOGLE_CLIENT_ID);
 
@@ -96,6 +98,7 @@ const register = async (req, res, next) => {
       passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
       emailVerified: false,
       image: req.file ? req.file.path : user.image || null,
+      lang: langOf(req),
     });
     await user.save();
 
@@ -117,6 +120,7 @@ const verifyEmail = async (req, res, next) => {
     // Compte inconnu ou déjà vérifié : même réponse qu'un mauvais code (le code ne connecte jamais un compte vérifié)
     if (!user || !isUnverified(user)) return res.status(400).json({ message: MSG.CODE_INVALID, reason: "invalid" });
 
+    rememberLang(user, req);
     const result = await verification.verifyCode(user, code);
     if (result === "ok") return sendAuthResponse(res, 200, "Adresse e-mail vérifiée.", user);
     if (result === "expired" || result === "missing") return res.status(400).json({ message: MSG.CODE_EXPIRED, reason: "expired" });
@@ -135,7 +139,10 @@ const resendCode = async (req, res, next) => {
 
     const user = await findByEmail(email, "+emailVerification");
     let retryIn = verification.RESEND_COOLDOWN_SECONDS;
-    if (user && isUnverified(user)) ({ retryIn } = await verification.issueCode(user));
+    if (user && isUnverified(user)) {
+      rememberLang(user, req);
+      ({ retryIn } = await verification.issueCode(user));
+    }
     return res.status(200).json({ message: MSG.CODE_RESENT, retryIn });
   } catch (err) {
     next(err);
@@ -158,6 +165,7 @@ const login = async (req, res, next) => {
     const user = await findByEmail(email, "+emailVerification");
     const isValid = user ? await bcrypt.compare(password, user.passwordHash) : false;
     if (!user || !isValid) return res.status(401).json({ message: MSG.BAD_CREDENTIALS });
+    rememberLang(user, req);
 
     if (isUnverified(user)) {
       const { retryIn } = await verification.issueCode(user);
@@ -188,9 +196,12 @@ const googleLogin = async (req, res, next) => {
     if (!user) {
       // Mot de passe aléatoire non devinable : le compte se connecte par Google (ou après « mot de passe oublié »)
       const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString("hex"), BCRYPT_ROUNDS);
-      user = new User({ nom: payload.name || email.split("@")[0], email, passwordHash, image: payload.picture, role: "Participant", emailVerified: true });
+      user = new User({ nom: payload.name || email.split("@")[0], email, passwordHash, image: payload.picture, role: "Participant", emailVerified: true, lang: langOf(req) });
       await user.save();
-    } else if (isUnverified(user)) {
+    } else {
+      rememberLang(user, req);
+    }
+    if (!isNewAccount && isUnverified(user)) {
       // Google a déjà vérifié la propriété de l'adresse
       user.emailVerified = true;
       user.emailVerification = undefined;
@@ -209,6 +220,40 @@ const googleLogin = async (req, res, next) => {
 
 // --- Mot de passe oublié -----------------------------------------------------------
 
+const RESET_TEXT = {
+  fr: {
+    subject: "Réinitialisation de votre mot de passe QR-Event",
+    title: "Réinitialisation de mot de passe",
+    asked: "Vous avez demandé à réinitialiser votre mot de passe QR-Event.",
+    openLink: "Ouvrez ce lien pour choisir un nouveau mot de passe :",
+    button: "Choisir un nouveau mot de passe",
+    expires: "Ce lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.",
+  },
+  en: {
+    subject: "Reset your QR-Event password",
+    title: "Password reset",
+    asked: "You asked to reset your QR-Event password.",
+    openLink: "Open this link to choose a new password:",
+    button: "Choose a new password",
+    expires: "This link expires in 1 hour. If you did not make this request, ignore this email.",
+  },
+};
+
+const buildResetEmail = (resetUrl, lang) => {
+  const T = RESET_TEXT[lang] || RESET_TEXT.fr;
+  return {
+    subject: T.subject,
+    text: `${T.asked}\n\n${T.openLink}\n${resetUrl}\n\n${T.expires}`,
+    html: `
+        <div style="font-family: Arial, sans-serif; padding: 20px;">
+          <h2>${T.title}</h2>
+          <p>${T.asked}</p>
+          <p><a href="${resetUrl}" style="background:#FF4D3D;color:#fff;padding:10px 20px;text-decoration:none;border-radius:999px;display:inline-block">${T.button}</a></p>
+          <p style="margin-top: 20px;">${T.expires}</p>
+        </div>`,
+  };
+};
+
 /**
  * POST /api/auth/forgot-password
  * Réponse identique que l'adresse existe ou non. Seule l'empreinte du lien est stockée.
@@ -226,15 +271,7 @@ const forgotPassword = async (req, res, next) => {
       await user.save();
 
       const resetUrl = `${siteUrl()}/reset-password/${resetToken}`;
-      const subject = "Réinitialisation de votre mot de passe QR-Event";
-      const text = `Vous avez demandé une réinitialisation de mot de passe.\n\nOuvrez ce lien pour choisir un nouveau mot de passe :\n${resetUrl}\n\nCe lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`;
-      const html = `
-        <div style="font-family: Arial, sans-serif; padding: 20px;">
-          <h2>Réinitialisation de mot de passe</h2>
-          <p>Vous avez demandé à réinitialiser votre mot de passe QR-Event.</p>
-          <p><a href="${resetUrl}" style="background:#FF4D3D;color:#fff;padding:10px 20px;text-decoration:none;border-radius:999px;display:inline-block">Choisir un nouveau mot de passe</a></p>
-          <p style="margin-top: 20px;">Ce lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>
-        </div>`;
+      const { subject, text, html } = buildResetEmail(resetUrl, langOf(req));
       await sendEmail(user.email, subject, text, html);
     }
 

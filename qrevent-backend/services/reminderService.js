@@ -65,7 +65,7 @@ const sendSoon = (io, event) =>
   });
 
 const sendMissingLink = async (io, event) => {
-  const organizer = await User.findById(event.organizer).select("nom email").lean();
+  const organizer = await User.findById(event.organizer).select("nom email lang").lean();
   if (!organizer) return;
   const message = `Ajoutez le lien de connexion (Zoom, Meet…) de « ${event.name} » : vos inscrits en auront besoin pour rejoindre.`;
   await notifyUser(io, { recipient: organizer._id, sender: organizer._id, message, link: `/createevent?edit=${event._id}` });
@@ -75,8 +75,9 @@ const sendMissingLink = async (io, event) => {
       lines: [`Bonjour ${organizer.nom || ""},`, message],
       buttonText: "Ajouter le lien",
       buttonUrl: `${siteUrl()}/createevent?edit=${event._id}`,
+      lang: organizer.lang,
     });
-    await sendEmail(organizer.email, `Lien de connexion manquant : ${event.name}`, mail.text, mail.html);
+    await sendEmail(organizer.email, `Lien de connexion manquant : ${event.name}`, mail.text, mail.html, { lang: organizer.lang });
   }
 };
 

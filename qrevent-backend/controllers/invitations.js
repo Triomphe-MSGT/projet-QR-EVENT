@@ -484,8 +484,9 @@ const respondInvitation = async (req, res) => {
           ],
           buttonText: hasVenue(event) ? "Afficher mon billet" : "Ouvrir ma page",
           buttonUrl: invitationUrl(invitation.token),
+          lang: req.lang, // l'invité vient de répondre depuis l'application ou le site
         });
-        await sendEmail(invitation.email, `Présence confirmée : ${event.name}`, mail.text, mail.html);
+        await sendEmail(invitation.email, `Présence confirmée : ${event.name}`, mail.text, mail.html, { lang: req.lang });
       }
     });
   } else if (response === "no") {

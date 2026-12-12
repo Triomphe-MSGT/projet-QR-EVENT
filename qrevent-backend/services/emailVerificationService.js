@@ -53,7 +53,7 @@ const issueCode = async (user, { now = Date.now() } = {}) => {
   };
   await user.save();
 
-  const { subject, text, html } = buildVerificationCodeEmail({ name: user.nom, code, minutes: CODE_TTL_MINUTES });
+  const { subject, text, html } = buildVerificationCodeEmail({ name: user.nom, code, minutes: CODE_TTL_MINUTES, lang: user.lang });
   await sendEmail(user.email, subject, text, html);
   return { sent: true, retryIn: RESEND_COOLDOWN_SECONDS };
 };

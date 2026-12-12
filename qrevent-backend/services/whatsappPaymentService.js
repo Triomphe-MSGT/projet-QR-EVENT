@@ -91,8 +91,9 @@ const notifyOrganizerOfRequest = async (io, { event, organizer, payment, buyerNa
       ],
       buttonText: "Voir les demandes",
       buttonUrl: requestsUrl(event._id),
+      lang: organizer.lang,
     });
-    await sendEmail(organizer.email, `Demande de billet : ${event.name}`, mail.text, mail.html);
+    await sendEmail(organizer.email, `Demande de billet : ${event.name}`, mail.text, mail.html, { lang: organizer.lang });
   }
 };
 
@@ -104,7 +105,7 @@ const requestTicket = async ({ event, user, participationData, io, inviteKey }) 
   const amount = Number(event.price);
   if (!Number.isInteger(amount) || amount <= 0) throw badRequest("Le prix de cet événement est invalide.");
 
-  const organizer = await User.findById(event.organizer).select("nom email phone").lean();
+  const organizer = await User.findById(event.organizer).select("nom email phone lang").lean();
   const phone = organizerPhoneOf(event, organizer);
   const buyerName = participationData.fullName || user.nom || "Participant";
 
@@ -199,7 +200,7 @@ const decide = async ({ transactionId, user, action, note, io }) => {
         message: `Votre demande de billet pour "${event.name}" n'a pas été validée.${cleanNote ? ` Motif : ${cleanNote}` : ""}`,
         link: `/paiement/retour?tx=${payment.transactionId}`,
       });
-      const buyer = await User.findById(payment.user).select("email").lean();
+      const buyer = await User.findById(payment.user).select("email lang").lean();
       const to = payment.participationData?.email || buyer?.email;
       if (to) {
         const mail = buildSimpleEmail({
@@ -210,8 +211,9 @@ const decide = async ({ transactionId, user, action, note, io }) => {
           ],
           buttonText: "Voir ma demande",
           buttonUrl: statusUrl(payment.transactionId),
+          lang: buyer?.lang,
         });
-        await sendEmail(to, `Demande non validée : ${event.name}`, mail.text, mail.html);
+        await sendEmail(to, `Demande non validée : ${event.name}`, mail.text, mail.html, { lang: buyer?.lang });
       }
     });
     return refused;

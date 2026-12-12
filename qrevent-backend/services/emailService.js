@@ -10,6 +10,7 @@
  */
 const axios = require("axios");
 const logger = require("../utils/logger");
+const { translate } = require("../utils/i18n");
 
 const env = (k) => (process.env[k] || "").trim();
 const SENDER_NAME = env("EMAIL_SENDER_NAME") || env("BREVO_SENDER_NAME") || "QR-Event";
@@ -122,10 +123,12 @@ const sendWithBrevo = async (to, subject, text, html, { replyTo } = {}) => {
 
 /**
  * Envoie un e-mail. Lève une erreur si tous les fournisseurs configurés échouent.
- * @param {{ replyTo?: string }} [options] replyTo : adresse qui reçoit la réponse du destinataire
+ * @param {{ replyTo?: string, lang?: "fr"|"en" }} [options] replyTo : adresse qui reçoit la réponse du destinataire ;
+ *   lang : langue du destinataire (le sujet, écrit en français, est traduit)
  * @returns {Promise<{provider, messageId}|undefined>} undefined en mode simulé
  */
-const sendEmail = async (to, subject, text, html, options = {}) => {
+const sendEmail = async (to, rawSubject, text, html, options = {}) => {
+  const subject = translate(rawSubject, options.lang);
   const providers = [gmailConfigured() && sendWithGmail, brevoConfigured() && sendWithBrevo].filter(Boolean);
   if (!providers.length) {
     logger.info(`📨 E-MAIL SIMULÉ (aucun fournisseur configuré) — à : ${to} — sujet : ${subject}`);

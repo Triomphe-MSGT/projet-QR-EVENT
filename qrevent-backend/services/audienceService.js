@@ -31,14 +31,14 @@ const notifyAudience = async (io, event, { title, message, lines = [], buttonTex
   let emailed = 0;
 
   const participantIds = (event.participants || []).map(idOf);
-  const users = participantIds.length ? await User.find({ _id: { $in: participantIds } }).select("nom email").lean() : [];
+  const users = participantIds.length ? await User.find({ _id: { $in: participantIds } }).select("nom email lang").lean() : [];
   for (const user of users) {
     try {
       await notifyUser(io, { recipient: user._id, sender: event.organizer?._id || event.organizer, message, link: eventLink });
       notified += 1;
       if (email && user.email) {
-        const mail = buildSimpleEmail({ title, lines: [`Bonjour ${user.nom || ""},`, message, ...lines], buttonText, buttonUrl: `${base}/events/${event.slug || idOf(event)}` });
-        await sendEmail(user.email, title, mail.text, mail.html);
+        const mail = buildSimpleEmail({ title, lines: [`Bonjour ${user.nom || ""},`, message, ...lines], buttonText, buttonUrl: `${base}/events/${event.slug || idOf(event)}`, lang: user.lang });
+        await sendEmail(user.email, title, mail.text, mail.html, { lang: user.lang });
         emailed += 1;
       }
     } catch (err) {

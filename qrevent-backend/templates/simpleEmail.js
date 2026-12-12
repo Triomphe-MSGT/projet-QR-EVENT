@@ -3,6 +3,7 @@
  * Utilisé pour les invitations, rappels et changements d'événement.
  */
 const { escapeHtml } = require("./registrationEmail");
+const { translate } = require("../utils/i18n");
 
 /**
  * @param {object} p
@@ -10,15 +11,19 @@ const { escapeHtml } = require("./registrationEmail");
  * @param {string[]} p.lines     paragraphes (texte brut, échappé ici)
  * @param {string} [p.buttonText]
  * @param {string} [p.buttonUrl]
+ * @param {"fr"|"en"} [p.lang]  langue du destinataire (textes écrits en français, traduits ici)
  * @returns {{ text: string, html: string }}
  */
-const buildSimpleEmail = ({ title, lines = [], buttonText, buttonUrl }) => {
-  const text = [title, "", ...lines, buttonUrl ? `\n${buttonText || "Ouvrir"} : ${buttonUrl}` : ""].join("\n");
+const buildSimpleEmail = ({ title: rawTitle, lines: rawLines = [], buttonText: rawButton, buttonUrl, lang }) => {
+  const title = translate(rawTitle, lang);
+  const lines = rawLines.map((line) => translate(line, lang));
+  const buttonText = translate(rawButton || "Ouvrir", lang);
+  const text = [title, "", ...lines, buttonUrl ? `\n${buttonText}${lang === "en" ? ":" : " :"} ${buttonUrl}` : ""].join("\n");
   const paragraphs = lines
     .map((l) => `<p style="color:#374151;line-height:1.6;margin:0 0 12px">${escapeHtml(l)}</p>`)
     .join("");
   const button = buttonUrl
-    ? `<p style="margin:24px 0"><a href="${escapeHtml(buttonUrl)}" style="background:#FF4D3D;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">${escapeHtml(buttonText || "Ouvrir")}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(buttonUrl)}" style="background:#FF4D3D;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">${escapeHtml(buttonText)}</a></p>`
     : "";
   const html = `
   <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #eee;border-radius:12px;overflow:hidden">

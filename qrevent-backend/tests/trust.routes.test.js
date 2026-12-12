@@ -56,7 +56,7 @@ describe("vérification", () => {
   test("lancement : gratuite, sans numéro de transaction ; à examiner une fois l'e-mail confirmé", async () => {
     const res = await api.post("/api/trust/me").set("Authorization", auth(USER)).send(FORM).expect(201);
     expect(res.body.check.status).toBe("confirm");
-    expect(sendEmail).toHaveBeenCalledWith("a@test.cm", expect.stringContaining("code"), expect.any(String), expect.any(String));
+    expect(sendEmail).toHaveBeenCalledWith("a@test.cm", expect.stringContaining("code"), expect.any(String), expect.any(String), expect.objectContaining({}));
     expect(JSON.stringify(res.body)).not.toContain(codeSent());
     expect(res.body.rules).toMatchObject({ enforced: false, fee: 0 });
     expect(users[USER].organizerCheck).toMatchObject({ phone: "237690123456", status: "confirm", profession: "Photographe", age: 28, city: "Douala", neighborhood: "Akwa" });

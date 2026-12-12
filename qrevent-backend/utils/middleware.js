@@ -3,7 +3,21 @@ const User = require("../models/user");
 const config = require("../utils/config.js");
 const logger = require("./logger.js");
 const { HttpError } = require("./httpError");
+const { explicitLang } = require("./i18n");
 if (!logger.warn) logger.warn = (...args) => logger.info("WARN:", ...args);
+
+/**
+ * Mémorise la langue de l'application sur le compte (e-mails et notifications envoyés plus tard).
+ * Écrit seulement quand elle change ; une erreur n'empêche jamais la requête.
+ */
+const rememberLang = (user, req) => {
+  const lang = explicitLang(req);
+  if (!lang || !user?._id || (user.lang || "fr") === lang) return;
+  user.lang = lang;
+  Promise.resolve()
+    .then(() => User.updateOne({ _id: user._id }, { $set: { lang } }))
+    .catch((err) => logger.warn("Langue du compte non enregistrée :", err.message));
+};
 
 // Middleware pour extraire l'utilisateur depuis le token JWT
 const userExtractor = async (req, res, next) => {
@@ -28,7 +42,8 @@ const userExtractor = async (req, res, next) => {
       return res.status(401).json({ error: "Utilisateur du token non trouvé" });
     }
 
-    req.user = user; 
+    req.user = user;
+    rememberLang(user, req);
     next();
   } catch (err) {
     logger.error("Erreur lors de la vérification du token :", err.message);
@@ -97,6 +112,7 @@ const errorHandler = (err, req, res, next) => {
 };
 
 module.exports = {
+  rememberLang,
   userExtractor,
   authorize,
   unknownEndpoint,
