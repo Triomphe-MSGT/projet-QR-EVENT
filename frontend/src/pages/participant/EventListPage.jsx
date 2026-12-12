@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, History, Loader2, PlaySquare, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, History, List, Loader2, PlaySquare, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import EventTile from "../../components/ui/EventTile";
 import { CardSkeleton, EmptyState } from "../../components/ui/States";
@@ -11,6 +11,7 @@ import { countActiveFilters, readFilters } from "../../features/events/utils/lis
 import { eventPath, getEventId } from "../../features/events/utils/eventFormat";
 import FilterSheet from "../../features/events/components/FilterSheet";
 import ChipRow from "../../features/home/components/ChipRow";
+import FeedList from "../../features/feed/FeedList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { t } from "@/i18n";
@@ -23,6 +24,23 @@ const DATE_CHIPS = [
   { key: "month", label: t("Ce mois") },
 ];
 const PAGE_SIZE = 12; // événements par page, chargés par le serveur
+
+// Vue choisie (« Fil » ou « Liste »), mémorisée sur l'appareil ; le fil par défaut
+const VIEW_KEY = "qrevent.explore.view";
+const readView = () => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "feed";
+  } catch {
+    return "feed";
+  }
+};
+const saveView = (view) => {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    /* stockage indisponible : le choix vaut pour cette visite */
+  }
+};
 
 /** Écrit les filtres dans l'URL (la page reste partageable et le bouton retour fonctionne). */
 const toParams = (f) => {
@@ -37,7 +55,10 @@ const toParams = (f) => {
   return p;
 };
 
-/** Explorer : recherche, période, filtres avancés et résultats. */
+/**
+ * Explorer : le fil (découverte) ou la liste (recherche, période, filtres avancés).
+ * Une recherche ou un filtre affiche toujours la liste : le fil ne se filtre pas.
+ */
 const EventListPage = () => {
   const navigate = useNavigate();
   const { name: categoryName } = useParams();
@@ -45,21 +66,33 @@ const EventListPage = () => {
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
   const [text, setText] = useState(filters.query);
   const [sheetOpen, setSheetOpen] = useState(searchParams.get("filters") === "1");
+  const [view, setView] = useState(readView);
+  const active = countActiveFilters(filters);
+  const searching = Boolean(categoryName || filters.query || active > 0);
+  const showFeed = view === "feed" && !searching;
   const { data, isLoading, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteEvents({
     ...filters,
     categoryName: categoryName || undefined,
     limit: PAGE_SIZE,
-  });
+  }, { enabled: !showFeed });
   const { data: categories } = useCategories();
   const { data: cities } = useCities();
 
   const results = useMemo(() => (data?.pages || []).flatMap((p) => p.items || []), [data]);
   const total = data?.pages?.[0]?.total ?? results.length;
-  const active = countActiveFilters(filters);
   const update = (next) => {
     setSearchParams(toParams({ ...filters, ...next }), { replace: true });
   };
   const open = (event) => navigate(eventPath(event));
+  const chooseView = (next) => {
+    setView(next);
+    saveView(next);
+    // Le fil montre tous les événements : on quitte la recherche en cours
+    if (next === "feed" && searching) {
+      setText("");
+      setSearchParams({}, { replace: true });
+    }
+  };
   const title = categoryName || (filters.query ? `« ${filters.query} »` : t("Explorer"));
 
   return (
@@ -122,69 +155,95 @@ const EventListPage = () => {
             <div className="min-w-0 flex-1 [&>div]:mr-0 [&>div]:pr-0">
               <ChipRow label={t("Période")} items={DATE_CHIPS} activeKey={filters.date} onSelect={(date) => update({ date })} />
             </div>
-            {/* Fil photo / vidéo des événements, à faire défiler */}
-            <Link to="/fil" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sunset px-3.5 py-2 text-sm font-semibold text-white shadow-glow transition active:scale-95">
-              <PlaySquare className="h-4 w-4" />{" "}{t("Voir le fil")}
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className="page pt-6">
-        <div className="mb-5 flex items-baseline justify-between gap-4">
-          <h1 className="page-title">{title}</h1>
-          {!isLoading && <p className="shrink-0 text-sm text-ink-500">{total}{" "}{t("résultat")}{total > 1 ? "s" : ""}</p>}
-        </div>
-
-        {isError ? (
-          <EmptyState
-            icon={SearchX}
-            title={t("Impossible de charger les événements")}
-            text={error?.message}
-            action={<Button type="button" onClick={() => refetch()} variant="outline">{t("Réessayer")}</Button>}
-          />
-        ) : isLoading ? (
-          <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            <CardSkeleton count={6} />
-          </div>
-        ) : results.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title={t("Aucun événement trouvé")}
-            text={t("Modifiez votre recherche ou retirez des filtres.")}
-            action={
-              <Button type="button" onClick={() => { setText(""); setSearchParams({}, { replace: true }); }} variant="outline">
-                {t("Tout effacer")}
-              </Button>
-            }
-          />
-        ) : (
-          <>
-            <div className="divide-y divide-ink-100 sm:hidden">
-              {results.map((event) => (
-                <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3" />
-              ))}
-            </div>
-            <div className="hidden gap-x-5 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-3">
-              {results.map((event) => (
-                <EventTile key={getEventId(event)} event={event} onOpen={open} />
-              ))}
-            </div>
-            {hasNextPage && (
-              <div className="mt-8 text-center">
-                <Button type="button" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} variant="outline">
-                  {isFetchingNextPage ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {t("Afficher plus (")}{total - results.length} restant{total - results.length > 1 ? "s" : ""})
-                </Button>
+            {/* Fil photo / vidéo à faire défiler, ou liste avec filtres */}
+            {!categoryName && (
+              <div role="group" aria-label={t("Affichage des événements")} className="inline-flex shrink-0 rounded-full bg-ink-100 p-1">
+                {[
+                  { key: "feed", label: t("Fil"), Icon: PlaySquare },
+                  { key: "list", label: t("Liste"), Icon: List },
+                ].map(({ key, label, Icon }) => {
+                  const on = (key === "feed") === showFeed;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => chooseView(key)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition active:scale-95 ${
+                        on ? (key === "feed" ? "bg-sunset text-white shadow-glow" : "bg-surface text-ink-950 shadow-sm") : "text-ink-600 hover:text-ink-950"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />{" "}{label}
+                    </button>
+                  );
+                })}
               </div>
             )}
-          </>
-        )}
-
-        <Link to="/past-events" className="mt-10 flex items-center justify-center gap-2 text-sm font-medium text-ink-500 hover:text-ink-900">
-          <History className="h-4 w-4" />{" "}{t("Voir les événements passés")}
-        </Link>
+          </div>
+        </div>
       </div>
+
+      {showFeed ? (
+        <div className="mx-auto w-full max-w-xl sm:px-4 sm:pt-6">
+          <FeedList emptyAction={<Button type="button" variant="outline" onClick={() => chooseView("list")}>{t("Voir la liste")}</Button>} />
+        </div>
+      ) : (
+        <div className="page pt-6">
+          <div className="mb-5 flex items-baseline justify-between gap-4">
+            <h1 className="page-title">{title}</h1>
+            {!isLoading && <p className="shrink-0 text-sm text-ink-500">{total}{" "}{t("résultat")}{total > 1 ? "s" : ""}</p>}
+          </div>
+
+          {isError ? (
+            <EmptyState
+              icon={SearchX}
+              title={t("Impossible de charger les événements")}
+              text={error?.message}
+              action={<Button type="button" onClick={() => refetch()} variant="outline">{t("Réessayer")}</Button>}
+            />
+          ) : isLoading ? (
+            <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+              <CardSkeleton count={6} />
+            </div>
+          ) : results.length === 0 ? (
+            <EmptyState
+              icon={SearchX}
+              title={t("Aucun événement trouvé")}
+              text={t("Modifiez votre recherche ou retirez des filtres.")}
+              action={
+                <Button type="button" onClick={() => { setText(""); setSearchParams({}, { replace: true }); }} variant="outline">
+                  {t("Tout effacer")}
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <div className="divide-y divide-ink-100 sm:hidden">
+                {results.map((event) => (
+                  <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3" />
+                ))}
+              </div>
+              <div className="hidden gap-x-5 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-3">
+                {results.map((event) => (
+                  <EventTile key={getEventId(event)} event={event} onOpen={open} />
+                ))}
+              </div>
+              {hasNextPage && (
+                <div className="mt-8 text-center">
+                  <Button type="button" onClick={() => fetchNextPage()} disabled={isFetchingNextPage} variant="outline">
+                    {isFetchingNextPage ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {t("Afficher plus (")}{total - results.length} restant{total - results.length > 1 ? "s" : ""})
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+
+          <Link to="/past-events" className="mt-10 flex items-center justify-center gap-2 text-sm font-medium text-ink-500 hover:text-ink-900">
+            <History className="h-4 w-4" />{" "}{t("Voir les événements passés")}
+          </Link>
+        </div>
+      )}
 
       <FilterSheet
         open={sheetOpen}

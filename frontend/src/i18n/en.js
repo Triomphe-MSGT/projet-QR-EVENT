@@ -956,7 +956,6 @@ export default {
   "Rechercher un événement, une ville…": "Search for an event, a city…",
   "Effacer la recherche": "Clear the search",
   "Période": "Period",
-  "Voir le fil": "View the feed",
   "résultat": "result",
   "Impossible de charger les événements": "Could not load the events",
   "Aucun événement trouvé": "No events found",
@@ -973,6 +972,9 @@ export default {
   "Terminés (": "Finished (",
   // pages/participant/FeedPage.jsx
   "Fil": "Feed",
+  "Liste": "List",
+  "Voir la liste": "See the list",
+  "Affichage des événements": "Event display",
   "Impossible de charger le fil": "Could not load the feed",
   "Rien à afficher pour le moment": "Nothing to show for now",
   "Les prochains événements publiés apparaîtront ici.": "The next published events will appear here.",

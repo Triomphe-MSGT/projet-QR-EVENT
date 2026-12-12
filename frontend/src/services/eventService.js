@@ -200,7 +200,7 @@ export const toggleSaveEvent = async (eventId) => {
 };
 
 /**
- * Une page du fil « Voir le fil » (catégories préférées d'abord, puis par date).
+ * Une page du fil d'Explorer (catégories préférées d'abord, puis par date).
  * → { items, page, limit, total, hasMore }
  */
 export const getFeedPage = async ({ page = 1, limit = 10 } = {}) => {

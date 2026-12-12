@@ -46,8 +46,9 @@ export const useEventsPage = (params, { enabled = true } = {}) => {
 };
 
 /** « Explorer » : pages de 12 événements chargées une à une (bouton « Afficher plus »). */
-export const useInfiniteEvents = (params) => {
+export const useInfiniteEvents = (params, { enabled = true } = {}) => {
   return useInfiniteQuery({
+    enabled,
     queryKey: ["events", "infinite", params],
     queryFn: ({ pageParam }) => getEventsPage({ ...params, page: pageParam }),
     initialPageParam: 1,
