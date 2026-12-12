@@ -30,7 +30,7 @@ const PosterViewer = ({ open, onOpenChange, src, title }) => {
               alt={t("Affiche : {0}", title)}
               onError={() => setFailed(true)}
               onClick={close}
-              className="max-h-[88vh] max-w-[94vw] cursor-zoom-out rounded-2xl object-contain shadow-float"
+              className="max-h-[88vh] supports-[height:1dvh]:max-h-[88dvh] max-w-[94vw] cursor-zoom-out rounded-2xl object-contain shadow-float"
             />
           )}
           <DialogPrimitive.Close aria-label={t("Fermer")} className="glass-icon absolute right-4" style={{ top: "max(1rem, env(safe-area-inset-top))" }}>

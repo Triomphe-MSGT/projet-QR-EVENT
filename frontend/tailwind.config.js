@@ -7,9 +7,13 @@ import animate from "tailwindcss-animate";
  */
 export default {
   darkMode: "class",
+  // Survol : seulement quand l'appareil sait survoler (souris). Sur iPhone, un toucher ne laisse plus l'effet « collé ».
+  future: { hoverOnlyWhenSupported: true },
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
+      // Écran entier : « 100vh » compte la barre d'adresse de Safari (page trop haute) ; « dvh » suit la partie visible
+      minHeight: { screen: ["100vh", "100dvh"] },
       colors: {
         // Jetons shadcn/ui (variables CSS définies dans src/index.css)
         border: "hsl(var(--border))",

@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { getEventCover, getEventInitial } from "../../features/events/utils/eventFilters";
-import { resolveMediaUrl } from "../../utils/mediaUrl";
+import { optimizedMediaUrl, resolveMediaUrl } from "../../utils/mediaUrl";
 
-/** Image d'un événement, avec un fond neutre et l'initiale si l'image manque. */
-const EventCover = ({ event, className = "", alt, small = false }) => {
+/**
+ * Image d'un événement, avec un fond neutre et l'initiale si l'image manque.
+ * Elle est chargée en version allégée ; si celle-ci échoue, on retombe sur l'image d'origine.
+ */
+const EventCover = ({ event, className = "", alt, small = false, width = 800 }) => {
   const [failed, setFailed] = useState(false);
-  const src = resolveMediaUrl(getEventCover(event));
+  const [original, setOriginal] = useState(false);
+  const cover = getEventCover(event);
+  const light = optimizedMediaUrl(cover, width);
+  const src = original ? resolveMediaUrl(cover) : light;
   if (!src || failed) {
     return (
       <div className={`flex items-center justify-center bg-sunset ${className}`}>
@@ -18,7 +24,8 @@ const EventCover = ({ event, className = "", alt, small = false }) => {
       src={src}
       alt={alt ?? ""}
       loading="lazy"
-      onError={() => setFailed(true)}
+      decoding="async"
+      onError={() => (!original && light !== resolveMediaUrl(cover) ? setOriginal(true) : setFailed(true))}
       className={`object-cover ${className}`}
     />
   );

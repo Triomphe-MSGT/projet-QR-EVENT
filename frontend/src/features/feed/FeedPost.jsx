@@ -66,7 +66,7 @@ const FeedPost = ({ event }) => {
         <EventVideo src={event.videoUrl} poster={resolveMediaUrl(getEventCover(event))} title={title} className="rounded-none sm:rounded-none" />
       ) : (
         <Link to={eventPath(event)} aria-label={t("Voir « {0} »", title)} className="block">
-          <EventCover event={event} alt={title} className="aspect-[4/5] max-h-[70vh] w-full object-cover sm:aspect-[16/10]" />
+          <EventCover event={event} alt={title} className="aspect-[4/5] max-h-[70vh] supports-[height:1dvh]:max-h-[70dvh] w-full object-cover sm:aspect-[16/10]" />
         </Link>
       )}
 

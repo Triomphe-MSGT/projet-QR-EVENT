@@ -292,7 +292,7 @@ const EventDetails = ({ event, inviteKey }) => {
           <div>
             {/* Affiche : image, dégradé, titre en surimpression */}
             <div className="relative overflow-hidden bg-night md:rounded-[2rem]">
-              <EventCover event={event} alt={title} className="h-[62vh] max-h-[560px] min-h-[380px] w-full md:h-auto md:min-h-0 md:aspect-[16/9]" />
+              <EventCover event={event} alt={title} className="h-[62vh] supports-[height:1dvh]:h-[62dvh] max-h-[560px] min-h-[380px] w-full md:h-auto md:min-h-0 md:aspect-[16/9]" />
               <div className="absolute inset-0 bg-fade-b" />
               {/* Toucher l'affiche : l'ouvrir en grand (les boutons et le texte laissent passer le toucher) */}
               {posterSrc && (

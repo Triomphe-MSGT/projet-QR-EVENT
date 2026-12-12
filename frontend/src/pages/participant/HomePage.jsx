@@ -7,6 +7,7 @@ import EventTile from "../../components/ui/EventTile";
 import { CardSkeleton, EmptyState, SectionHeader } from "../../components/ui/States";
 import { useEvents, useEventsPage } from "../../hooks/useEvents";
 import { useDebounced } from "../../hooks/useDebounced";
+import { useIsWide } from "../../hooks/useMediaQuery";
 import { useCategories } from "../../hooks/useCategories";
 import { useUserProfile } from "../../hooks/useUserProfile";
 import { filterByPeriod, getUpcomingEvents } from "../../features/events/utils/eventFilters";
@@ -39,6 +40,7 @@ const HomePage = () => {
   const { data: events, isLoading } = useEvents({ limit: HOME_LIMIT });
   const { data: categories } = useCategories();
 
+  const wide = useIsWide(); // une seule présentation est dessinée (liste sur téléphone, grille sinon)
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [period, setPeriod] = useState("all");
@@ -113,12 +115,15 @@ const HomePage = () => {
               <EmptyState icon={SearchX} title={t("Aucun événement trouvé")} text={t("Modifiez votre recherche ou retirez des filtres.")} className="rounded-3xl bg-surface" />
             ) : (
               <>
-                <div className="divide-y divide-ink-100 sm:hidden">
-                  {found.items.map((event) => <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3" />)}
-                </div>
-                <div className="hidden gap-x-6 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-3">
-                  {found.items.map((event) => <EventTile key={getEventId(event)} event={event} onOpen={open} />)}
-                </div>
+                {wide ? (
+                  <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+                    {found.items.map((event) => <EventTile key={getEventId(event)} event={event} onOpen={open} />)}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-ink-100">
+                    {found.items.map((event) => <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3" />)}
+                  </div>
+                )}
                 <div className="mt-8 text-center">
                   <Button asChild variant="dark"><Link to={`${searchLink()}&vue=liste`}>{t("Voir tous les résultats")}</Link></Button>
                 </div>
@@ -173,16 +178,19 @@ const HomePage = () => {
         {next.length > 0 && (
           <section>
             <SectionHeader title={t("Prochainement")} subtitle={t("Les dates qui arrivent")} />
-            <div className="card divide-y divide-ink-100 px-3 sm:hidden">
-              {next.map((event) => (
-                <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-2.5" />
-              ))}
-            </div>
-            <div className="hidden gap-x-6 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-4">
-              {next.map((event) => (
-                <EventTile key={getEventId(event)} event={event} onOpen={open} />
-              ))}
-            </div>
+            {wide ? (
+              <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+                {next.map((event) => (
+                  <EventTile key={getEventId(event)} event={event} onOpen={open} />
+                ))}
+              </div>
+            ) : (
+              <div className="card divide-y divide-ink-100 px-3">
+                {next.map((event) => (
+                  <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-2.5" />
+                ))}
+              </div>
+            )}
             <div className="mt-8 text-center">
               <Button asChild variant="dark"><Link to="/events?vue=liste">{t("Voir plus d'événements")}</Link></Button>
             </div>

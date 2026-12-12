@@ -6,6 +6,7 @@ import EventTile from "../../components/ui/EventTile";
 import { CardSkeleton, EmptyState } from "../../components/ui/States";
 import { useInfiniteEvents } from "../../hooks/useEvents";
 import { useDebounced } from "../../hooks/useDebounced";
+import { useIsWide } from "../../hooks/useMediaQuery";
 import { useCategories } from "../../hooks/useCategories";
 import { useCities } from "../../hooks/useCities";
 import { countActiveFilters, readFilters } from "../../features/events/utils/listFilters";
@@ -67,6 +68,7 @@ const EventListPage = () => {
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
   const [text, setText] = useState(filters.query);
   const [sheetOpen, setSheetOpen] = useState(searchParams.get("filters") === "1");
+  const wide = useIsWide(); // une seule présentation est dessinée
   const [view, setView] = useState(() => (searchParams.get("vue") === "liste" ? "list" : readView()));
   const active = countActiveFilters(filters);
   const searching = Boolean(categoryName || filters.query || active > 0);
@@ -238,16 +240,19 @@ const EventListPage = () => {
             />
           ) : (
             <>
-              <div className="divide-y divide-ink-100 sm:hidden">
-                {results.map((event) => (
-                  <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3" />
-                ))}
-              </div>
-              <div className="hidden gap-x-5 gap-y-10 sm:grid sm:grid-cols-2 lg:grid-cols-3">
-                {results.map((event) => (
-                  <EventTile key={getEventId(event)} event={event} onOpen={open} />
-                ))}
-              </div>
+              {wide ? (
+                <div className="grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+                  {results.map((event) => (
+                    <EventTile key={getEventId(event)} event={event} onOpen={open} />
+                  ))}
+                </div>
+              ) : (
+                <div className="divide-y divide-ink-100">
+                  {results.map((event) => (
+                    <EventTile key={getEventId(event)} event={event} onOpen={open} layout="row" className="py-3" />
+                  ))}
+                </div>
+              )}
               {hasNextPage ? (
                 <div ref={sentinel} className="flex justify-center py-8" aria-hidden="true">
                   {isFetchingNextPage && <Loader2 className="h-5 w-5 animate-spin text-ink-400" />}

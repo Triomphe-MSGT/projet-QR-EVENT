@@ -86,6 +86,17 @@
   html {
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%; /* pas d'agrandissement du texte en mode paysage */
+    text-size-adjust: 100%;
+  }
+  /* Appui immédiat (pas d'attente du double-toucher) et pas de texte sélectionné en laissant le doigt sur un bouton */
+  button, a, [role="button"], summary, label[for] {
+    touch-action: manipulation;
+  }
+  button, [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
   body {
     @apply bg-page font-sans text-ink-900;
@@ -230,4 +241,10 @@
   .on-brand .brand-actions > button,
   .on-brand .brand-actions > a,
   .on-brand .brand-actions > div > button:first-child { color: #fff; }
+}
+
+/* iPhone : Safari agrandit toute la page quand on touche un champ dont le texte fait moins de 16 px,
+   et ne la remet pas à l'échelle. Sur écran tactile, les champs font donc au moins 16 px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
 }

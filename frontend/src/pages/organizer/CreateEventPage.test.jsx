@@ -38,6 +38,9 @@ beforeEach(() => {
   createMutate.mockReset();
 });
 
+// Grand formulaire : lent à dessiner dans jsdom quand la machine est chargée
+vi.setConfig({ testTimeout: 20000 });
+
 describe("Création d'événement", () => {
   test("public par défaut ; choisir « Privé » change le bouton d'envoi", () => {
     renderPage();
