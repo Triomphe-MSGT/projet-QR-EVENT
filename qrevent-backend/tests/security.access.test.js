@@ -250,3 +250,14 @@ describe("compte : champs privés", () => {
     });
   });
 });
+
+describe("anciens fichiers de l'appli", () => {
+  test.each(["/assets/HomePage-ANCIEN123.js", "/assets/index-ANCIEN.css", "/logo-inexistant.png"])(
+    "%s absent : vrai 404, jamais la page HTML (sinon l'appli reste blanche)",
+    async (path) => {
+      const res = await api.get(path);
+      expect(res.status).toBe(404);
+      expect(res.headers["content-type"] || "").not.toMatch(/text\/html/);
+    }
+  );
+});

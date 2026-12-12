@@ -81,8 +81,15 @@ app.get("/api/health", (req, res) =>
   res.json({ status: "ok", uptime: Math.round(process.uptime()), email: require("./services/emailService").getEmailStatus?.() ?? null })
 );
 
-// index: false → "/" passe par le rendu ci-dessous, avec ses balises de partage
-app.use(express.static("dist", { index: false }));
+// index: false → "/" passe par le rendu ci-dessous, avec ses balises de partage.
+// Les fichiers de /assets portent une empreinte dans leur nom (ils changent à chaque version) :
+// le navigateur peut les garder un an, la page, elle, est toujours revérifiée.
+app.use(express.static("dist", {
+  index: false,
+  setHeaders: (res, filePath) => {
+    if (/[\\/]assets[\\/]/.test(filePath)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  },
+}));
 
 app.use("/api/users", usersRouter);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
@@ -115,6 +122,11 @@ const SHARE_BOTS = /whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|
 const BOT_HTML = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" /><title></title><meta name="description" content="" /></head><body></body></html>';
 app.get("*", async (req, res, next) => {
   if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) {
+    return next();
+  }
+  // Fichier absent (ex. ancien fichier d'une version précédente) : vrai 404, jamais la page HTML,
+  // sinon le navigateur essaie d'exécuter la page comme du code et l'appli reste blanche.
+  if (req.path.startsWith("/assets/") || /\.[A-Za-z0-9]{1,8}$/.test(req.path)) {
     return next();
   }
   // Site hébergé ailleurs (Vercel, FRONTEND_URL) : les liens de partage portent son adresse

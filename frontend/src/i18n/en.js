@@ -966,6 +966,11 @@ export default {
   // pages/participant/FeedPage.jsx
   "Fil": "Feed",
   "Liste": "List",
+  "Nouvelle version disponible": "New version available",
+  "Recharger": "Reload",
+  "Une erreur est survenue": "Something went wrong",
+  "QR-Event a été mis à jour. Rechargez pour continuer.": "QR-Event has been updated. Reload to continue.",
+  "Rechargez la page. Si le problème continue, revenez à l'accueil.": "Reload the page. If the problem continues, go back to the home page.",
   "Entrée validée": "Entry validated",
   "Résultats": "Results",
   "Voir tous les résultats": "See all results",
