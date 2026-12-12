@@ -1,10 +1,21 @@
-import { Loader2 } from "lucide-react";
+import { LogoMark } from "./Logo";
+import { t } from "@/i18n";
 
-/** Indicateur de chargement centré. */
-export const Loading = ({ label = "Chargement…", className = "" }) => (
-  <div className={`flex flex-col items-center justify-center gap-3 py-20 text-ink-500 ${className}`}>
-    <Loader2 className="h-6 w-6 animate-spin text-coral" />
+/** Indicateur de chargement centré : le logo qui pulse, avec une barre qui avance. */
+export const Loading = ({ label = t("Chargement…"), className = "" }) => (
+  <div className={`flex flex-col items-center justify-center gap-4 py-20 text-ink-500 ${className}`} role="status">
+    <LogoMark size={44} className="qe-pulse rounded-2xl shadow-glow" />
+    <span className="qe-bar relative block h-1 w-24 overflow-hidden rounded bg-ink-200" aria-hidden="true" />
     <p className="text-sm">{label}</p>
+  </div>
+);
+
+/** Écran de chargement d'une page entière : même dessin que l'écran de démarrage (index.html), sans à-coup. */
+export const PageLoader = () => (
+  <div className="fixed inset-0 flex flex-col items-center justify-center gap-[22px] bg-page" role="status" aria-label="QR-Event">
+    <LogoMark size={76} className="qe-pulse rounded-[22px] shadow-glow" />
+    <p className="font-display text-[26px] font-extrabold leading-none tracking-tight text-ink-950">qr<span className="text-gradient">event</span></p>
+    <span className="qe-bar relative block h-1 w-[120px] overflow-hidden rounded bg-ink-200" aria-hidden="true" />
   </div>
 );
 

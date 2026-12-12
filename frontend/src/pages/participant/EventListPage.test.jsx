@@ -3,7 +3,7 @@
  * le choix de l'utilisateur est mémorisé. Les hooks de données sont simulés.
  */
 import { describe, test, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import EventListPage from "./EventListPage";
 import { useInfiniteEvents } from "../../hooks/useEvents";
@@ -71,5 +71,33 @@ describe("Explorer : fil ou liste", () => {
     renderExplore("/events?query=concert");
     fireEvent.click(view("Fil"));
     expect(screen.getByText("Le fil")).toBeInTheDocument();
+  });
+
+  test("la liste n'affiche ni nombre de résultats ni « Afficher plus », et finit par « Revenir au début »", () => {
+    localStorage.setItem(VIEW_KEY, "list");
+    renderExplore();
+    expect(screen.queryByText(/résultat/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Afficher plus/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/restant/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Revenir au début" })).toBeInTheDocument();
+  });
+
+  test("la recherche agit pendant la frappe, sans « Entrée »", async () => {
+    vi.useFakeTimers();
+    try {
+      renderExplore();
+      fireEvent.change(screen.getByPlaceholderText("Rechercher un événement, une ville…"), { target: { value: "jazz" } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+      expect(useInfiniteEvents).toHaveBeenLastCalledWith(expect.objectContaining({ query: "jazz" }), { enabled: true });
+      expect(screen.queryByText("Le fil")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("?vue=liste ouvre directement la liste", () => {
+    renderExplore("/events?vue=liste");
+    expect(screen.getAllByText("Concert").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Le fil")).not.toBeInTheDocument();
   });
 });

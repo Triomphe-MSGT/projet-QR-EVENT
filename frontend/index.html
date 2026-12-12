@@ -18,9 +18,30 @@
     </script>
     <meta name="description" content="QR-Event : découvrez des événements, réservez en un geste et entrez avec votre billet QR." />
     <title>QR-Event</title>
+    <!-- Écran de démarrage : affiché dès l'ouverture, remplacé par l'application quand elle est prête -->
+    <style>
+      html, body { margin: 0; background: #fff; }
+      html.dark, html.dark body { background: #0d1117; }
+      .qe-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      .qe-splash svg { width: 76px; height: 76px; border-radius: 22px; box-shadow: 0 14px 34px -10px rgba(255, 77, 61, .55); animation: qe-pulse 1.6s ease-in-out infinite; }
+      .qe-splash b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: #0f172a; }
+      .qe-splash b i { font-style: normal; background: linear-gradient(90deg, #ff8a1f, #ff4d3d, #e6246e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      html.dark .qe-splash b { color: #f1f5f9; }
+      .qe-splash span { position: relative; width: 120px; height: 4px; overflow: hidden; border-radius: 4px; background: rgba(148, 163, 184, .28); }
+      .qe-splash span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; border-radius: 4px; background: linear-gradient(90deg, #ff8a1f, #e6246e); animation: qe-bar 1.3s ease-in-out infinite; }
+      @keyframes qe-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+      @keyframes qe-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+      @media (prefers-reduced-motion: reduce) { .qe-splash svg, .qe-splash span::after { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="qe-splash" role="status" aria-label="QR-Event">
+        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><defs><linearGradient id="qe-s" x1="6" y1="4" x2="60" y2="62" gradientUnits="userSpaceOnUse"><stop stop-color="#FF8A1F"/><stop offset=".55" stop-color="#FF4D3D"/><stop offset="1" stop-color="#E6246E"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#qe-s)"/><rect x="14" y="14" width="30" height="30" rx="10" stroke="#fff" stroke-width="6"/><rect x="24" y="24" width="10" height="10" rx="3" fill="#fff"/><path d="M34 34 L48 48" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/><rect x="44" y="12" width="7" height="7" rx="2" fill="#fff" fill-opacity=".85"/></svg>
+        <b>qr<i>event</i></b>
+        <span></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

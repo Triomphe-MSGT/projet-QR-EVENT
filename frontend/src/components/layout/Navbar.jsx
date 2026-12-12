@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus } from "lucide-react";
 import Logo from "../ui/Logo";
@@ -25,15 +26,26 @@ export const useGoBack = () => {
  *  - Écran secondaire (mobile) : bouton retour et titre de l'écran.
  *  - Ordinateur : logo, onglets, « Créer », cloche, menu.
  */
-const Navbar = ({ hideOnMobile = false, title }) => {
+const Navbar = ({ hideOnMobile = false, title, brand = false }) => {
   const { pathname } = useLocation();
   const goBack = useGoBack();
   const { token, isCreator, tabs } = useNavigation();
   const root = isTabRoot(tabs, pathname);
+  // Barre « couleur de l'appli » (mobile) : transparente sur l'en-tête colorée, pleine couleur dès qu'on défile
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!brand) return undefined;
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [brand]);
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-40 border-b border-ink-100 bg-surface md:border-ink-100/70 md:bg-surface/80 md:backdrop-blur-xl ${hideOnMobile ? "hidden md:block" : ""}`}
+      className={`fixed inset-x-0 top-0 z-40 border-b border-ink-100 bg-surface md:border-ink-100/70 md:bg-surface/80 md:backdrop-blur-xl ${hideOnMobile ? "hidden md:block" : ""} ${
+        brand ? `on-brand max-md:border-transparent ${scrolled ? "max-md:bg-sunset max-md:shadow-card" : "max-md:bg-transparent"}` : ""
+      }`}
       style={{ paddingTop: "var(--sat)" }}
     >
       <div className="page flex h-14 items-center gap-2 md:h-[68px] md:gap-6">
@@ -65,7 +77,7 @@ const Navbar = ({ hideOnMobile = false, title }) => {
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+        <div className="brand-actions ml-auto flex items-center gap-0.5 sm:gap-1">
           {isCreator && (
             <Button asChild size="sm" className="hidden md:inline-flex">
               <Link to="/createevent"><Plus className="h-4 w-4" />{" "}{t("Créer un événement")}</Link>

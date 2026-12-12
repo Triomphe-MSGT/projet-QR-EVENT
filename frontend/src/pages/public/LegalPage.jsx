@@ -43,6 +43,23 @@ const MentionsContent = () => (
     <Section title={t("Cartes")}>
       <p>{t("Les cartes viennent d'OpenStreetMap, © les contributeurs d'OpenStreetMap.")}</p>
     </Section>
+    <Section title={t("Crédits photos")}>
+      <p>{t("Photos de la présentation de l'application :")}</p>
+      <Items>
+        <li>
+          {t("« Jeunesse et culture camerounaise », par Simbanematick,")}{" "}
+          <a href="https://commons.wikimedia.org/wiki/File:Jeunesse_et_culture_camerounaise.jpg" className="text-coral underline underline-offset-2" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>
+          {", "}<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" className="text-coral underline underline-offset-2" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>{"."}
+        </li>
+        <li>
+          {t("« Jeunes festivaliers Nyang Nyang 6 », par Sidoine Mbogni,")}{" "}
+          <a href="https://commons.wikimedia.org/wiki/File:Jeunes_festivaliers_Nyang_Nyang_6.jpg" className="text-coral underline underline-offset-2" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>
+          {", "}<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" className="text-coral underline underline-offset-2" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>{"."}
+        </li>
+        <li>{t("Autres photos : Pexels (licence gratuite).")}</li>
+      </Items>
+      <p>{t("Les photos ont été recadrées pour l'écran du téléphone.")}</p>
+    </Section>
     <Section title={t("Droit applicable")}>
       <p>{t("Ce site est soumis au droit camerounais.")}</p>
     </Section>

@@ -2,7 +2,7 @@
 import { lazy, Suspense } from "react";
 import FirstRunGate from "../features/onboarding/FirstRunGate";
 import ScrollManager from "./ScrollManager";
-import { Loading } from "../components/ui/States";
+import { PageLoader } from "../components/ui/States";
 import {
   BrowserRouter as Router,
   Routes,
@@ -60,7 +60,7 @@ const AppRouter = () => {
     <Router>
       <FirstRunGate />
       <ScrollManager />
-      <Suspense fallback={<Loading className="min-h-screen" />}>
+      <Suspense fallback={<PageLoader />}>
       <Routes>
         {/* Premier lancement : présentation puis centres d'intérêt */}
         <Route path="/bienvenue" element={<OnboardingPage />} />

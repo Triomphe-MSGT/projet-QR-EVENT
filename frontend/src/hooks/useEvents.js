@@ -45,7 +45,7 @@ export const useEventsPage = (params, { enabled = true } = {}) => {
   });
 };
 
-/** « Explorer » : pages de 12 événements chargées une à une (bouton « Afficher plus »). */
+/** « Explorer » : pages de 12 événements chargées une à une (la suite se charge en défilant). */
 export const useInfiniteEvents = (params, { enabled = true } = {}) => {
   return useInfiniteQuery({
     enabled,

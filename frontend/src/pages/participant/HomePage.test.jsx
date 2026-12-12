@@ -3,14 +3,14 @@
  * recherche, catégories et filtre de période. Les hooks de données sont simulés.
  */
 import { describe, test, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, act } from "@testing-library/react";
 import { MemoryRouter, Routes, Route, useLocation, useParams } from "react-router-dom";
 import HomePage from "./HomePage";
-import { useEvents } from "../../hooks/useEvents";
+import { useEvents, useEventsPage } from "../../hooks/useEvents";
 import { useUserProfile } from "../../hooks/useUserProfile";
 import { useCategories } from "../../hooks/useCategories";
 
-vi.mock("../../hooks/useEvents", () => ({ useEvents: vi.fn() }));
+vi.mock("../../hooks/useEvents", () => ({ useEvents: vi.fn(), useEventsPage: vi.fn() }));
 vi.mock("../../hooks/useUserProfile", () => ({ useUserProfile: vi.fn() }));
 vi.mock("../../hooks/useCategories", () => ({ useCategories: vi.fn() }));
 vi.mock("react-redux", () => ({ useSelector: (selector) => selector({ auth: { token: "jeton" } }) }));
@@ -31,6 +31,7 @@ const EventDetail = () => <p>Page détail {useParams().id}</p>;
 
 const renderHome = ({ events = [], user = { nom: "Awa Mbarga" }, categories = [], isLoading = false } = {}) => {
   useEvents.mockReturnValue({ data: events, isLoading });
+  useEventsPage.mockReturnValue({ data: undefined, isFetching: false });
   useUserProfile.mockReturnValue({ data: user });
   useCategories.mockReturnValue({ data: categories });
   return render(
@@ -54,15 +55,41 @@ describe("Accueil", () => {
     expect(screen.getByText(/(Bonjour|Bonsoir), Awa/)).toBeInTheDocument();
   });
 
-  test("« À la une » montre les 3 prochains événements, triés, sans les événements passés", () => {
-    renderHome({ events: [makeEvent("e3", "C", 3), makeEvent("p", "Passé", -2), makeEvent("e1", "A", 1), makeEvent("e2", "B", 2), makeEvent("e4", "D", 4)] });
-    expect(titlesIn(section("À la une"))).toEqual(["A", "B", "C"]);
+  test("« À la une » montre les 5 prochains événements, triés, sans les événements passés", () => {
+    renderHome({ events: [makeEvent("e3", "C", 3), makeEvent("p", "Passé", -2), makeEvent("e1", "A", 1), makeEvent("e2", "B", 2), makeEvent("e4", "D", 4), makeEvent("e5", "E", 5), makeEvent("e6", "F", 6)] });
+    expect(titlesIn(section("À la une"))).toEqual(["A", "B", "C", "D", "E"]);
     expect(screen.queryByText("Passé")).not.toBeInTheDocument();
   });
 
-  test("« Prochainement » reprend les événements suivants", () => {
-    renderHome({ events: [1, 2, 3, 4, 5].map((d) => makeEvent(`e${d}`, `E${d}`, d)) });
-    expect(titlesIn(section("Prochainement"))).toEqual(["E4", "E5"]);
+  test("« Prochainement » reprend les événements suivants (20 au plus), puis « Voir plus d'événements » sans aucun nombre", () => {
+    renderHome({ events: Array.from({ length: 27 }, (_, i) => makeEvent(`e${i + 1}`, `E${i + 1}`, i + 1)) });
+    const titles = titlesIn(section("Prochainement"));
+    expect(titles).toHaveLength(20);
+    expect(titles[0]).toBe("E6");
+    const more = screen.getByRole("link", { name: "Voir plus d'événements" });
+    expect(more).toHaveAttribute("href", "/events?vue=liste");
+    expect(screen.queryByText(/restant/)).not.toBeInTheDocument();
+  }, 30000);
+
+  test("la recherche répond pendant la frappe : les résultats remplacent la page", async () => {
+    vi.useFakeTimers();
+    try {
+      renderHome({ events: [makeEvent("e1", "Premier", 1)] });
+      useEventsPage.mockImplementation((params, { enabled }) => ({
+        data: enabled ? { items: [makeEvent("r1", "Concert jazz", 3)], total: 1 } : undefined,
+        isFetching: false,
+      }));
+      fireEvent.change(screen.getByPlaceholderText("Rechercher"), { target: { value: "jazz" } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      expect(screen.getByRole("heading", { level: 2, name: "Résultats" })).toBeInTheDocument();
+      expect(screen.getAllByText("Concert jazz").length).toBeGreaterThan(0);
+      expect(screen.queryByRole("heading", { level: 2, name: "À la une" })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Voir tous les résultats" })).toHaveAttribute("href", "/events?query=jazz&vue=liste");
+      fireEvent.change(screen.getByPlaceholderText("Rechercher"), { target: { value: "" } });
+      expect(screen.getByRole("heading", { level: 2, name: "À la une" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("« Gratuits » ne liste que les événements à prix nul", () => {
